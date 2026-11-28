@@ -161,7 +161,7 @@ genrule(
     outs = ["generated/WasmVersionInfo.kt"],
     # git_commit is "dev" unless a release passes --define=git_commit=<sha> (.bazelrc), so a new
     # commit alone does not rebuild the web binary.
-    cmd = "$(location //third_party/rules_kotlin_wasm:version_info.sh) $(location //:version.txt) $(git_commit) $@",
+    cmd = "$(location //third_party/rules_kotlin_wasm:version_info.sh) $(location //:version.txt) '$(git_commit)' $@",
     tools = ["//third_party/rules_kotlin_wasm:version_info.sh"],
 )
 

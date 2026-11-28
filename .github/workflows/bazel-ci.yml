@@ -381,8 +381,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
-    timeout-minutes: 70
+    # Covers both retried build steps below at their worst (2 x 22 and 2 x 20 min) plus setup.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
