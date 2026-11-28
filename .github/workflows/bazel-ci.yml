@@ -381,8 +381,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
-    timeout-minutes: 55
+    # Covers both retried build steps below at their worst (2 x 22 and 2 x 20 min) plus setup.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v4
 
@@ -435,6 +435,15 @@ jobs:
           max_attempts: 2
           retry_wait_seconds: 30
           command: set -o pipefail; bazel build //kmp:web_app --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-web-build.log"
+
+      # Compile, link and wasm-opt with no Gradle (third_party/rules_kotlin_wasm). Not shipped yet.
+      - name: Build the web binary without Gradle
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 20
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: bazel build //kmp:web_wasm --config=remote-cache
 
       - name: Save Gradle home
         if: success() && github.event_name != 'pull_request'

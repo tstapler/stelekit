@@ -21,3 +21,10 @@ kt_jvm_library(
     ],
     visibility = ["//kmp:__subpackages__"],
 )
+
+# Sources for the Kotlin/Wasm compile (//kmp:web_klib).
+filegroup(
+    name = "wasm_srcs",
+    srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp:__pkg__"],
+)

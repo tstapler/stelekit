@@ -21,6 +21,9 @@ startup --host_jvm_args=-Xmx6g
 # build (not idle) — see CLAUDE.md's Bazel section for that failure mode.
 startup --max_idle_secs=1800
 
+# Commit shown in the web build's Settings; release builds override it.
+build --define=git_commit=dev
+
 # ── JVM toolchain ─────────────────────────────────────────────────────────────
 build --java_runtime_version=21
 build --tool_java_runtime_version=21
