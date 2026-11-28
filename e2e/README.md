@@ -1,15 +1,16 @@
 # Web (Wasm/JS) E2E tests
 
-Playwright suite against the built `wasmJsBrowserDistribution` bundle, served locally
+Playwright suite against the built web bundle (`//kmp:web_app`), served locally
 via `server.mjs` (sets the COOP/COEP headers the wasm build needs for
 `crossOriginIsolated`).
 
 ## Running locally
 
 ```bash
-# Build the bundle the suite serves (defaults to
-# kmp/build/dist/wasmJs/productionExecutable — override with DEMO_DIST)
-./gradlew :kmp:wasmJsBrowserDistribution -PenableJs=true
+# Build and unpack the bundle the suite serves, then point DEMO_DIST at it
+bazel build //kmp:web_app
+mkdir -p /tmp/web-dist && tar -xzf bazel-bin/kmp/web_dist.tar.gz -C /tmp/web-dist
+export DEMO_DIST=/tmp/web-dist      # required
 
 cd e2e
 bun install --frozen-lockfile
@@ -27,7 +28,7 @@ bun run test:ui                     # Playwright's interactive UI mode
 - `tests/demo.spec.ts` — wasm/Compose boot (canvas attaches, resizes, WebGL context
   present, no uncaught errors), OPFS persistence across reload, graph-picker dialog
   mode, named-graph OPFS override. This is the suite CI runs on every non-draft PR
-  (`wasmjs-e2e` job in `.github/workflows/ci.yml`).
+  (`bazel-web` job in `.github/workflows/bazel-ci.yml`).
 - `tests/benchmark.spec.ts` — wasm init time, journal render time, page-nav latency,
   block-edit round trip. **Not run in CI** — timing assertions are tuned for local
   hardware and are too flaky on shared runners to gate PRs on. Run manually when
