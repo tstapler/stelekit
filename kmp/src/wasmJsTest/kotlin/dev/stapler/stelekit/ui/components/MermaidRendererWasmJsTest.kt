@@ -21,7 +21,29 @@ class MermaidRendererWasmJsTest {
 
         val result = renderMermaid(key)
 
-        val rendered = assertIs<MermaidRenderResult.Rendered>(result)
+        val rendered = assertIs<MermaidRenderResult.Rendered>(result, "render result: $result")
         assertTrue(rendered.svg.contains("<svg"), "expected rendered output to contain an <svg> element")
+    }
+
+    // Architecture diagrams lay out with cytoscape-fcose, which needs its own nested copy of cose-base:
+    // a bundler that resolves the hoisted version breaks only this diagram type.
+    @Test
+    fun renderMermaid_should_returnRenderedSvg_when_architectureDiagramValid() = runTest {
+        val key = MermaidRenderKey(
+            sourceText = """
+                architecture-beta
+                    group api(cloud)[API]
+                    service db(database)[Database] in api
+                    service server(server)[Server] in api
+                    db:L -- R:server
+            """.trimIndent(),
+            theme = ThemeFingerprint(isLight = true, colorHash = 0),
+            widthPx = 400,
+        )
+
+        val result = renderMermaid(key)
+
+        val rendered = assertIs<MermaidRenderResult.Rendered>(result, "render result: $result")
+        assertTrue(rendered.svg.contains("Database"), "expected the service label in the SVG")
     }
 }

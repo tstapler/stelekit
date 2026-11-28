@@ -147,6 +147,8 @@ genrule(
 # ── Kotlin/Wasm without Gradle (third_party/rules_kotlin_wasm) ───────────────
 # Same compiler options as the Kotlin Gradle plugin.
 _WASM_OPTS = [
+    # Out-of-bounds array access throws instead of trapping (kmp/build.gradle.kts sets it too).
+    "-Xwasm-enable-array-range-checks",
     "-opt-in=kotlin.time.ExperimentalTime",
     "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
     "-P",

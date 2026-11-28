@@ -182,12 +182,14 @@ object SceneMerge {
                 out[kept.id] = kept
             }
             val layerIds = layers.map { it.id }.toSet() + LayerId.Default
-            for ((id, e) in out.entries.toList()) {
+            // out.toList() copies the pairs. entries.toList() keeps live entries, which Kotlin/Wasm rejects
+            // once the map changes.
+            for ((id, e) in out.toList()) {
                 if (e.base.layerId in layerIds) continue
                 repairs += MergeRepair.MovedToDefaultLayer(id)
                 out[id] = e.withBase(e.base.copy(layerId = LayerId.Default, version = bump(e.base.version)))
             }
-            for ((id, e) in out.entries.toList()) {
+            for ((id, e) in out.toList()) {
                 if (e is OpeningElement && out[e.hostId] !is WallElement) {
                     repairs += MergeRepair.OpeningDropped(id, e.hostId)
                     out.remove(id)

@@ -163,7 +163,7 @@ private fun pruneSingletonGroups(byId: MutableMap<ElementId, SceneElement>, reas
     for (e in byId.values) e.base.groupIds.forEach { members[it] = (members[it] ?: 0) + 1 }
     val singletons = members.filterValues { it == 1 }.keys
     if (singletons.isEmpty()) return
-    for ((id, e) in byId.entries.toList()) {
+    for ((id, e) in byId.toList()) {
         val lonely = e.base.groupIds.filter { it in singletons }
         if (lonely.isEmpty()) continue
         lonely.forEach { reasons += ReconcileReason.SingletonGroup(id, it) }

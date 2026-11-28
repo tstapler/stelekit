@@ -6,15 +6,25 @@ package dev.stapler.stelekit.ui.components
 import kotlin.js.Promise
 
 /**
- * Kotlin/Wasm external interop for the `mermaid` npm package's default export
- * (bundled via `implementation(npm("mermaid", "12.0.0"))`, `kmp/build.gradle.kts`).
+ * The `mermaid` npm package (bundled via `implementation(npm("mermaid", "12.0.0"))`,
+ * `kmp/build.gradle.kts`). The package is an ES module whose API is its **default** export; the module
+ * object itself has no `initialize` or `render`.
+ */
+@JsModule("mermaid")
+private external object MermaidModule {
+    val default: MermaidApi
+}
+
+internal val MermaidJsBindings: MermaidApi get() = MermaidModule.default
+
+/**
+ * Kotlin/Wasm external interop for that default export.
  *
  * Uses Kotlin/Wasm's `external`/`JsAny` interop model — classic Kotlin/JS `dynamic`
  * types have no equivalent on the `wasmJs` target.
  */
 @Suppress("UnusedParameter") // external declarations have no body — params are consumed by the JS runtime, not Kotlin
-@JsModule("mermaid")
-internal external object MermaidJsBindings {
+internal external interface MermaidApi : JsAny {
     fun initialize(config: JsAny)
 
     /** Renders [source] and resolves to a JS object with a `.svg` string field. */
