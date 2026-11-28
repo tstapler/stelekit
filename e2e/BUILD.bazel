@@ -1,6 +1,6 @@
 load("@rules_shell//shell:sh_test.bzl", "sh_test")
 
-# Playwright suite against //kmp:web_app. Network + browsers + Gradle build => local + manual:
+# Playwright suite against //kmp:web_app. Network + browsers => local + manual:
 # `bazel test //e2e:functional`.
 sh_test(
     name = "functional",

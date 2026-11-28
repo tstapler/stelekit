@@ -1,7 +1,7 @@
 {
   "name": "stelekit-web-bundler",
   "private": true,
-  "description": "npm inputs of //kmp:web_bundle. webpack and its loaders match what the Kotlin 2.4.10 Gradle plugin installs.",
+  "description": "npm inputs of //kmp:web_dist. webpack and its loaders match what the Kotlin 2.4.10 Gradle plugin installs.",
   "dependencies": {
     "@js-joda/core": "3.2.0",
     "@sqlite.org/sqlite-wasm": "3.46.1-build1",

@@ -10,7 +10,7 @@ via `server.mjs` (sets the COOP/COEP headers the wasm build needs for
 # Build and unpack the bundle the suite serves, then point DEMO_DIST at it
 bazel build //kmp:web_app
 mkdir -p /tmp/web-dist && tar -xzf bazel-bin/kmp/web_dist.tar.gz -C /tmp/web-dist
-export DEMO_DIST=/tmp/web-dist
+export DEMO_DIST=/tmp/web-dist      # required
 
 cd e2e
 bun install --frozen-lockfile

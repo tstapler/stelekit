@@ -520,14 +520,16 @@ jobs:
         run: ./gradlew :kmp:compileKotlinWasmJs --no-daemon --build-cache -PenableJs=true
 
       - name: Bazel wasm inputs match Gradle
-        # //kmp:web_wasm builds from these checked-in copies of what Gradle resolves and generates.
+        # The shipped web app (//kmp:web_app) builds from these checked-in copies of what Gradle resolves
+        # and generates. DemoFileSystem.kt was rewritten by the compile step above if demo-graph changed.
         run: |
           ./gradlew :kmp:dumpWasmJsKlibLock --no-daemon -PenableJs=true
           scripts/ci/sync-compose-resources.sh --no-daemon
-          git status --porcelain -- third_party/kmp_klibs kmp/src/generated/compose-resources
-          test -z "$(git status --porcelain -- third_party/kmp_klibs kmp/src/generated/compose-resources)" || {
-            git diff -- third_party/kmp_klibs kmp/src/generated/compose-resources
-            echo "::error::Run ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true and scripts/ci/sync-compose-resources.sh, then commit."
+          paths=(third_party/kmp_klibs kmp/src/generated/compose-resources kmp/src/commonMain/kotlin/dev/stapler/stelekit/platform/DemoFileSystem.kt)
+          git status --porcelain -- "${paths[@]}"
+          test -z "$(git status --porcelain -- "${paths[@]}")" || {
+            git diff -- "${paths[@]}"
+            echo "::error::Run ./gradlew :kmp:dumpWasmJsKlibLock :kmp:generateDemoFileSystem -PenableJs=true and scripts/ci/sync-compose-resources.sh, then commit."
             exit 1
           }
 

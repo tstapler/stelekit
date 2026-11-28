@@ -378,7 +378,7 @@ jobs:
     name: Bazel web (build + browser tests)
     needs: changes
     if: needs.changes.outputs.code == 'true'
-    # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest (see ci.yml's Wasm/JS E2E).
+    # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest on ubuntu-latest.
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:

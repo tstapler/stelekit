@@ -142,7 +142,7 @@ toolchain(
 
 exports_files(["version.txt"], visibility = ["//kmp:__pkg__"])
 
-# Gradle inputs of //kmp:web_dist.
+# Gradle inputs of //kmp:web_dist_gradle.
 filegroup(
     name = "web_build_files",
     srcs = [
