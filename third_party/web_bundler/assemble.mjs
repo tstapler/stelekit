@@ -1,7 +1,7 @@
 // Builds web_dist.tar.gz with the layout of Gradle's wasmJsBrowserDistribution.
 // Usage: bun assemble.mjs <manifest.json>
 import { spawnSync } from "node:child_process";
-import { copyFileSync, mkdirSync, readFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, readFileSync, symlinkSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const manifest = JSON.parse(readFileSync(process.argv[2], "utf8"));
@@ -20,6 +20,8 @@ for (const { source, name } of manifest.kotlin) place(source, join(work, "kotlin
 copyFileSync(manifest.config, join(work, "webpack.config.cjs"));
 
 const nodeModules = resolve(manifest.nodeModules);
+// Found before any node_modules further up (the developer's home, say) when the entry files import.
+symlinkSync(nodeModules, join(work, "node_modules"));
 run(process.execPath, [join(nodeModules, "webpack-cli/bin/cli.js"), "--config", "webpack.config.cjs"], {
   cwd: work,
   env: { ...process.env, WEB_NODE_MODULES: nodeModules },

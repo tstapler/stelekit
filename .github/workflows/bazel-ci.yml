@@ -505,7 +505,8 @@ jobs:
           cd e2e
           # Mermaid's architecture diagrams need the nested cose-base, and no browser test draws one.
           grep -qlr 'cytoscape-fcose/node_modules/cose-base' "$RUNNER_TEMP/web-dist" --include='*.js.map'
-          DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts
+          # startup-sqlite.spec.ts tests the worker boot code from source, not this bundle.
+          DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
 
       - name: Upload Playwright report
         if: failure()
