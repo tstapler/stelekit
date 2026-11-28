@@ -1,0 +1,75 @@
+"""Bundles a linked Kotlin/Wasm program into web_dist.tar.gz with webpack run by Bun."""
+
+def _after(path, marker):
+    return path[path.index(marker) + len(marker):]
+
+def _impl(ctx):
+    out = ctx.outputs.out
+    binary = ctx.file.binary
+    work = out.path + ".work"
+
+    kotlin = [
+        {"source": "%s/%s.%s" % (binary.path, ctx.attr.output_name, ext), "name": "%s.%s" % (ctx.attr.output_name, ext)}
+        for ext in ["mjs", "import-object.mjs", "js-builtins.mjs"]
+    ]
+    kotlin.append({"source": ctx.file.wasm.path, "name": ctx.attr.output_name + ".wasm"})
+    kotlin.extend([{"source": f.path, "name": f.basename} for f in ctx.files.skiko if f.extension in ["mjs", "wasm"]])
+
+    # Each tree keeps its layout below the named directory.
+    dist = []
+    for target, marker, prefix in [
+        (ctx.attr.static, "wasmJsMain/resources/", ""),
+        (ctx.attr.demo_graph, "commonMain/resources/", ""),
+        (ctx.attr.compose_resources, "commonMain/composeResources/", "composeResources/%s/" % ctx.attr.resource_package),
+    ]:
+        for t in target:
+            for f in t[DefaultInfo].files.to_list():
+                if f.basename != "BUILD.bazel" and marker in f.path:
+                    dist.append({"source": f.path, "name": prefix + _after(f.path, marker)})
+
+    node_modules = ctx.files.node_modules
+    root = node_modules[0].path
+    root = root[:root.index("/node_modules/") + len("/node_modules")]
+
+    manifest = ctx.actions.declare_file(ctx.label.name + ".manifest.json")
+    ctx.actions.write(manifest, json.encode({
+        "work": work,
+        "out": out.path,
+        "config": ctx.file.config.path,
+        "nodeModules": root,
+        "kotlin": kotlin,
+        "dist": dist,
+    }))
+
+    ctx.actions.run(
+        executable = ctx.executable._bun,
+        arguments = [ctx.file._assemble.path, manifest.path],
+        inputs = depset(
+            [manifest, binary, ctx.file.wasm, ctx.file.config, ctx.file._assemble] + node_modules +
+            ctx.files.skiko + ctx.files.static + ctx.files.demo_graph + ctx.files.compose_resources,
+        ),
+        outputs = [out],
+        mnemonic = "WebBundle",
+        progress_message = "WebBundle %{label}",
+        use_default_shell_env = True,
+    )
+    return [DefaultInfo(files = depset([out]))]
+
+kt_wasm_web_bundle = rule(
+    implementation = _impl,
+    attrs = {
+        "binary": attr.label(mandatory = True, allow_single_file = True),
+        "wasm": attr.label(mandatory = True, allow_single_file = True),
+        "output_name": attr.string(mandatory = True),
+        "skiko": attr.label(mandatory = True, allow_files = True),
+        "static": attr.label_list(allow_files = True),
+        "demo_graph": attr.label_list(allow_files = True),
+        "compose_resources": attr.label_list(allow_files = True),
+        "resource_package": attr.string(mandatory = True),
+        "node_modules": attr.label(default = "@web_node_modules//:node_modules", allow_files = True),
+        "config": attr.label(default = "//third_party/web_bundler:webpack.config.cjs", allow_single_file = True),
+        "out": attr.output(mandatory = True),
+        "_assemble": attr.label(default = "//third_party/web_bundler:assemble.mjs", allow_single_file = True),
+        "_bun": attr.label(default = "//third_party/bun:bun", executable = True, cfg = "exec", allow_files = True),
+    },
+)

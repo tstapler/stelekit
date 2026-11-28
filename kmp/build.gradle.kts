@@ -500,6 +500,14 @@ if (project.findProperty("enableJs") == "true") {
         val compile = configurations.named("wasmJsCompileClasspath")
         val runtime = configurations.named("wasmJsRuntimeClasspath")
         val lockFile = rootProject.file("third_party/kmp_klibs/wasmjs.lock.json")
+        val npmVersions = provider {
+            kotlin.sourceSets.getByName("wasmJsMain").let { set ->
+                configurations.getByName(set.implementationConfigurationName).dependencies
+                    .filterIsInstance<org.jetbrains.kotlin.gradle.targets.js.npm.NpmDependency>()
+                    .associate { it.name to it.version }
+                    .toSortedMap()
+            }
+        }
         doLast {
             fun resolve(config: NamedDomainObjectProvider<Configuration>) = config.get().incoming.artifacts.artifacts
                 .mapNotNull { a ->
@@ -537,11 +545,28 @@ if (project.findProperty("enableJs") == "true") {
             // Order matters to the compiler, so each scope keeps Gradle's.
             fun names(files: List<Pair<org.gradle.api.artifacts.component.ModuleComponentIdentifier, IoFile>>) =
                 files.map { (id, _) -> "${id.group}:${id.module}:${id.version}" }
+            // The Skiko runtime ships as a jar beside the klib, at the same version.
+            val skiko = compileFiles.first { (id, _) -> id.group == "org.jetbrains.skiko" && id.module == "skiko-wasm-js" }.first
+            val runtimeJar = configurations
+                .detachedConfiguration(dependencies.create("org.jetbrains.skiko:skiko-js-wasm-runtime:${skiko.version}@jar"))
+                .apply { isTransitive = false }
+                .singleFile
+            val skikoRuntime = linkedMapOf(
+                "path" to "org/jetbrains/skiko/skiko-js-wasm-runtime/${skiko.version}/skiko-js-wasm-runtime-${skiko.version}.jar",
+                "sha256" to MessageDigest.getInstance("SHA-256").digest(runtimeJar.readBytes())
+                    .joinToString("") { "%02x".format(it) },
+            )
+            // third_party/web_bundler/package.json must declare these same versions.
+            val npm = npmVersions.get()
+
             lockFile.parentFile.mkdirs()
             lockFile.writeText(
                 groovy.json.JsonOutput.prettyPrint(
                     groovy.json.JsonOutput.toJson(
-                        linkedMapOf("artifacts" to entries, "compile" to names(compileFiles), "link" to names(runtimeFiles))
+                        linkedMapOf(
+                            "artifacts" to entries, "compile" to names(compileFiles), "link" to names(runtimeFiles),
+                            "skiko_runtime" to skikoRuntime, "npm" to npm,
+                        )
                     )
                 ) + "\n"
             )

@@ -3,7 +3,7 @@
 Regenerate the lock after a dependency change: ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
 """
 
-load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive", "http_file")
 
 # Mirror first: Central answers 429 to shared CI addresses.
 _REPOSITORIES = [
@@ -39,6 +39,21 @@ def _kmp_klibs_impl(module_ctx):
             downloaded_file_path = artifact["path"].split("/")[-1],
         )
         files[artifact["gav"]] = "@%s//file" % name
+    skiko = lock["skiko_runtime"]
+    http_archive(
+        name = "skiko_wasm_runtime",
+        urls = [repository + "/" + skiko["path"] for repository in _REPOSITORIES],
+        sha256 = skiko["sha256"],
+        type = "zip",
+        build_file_content = 'filegroup(name = "files", srcs = glob(["*.mjs", "*.wasm"]), visibility = ["//visibility:public"])',
+    )
+
+    # webpack must bundle the npm versions Gradle declares.
+    declared = json.decode(module_ctx.read(Label("//third_party/web_bundler:package.json")))["dependencies"]
+    for name, version in lock["npm"].items():
+        if declared.get(name) != version:
+            fail("third_party/web_bundler/package.json has %s %s, Gradle declares %s" % (name, declared.get(name), version))
+
     _hub(
         name = "kmp_wasm",
         compile = [files[gav] for gav in lock["compile"]],

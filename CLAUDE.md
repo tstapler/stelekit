@@ -68,8 +68,9 @@ bazel test //...
 # especially inside a Claude Code worktree.
 timeout 30m bazel build //kmp:android_app --config=android
 
-# Web binary built by Bazel alone (compile, link, wasm-opt; not yet the shipped bundle):
-bazel build //kmp:web_wasm
+# Web app built by Bazel alone, same layout as web_dist (not yet the shipped bundle):
+bazel build //kmp:web_bundle          # bazel-bin/kmp/web_bundle.tar.gz
+# Its npm packages are pinned in third_party/web_bundler/bun.lock (`bun install --lockfile-only` there).
 # It reads two checked-in copies of Gradle's work; CI fails if either drifts:
 #   after a dependency change:        ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
 #   after a composeResources change:  scripts/ci/sync-compose-resources.sh

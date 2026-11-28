@@ -16,6 +16,7 @@ load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_test")
 load("@rules_android//rules:rules.bzl", "android_library")
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_BUSINESS_TESTS", "KMP_MODULE_JVM_TESTS")
 load("//third_party/rules_kotlin_wasm:defs.bzl", "kt_wasm_binary", "kt_wasm_klib", "kt_wasm_opt")
+load("//third_party/web_bundler:defs.bzl", "kt_wasm_web_bundle")
 
 # ── Android KMP resources ─────────────────────────────────────────────────────
 # res/ lives in the kmp/ Bazel package (no BUILD in src/androidMain/), so the
@@ -215,6 +216,29 @@ kt_wasm_opt(
         "manual",
         "web",
     ],
+)
+
+# The same layout as //kmp:web_dist, without Gradle: output web_bundle.tar.gz.
+filegroup(
+    name = "web_compose_resources",
+    srcs = glob(["src/commonMain/composeResources/**"]),
+)
+
+kt_wasm_web_bundle(
+    name = "web_bundle",
+    out = "web_bundle.tar.gz",
+    binary = ":web_wasm_unoptimized",
+    compose_resources = [":web_compose_resources"],
+    demo_graph = ["//kmp/src/commonMain/resources:web_srcs"],
+    output_name = "stelekit-kmp",
+    resource_package = "stelekit.kmp.generated.resources",
+    skiko = "@skiko_wasm_runtime//:files",
+    static = ["//kmp/src/wasmJsMain/resources:web_srcs"],
+    tags = [
+        "manual",
+        "web",
+    ],
+    wasm = ":web_wasm",
 )
 
 # ── Detekt linting (ADR-008) ──────────────────────────────────────────────────
