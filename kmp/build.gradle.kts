@@ -509,10 +509,13 @@ if (project.findProperty("enableJs") == "true") {
                 // Some publications ship an empty placeholder klib, which the Kotlin plugin leaves off.
                 .filter { (_, f) -> f.extension == "klib" && ZipFile(f).use { it.getEntry("default/manifest") != null } }
 
-            // A file's published name can differ from the cached one; the sibling .module maps them.
+            // A file's published name can differ from the cached one; the .module metadata maps them.
+            // Ask Gradle for it: a restored CI cache need not hold the file, and guessing writes a bad URL.
             fun publishedName(id: org.gradle.api.artifacts.component.ModuleComponentIdentifier, f: IoFile): String {
-                val module = f.parentFile.parentFile.walkTopDown().firstOrNull { it.name == "${id.module}-${id.version}.module" }
-                    ?: return f.name
+                val module = configurations
+                    .detachedConfiguration(dependencies.create("${id.group}:${id.module}:${id.version}@module"))
+                    .apply { isTransitive = false }
+                    .singleFile
                 val json = groovy.json.JsonSlurper().parse(module) as Map<*, *>
                 return (json["variants"] as List<*>)
                     .flatMap { ((it as Map<*, *>)["files"] as? List<*>).orEmpty() }
