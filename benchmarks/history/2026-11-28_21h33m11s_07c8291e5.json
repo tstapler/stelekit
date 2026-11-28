@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-28 21:33:11 UTC",
+  "gitSha": "07c8291e5",
+  "branch": "main",
+  "graphConfig": "xlarge",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 0,
+  "phase2Ms": 0,
+  "phase3Ms": 0,
+  "totalMs": 0,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 35,
+  "jankLoadP50Ms": -1,
+  "jankLoadP95Ms": -1,
+  "jankFactor": -0.03,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 1050,
+      "pct": 34.7
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 216,
+      "pct": 7.1
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 180,
+      "pct": 6.0
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 167,
+      "pct": 5.5
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 113,
+      "pct": 3.7
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 75,
+      "pct": 2.5
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.SymbolTable$Entry_[k]",
+      "samples": 62,
+      "pct": 2.0
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.Label_[k]",
+      "samples": 57,
+      "pct": 1.9
+    },
+    {
+      "frame": "char[]_[k]",
+      "samples": 56,
+      "pct": 1.9
+    },
+    {
+      "frame": "java.util.regex.Matcher_[k]",
+      "samples": 48,
+      "pct": 1.6
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 36649,
+      "pct": 98.3
+    },
+    {
+      "frame": "/tmp/sqlite-3.51.3.0-3d48f55c-22a9-4de6-bb14-7c93c62a0aab-libsqlitejdbc.so",
+      "samples": 263,
+      "pct": 0.7
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 54,
+      "pct": 0.1
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 45,
+      "pct": 0.1
+    },
+    {
+      "frame": "prctl",
+      "samples": 11,
+      "pct": 0.0
+    },
+    {
+      "frame": "syscall",
+      "samples": 10,
+      "pct": 0.0
+    },
+    {
+      "frame": "sem_post",
+      "samples": 7,
+      "pct": 0.0
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 7,
+      "pct": 0.0
+    },
+    {
+      "frame": "free",
+      "samples": 6,
+      "pct": 0.0
+    },
+    {
+      "frame": "munmap",
+      "samples": 6,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": []
+}
