@@ -373,94 +373,9 @@ jobs:
           log-files: ${{ runner.temp }}/bazel-android-tests.log
 
   # ── WASM/JS web build ─────────────────────────────────────────────────────
-  # rules_kotlin does not yet support Kotlin/WASM natively (rules_kotlin#567).
-  # //kmp:web_app is a genrule that delegates to Gradle's wasmJsBrowserDistribution.
-  # Gradle's own incremental cache is preserved via the gradle-home cache key.
+  # //kmp:web_app, built by Bazel alone (third_party/rules_kotlin_wasm, third_party/web_bundler).
   bazel-web:
-    name: Bazel web (WASM/JS via Gradle genrule)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
-    timeout-minutes: 55
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: ./.github/actions/ci-resource-monitor
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
-        with:
-          java-version: "21"
-          distribution: "temurin"
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
-        with:
-          node-version: "24"
-
-      # Restore everywhere, save only from main (see the save step below): the key embeds github.sha,
-      # so saving on PRs wrote a fresh ~1.3 GB entry per run that no other PR can read.
-      - name: Restore Gradle home
-        id: gradle-web-cache
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ~/.gradle
-          key: gradle-web-${{ runner.os }}-${{ hashFiles('kmp/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}-${{ github.sha }}
-          restore-keys: |
-            gradle-web-${{ runner.os }}-${{ hashFiles('kmp/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}-
-            gradle-web-${{ runner.os }}-
-
-      - uses: ./.github/actions/setup-bcp
-
-      - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
-        with:
-          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
-          repository-cache: true
-          external-cache: true
-          cache-save: ${{ github.event_name != 'pull_request' }}
-
-      - name: Check the web bundle declares every source file
-        run: scripts/ci/check-web-srcs.sh
-
-      - name: Build web bundle
-        # nick-fields/retry absorbs transient Bazel external-repository fetch
-        # failures — see bazel-jvm's "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
-        with:
-          timeout_minutes: 22
-          max_attempts: 2
-          retry_wait_seconds: 30
-          command: set -o pipefail; bazel build //kmp:web_app --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-web-build.log"
-
-      - name: Save Gradle home
-        if: success() && github.event_name != 'pull_request'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ~/.gradle
-          key: ${{ steps.gradle-web-cache.outputs.cache-primary-key }}
-
-      - name: CI job report
-        if: always()
-        uses: ./.github/actions/ci-job-report
-        with:
-          log-files: ${{ runner.temp }}/bazel-web-build.log
-
-      - name: Upload web distribution artifact
-        if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
-        with:
-          name: web-dist
-          path: bazel-bin/kmp/web_dist.tar.gz
-          retention-days: 7
-
-  # //kmp:web_bundle builds the web app with no Gradle (third_party/rules_kotlin_wasm, web_bundler).
-  # Not shipped yet: //kmp:web_app above and pages.yml still use Gradle.
-  bazel-web-nogradle:
-    name: Bazel web without Gradle (build + browser tests)
+    name: Bazel web (build + browser tests)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest (see ci.yml's Wasm/JS E2E).
@@ -468,6 +383,8 @@ jobs:
     timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
 
@@ -480,13 +397,16 @@ jobs:
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - name: Build the web bundle
+      - name: Check the web targets declare every source file
+        run: scripts/ci/check-web-srcs.sh
+
+      - name: Build the web app and its tests
         uses: nick-fields/retry@v3
         with:
           timeout_minutes: 22
           max_attempts: 2
           retry_wait_seconds: 30
-          command: bazel build //kmp:web_bundle //kmp:web_test_bundle --config=remote-cache
+          command: set -o pipefail; bazel build //kmp:web_app //kmp:web_test_bundle --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-web-build.log"
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -501,14 +421,14 @@ jobs:
       - name: Run browser tests against the bundle
         run: |
           mkdir -p "$RUNNER_TEMP/web-dist"
-          tar -xzf bazel-bin/kmp/web_bundle.tar.gz -C "$RUNNER_TEMP/web-dist"
+          tar -xzf bazel-bin/kmp/web_dist.tar.gz -C "$RUNNER_TEMP/web-dist"
           cd e2e
           # Mermaid's architecture diagrams need the nested cose-base, and no browser test draws one.
           grep -qlr 'cytoscape-fcose/node_modules/cose-base' "$RUNNER_TEMP/web-dist" --include='*.js.map'
           # startup-sqlite.spec.ts tests the worker boot code from source, not this bundle.
           DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
 
-      # The classes ci.yml's Karma step runs: the full suite has known Mermaid failures.
+      # Not the whole suite: it has known Mermaid failures.
       - name: Run wasmJs unit tests against the Bazel build
         env:
           WASM_UNIT_GREP: >-
@@ -527,6 +447,20 @@ jobs:
           name: bazel-web-playwright-report
           path: e2e/playwright-report/
           retention-days: 14
+
+      - name: CI job report
+        if: always()
+        uses: ./.github/actions/ci-job-report
+        with:
+          log-files: ${{ runner.temp }}/bazel-web-build.log
+
+      - name: Upload web distribution artifact
+        if: github.event_name == 'push'
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-dist
+          path: bazel-bin/kmp/web_dist.tar.gz
+          retention-days: 7
 
   # ── Detekt (ADR-008) ────────────────────────────────────────────────────────
   # Staged rollout (bazel-full-ci-migration plan, Story 1.4): the Gradle `Lint (Detekt)` job in ci.yml

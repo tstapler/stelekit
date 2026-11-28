@@ -497,7 +497,7 @@ jobs:
 
   # ── Wasm/JS compile check ─────────────────────────────────────────────────
   wasmjs-compile:
-    name: Wasm/JS Compile & Tests
+    name: Wasm/JS Compile (Gradle)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -534,9 +534,8 @@ jobs:
       - name: Compile wasmJs test sources
         # Compiles (does not run) wasmJsTest — including WasmGitWriteServiceMockedIntegrationTest.kt
         # and WasmGitRepositoryTest.kt, which carry the regression proof for two previously-fixed
-        # BLOCKER bugs in the web git write-back feature. Actually running the full suite
-        # (wasmJsBrowserTest) needs a headless-Chrome/Karma setup not yet wired into CI — a separate,
-        # bigger infra task; compiling is the low-risk, high-value slice of that work.
+        # BLOCKER bugs in the web git write-back feature. bazel-ci.yml runs a subset of the suite;
+        # this keeps the whole of it compiling.
         #
         # This step's old `continue-on-error: true` (added for two commonTest files since moved
         # to jvmTest) was never removed after they were fixed, which let a third unrelated
@@ -545,85 +544,4 @@ jobs:
         # JVM-only-API usage out of commonTest).
         run: ./gradlew :kmp:compileTestKotlinWasmJs --no-daemon --build-cache -PenableJs=true
 
-      - name: Run wasmJs browser tests
-        # Runs (not just compiles) real-browser wasmJsTest classes in headless Chrome via Karma:
-        # ImageEncoderWasmJsTest (pre-existing Canvas-2D JPEG encoder coverage) plus the
-        # wasm-image-drop suite (OPFS byte writes, the ArrayBuffer<->ByteArray bridge, and the
-        # document.body drop-listener lifecycle). Scoped via --tests, not the whole wasmJsTest
-        # suite: the full suite has 2 pre-existing unrelated failures (MermaidRendererWasmJsTest /
-        # MermaidSecurityDirectiveWasmJsTest, predating this change) that block whole-suite CI
-        # adoption — a separate cleanup, not part of this fix. GitHub's ubuntu-latest runner image
-        # ships Chrome preinstalled, so no extra browser install step is needed here.
-        run: |
-          ./gradlew :kmp:wasmJsBrowserTest --no-daemon --build-cache -PenableJs=true \
-            --tests "dev.stapler.stelekit.annotate.ImageEncoderWasmJsTest" \
-            --tests "dev.stapler.stelekit.service.WasmMediaAttachmentServiceTest" \
-            --tests "dev.stapler.stelekit.platform.ByteBufferInteropTest" \
-            --tests "dev.stapler.stelekit.platform.OpfsInteropTest" \
-            --tests "dev.stapler.stelekit.ui.components.DropZoneInteropTest" \
-            --tests "dev.stapler.stelekit.ui.components.PageDropTargetListenerLifecycleTest" \
-            --tests "dev.stapler.stelekit.git.WasmGitWriteServiceLfsGuardTest" \
-            --tests "dev.stapler.stelekit.git.WasmLfsRulesSourceTest"
-
-      - name: Publish wasmJs test report
-        uses: mikepenz/action-junit-report@v4
-        if: always()
-        with:
-          report_paths: '**/build/test-results/wasmJsBrowserTest/**/TEST-*.xml'
-          fail_on_failure: true
-          require_tests: true
-
-  # ── Wasm/JS e2e (Playwright) ───────────────────────────────────────────────
-  wasmjs-e2e:
-    name: Wasm/JS E2E
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest (now 26.04).
-    runs-on: ubuntu-24.04
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Build wasmJs production distribution
-        run: ./gradlew :kmp:wasmJsBrowserDistribution --no-daemon --build-cache -PenableJs=true
-
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
-
-        with:
-
-          bun-version: 1.4.4 # keep in sync with MODULE.bazel
-
-      - name: Install e2e deps
-        working-directory: e2e
-        run: bun install --frozen-lockfile
-
-      - name: Install Playwright browsers
-        working-directory: e2e
-        run: bunx playwright install --with-deps chromium
-
-      - name: Run Playwright functional suite
-        # benchmark.spec.ts is intentionally excluded — its timing assertions are
-        # tuned for local hardware and are too flaky on shared CI runners to gate
-        # PRs on. Run it manually (bun run test tests/benchmark.spec.ts) when
-        # investigating a perf regression.
-        working-directory: e2e
-        run: bunx playwright test tests/demo.spec.ts
-
-      - name: Upload Playwright report
-        if: failure()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-report
-          path: e2e/playwright-report/
-          retention-days: 14
+      # The browser tests and e2e suite run against the Bazel build (bazel-ci.yml, job bazel-web).

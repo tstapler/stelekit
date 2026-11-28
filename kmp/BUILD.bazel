@@ -89,18 +89,18 @@ filegroup(
 )
 
 # ── Web / WASM-JS ─────────────────────────────────────────────────────────────
-#
-# Kotlin/WASM is not yet supported by rules_kotlin (tracking: rules_kotlin#567).
-# This genrule wraps the Gradle wasmJsBrowserDistribution task so the web bundle
-# is addressable as a Bazel target today.  When rules_kotlin ships native WASM
-# support the genrule can be replaced with kt_wasm_library + bundler rules.
-#
-# The target runs without sandboxing (tags = ["local"]) because Gradle manages
-# its own dependency resolution and the hermetic Bazel sandbox would block it.
-# Gradle's own incremental cache provides action-level caching in the interim.
-#
 # Build: bazel build //kmp:web_app
 # Output: bazel-bin/kmp/web_dist.tar.gz  (unpack to serve the browser bundle)
+# Built by Bazel alone: third_party/rules_kotlin_wasm compiles, third_party/web_bundler bundles.
+alias(
+    name = "web_app",
+    actual = ":web_dist",
+    visibility = ["//visibility:public"],
+)
+
+# ── Gradle fallback for the web bundle ───────────────────────────────────────
+# `bazel build //kmp:web_dist_gradle` runs Gradle's wasmJsBrowserDistribution, unsandboxed because
+# Gradle resolves its own dependencies. Delete once a release has shipped from //kmp:web_dist.
 # Everything Gradle reads for the bundle. Without these Bazel never re-ran the action after an edit.
 # scripts/ci/check-web-srcs.sh fails if a file under commonMain or wasmJsMain is missing.
 filegroup(
@@ -116,7 +116,7 @@ filegroup(
 )
 
 genrule(
-    name = "web_dist",
+    name = "web_dist_gradle",
     srcs = [
         ":web_srcs",
         "//:web_build_files",
@@ -129,7 +129,7 @@ genrule(
         "//kmp/src/wasmJsMain/kotlin:web_srcs",
         "//kmp/src/wasmJsMain/resources:web_srcs",
     ],
-    outs = ["web_dist.tar.gz"],
+    outs = ["web_dist_gradle.tar.gz"],
     cmd = """
         WORKSPACE=$$(dirname $$(realpath gradlew)) && \
         "$$WORKSPACE/gradlew" :kmp:wasmJsBrowserDistribution \
@@ -137,18 +137,15 @@ genrule(
           -PenableJs=true --no-daemon --quiet && \
         tar -czf $(OUTS) -C "$$WORKSPACE/kmp/build/dist/wasmJs/productionExecutable" .
     """,
-    tags = ["local"],
-    visibility = ["//visibility:public"],
-)
-
-alias(
-    name = "web_app",
-    actual = ":web_dist",
+    tags = [
+        "local",
+        "manual",
+    ],
     visibility = ["//visibility:public"],
 )
 
 # ── Kotlin/Wasm without Gradle (third_party/rules_kotlin_wasm) ───────────────
-# Same compiler options as the Kotlin Gradle plugin; //kmp:web_dist above stays the shipped build.
+# Same compiler options as the Kotlin Gradle plugin.
 _WASM_OPTS = [
     "-opt-in=kotlin.time.ExperimentalTime",
     "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
@@ -218,15 +215,15 @@ kt_wasm_opt(
     ],
 )
 
-# The same layout as //kmp:web_dist, without Gradle: output web_bundle.tar.gz.
+# The shipped web bundle (//kmp:web_app), with the layout of Gradle's wasmJsBrowserDistribution.
 filegroup(
     name = "web_compose_resources",
     srcs = glob(["src/commonMain/composeResources/**"]),
 )
 
 kt_wasm_web_bundle(
-    name = "web_bundle",
-    out = "web_bundle.tar.gz",
+    name = "web_dist",
+    out = "web_dist.tar.gz",
     binary = ":web_wasm_unoptimized",
     compose_resources = [":web_compose_resources"],
     demo_graph = ["//kmp/src/commonMain/resources:web_srcs"],
@@ -234,10 +231,8 @@ kt_wasm_web_bundle(
     resource_package = "stelekit.kmp.generated.resources",
     skiko = "@skiko_wasm_runtime//:files",
     static = ["//kmp/src/wasmJsMain/resources:web_srcs"],
-    tags = [
-        "manual",
-        "web",
-    ],
+    tags = ["web"],
+    visibility = ["//visibility:public"],
     wasm = ":web_wasm",
 )
 

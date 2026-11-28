@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Fails when //kmp:web_dist or //kmp:web_klib omits a source file: Bazel would then keep a stale
-# build after editing it.
+# Fails when a web target omits a source file: Bazel would then keep a stale build after editing it.
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/../.."
@@ -23,9 +22,15 @@ check() {
   fi
 }
 
-check //kmp:web_dist 'labels(srcs, labels(srcs, //kmp:web_dist))'
+check //kmp:web_dist_gradle 'labels(srcs, labels(srcs, //kmp:web_dist_gradle))'
 
-# The Gradle-free compile takes Kotlin sources only.
-tracked=$(grep '\.kt$' <<<"$tracked")
+# The shipped bundle: static files, demo graph and fonts. SQLDelight schemas reach it as checked-in
+# Kotlin (kmp/src/generated), which CI keeps in step.
+all=$tracked
+tracked=$(grep -E '^kmp/src/(wasmJsMain/resources|commonMain/resources|commonMain/composeResources)/' <<<"$all")
+check //kmp:web_dist 'labels(srcs, labels(static, //kmp:web_dist) + labels(demo_graph, //kmp:web_dist) + labels(compose_resources, //kmp:web_dist))'
+
+# The compile takes Kotlin sources only.
+tracked=$(grep '\.kt$' <<<"$all")
 check //kmp:web_klib 'labels(srcs, labels(srcs, //kmp:web_klib) + labels(common_srcs, //kmp:web_klib))'
 exit "$status"
