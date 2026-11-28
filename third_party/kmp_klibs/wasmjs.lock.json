@@ -669,5 +669,15 @@
         "org.jetbrains.kotlinx:kotlinx-io-core-wasm-js:0.7.0",
         "org.jetbrains.kotlinx:kotlinx-io-bytestring-wasm-js:0.7.0",
         "org.jetbrains.kotlin:kotlin-stdlib-wasm-js:2.4.10"
-    ]
+    ],
+    "skiko_runtime": {
+        "path": "org/jetbrains/skiko/skiko-js-wasm-runtime/0.9.37.4/skiko-js-wasm-runtime-0.9.37.4.jar",
+        "sha256": "e3e33a6d83935162c9909b6ecd2d62c5bf5c7eb7202dc028d603208bede4447d"
+    },
+    "npm": {
+        "@js-joda/core": "3.2.0",
+        "@sqlite.org/sqlite-wasm": "3.46.1-build1",
+        "mermaid": "12.0.0",
+        "ws": "8.18.0"
+    }
 }

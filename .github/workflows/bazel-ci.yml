@@ -381,8 +381,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Covers both retried build steps below at their worst (2 x 22 and 2 x 20 min) plus setup.
-    timeout-minutes: 100
+    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v4
 
@@ -436,15 +436,6 @@ jobs:
           retry_wait_seconds: 30
           command: set -o pipefail; bazel build //kmp:web_app --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-web-build.log"
 
-      # Compile, link and wasm-opt with no Gradle (third_party/rules_kotlin_wasm). Not shipped yet.
-      - name: Build the web binary without Gradle
-        uses: nick-fields/retry@v3
-        with:
-          timeout_minutes: 20
-          max_attempts: 2
-          retry_wait_seconds: 30
-          command: bazel build //kmp:web_wasm --config=remote-cache
-
       - name: Save Gradle home
         if: success() && github.event_name != 'pull_request'
         uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
@@ -465,6 +456,65 @@ jobs:
           name: web-dist
           path: bazel-bin/kmp/web_dist.tar.gz
           retention-days: 7
+
+  # //kmp:web_bundle builds the web app with no Gradle (third_party/rules_kotlin_wasm, web_bundler).
+  # Not shipped yet: //kmp:web_app above and pages.yml still use Gradle.
+  bazel-web-nogradle:
+    name: Bazel web without Gradle (build + browser tests)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest (see ci.yml's Wasm/JS E2E).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build the web bundle
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 22
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: bazel build //kmp:web_bundle --config=remote-cache
+
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.4 # keep in sync with MODULE.bazel
+
+      - name: Install e2e deps and Chromium
+        working-directory: e2e
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+
+      - name: Run browser tests against the bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/web-dist"
+          tar -xzf bazel-bin/kmp/web_bundle.tar.gz -C "$RUNNER_TEMP/web-dist"
+          cd e2e
+          # Mermaid's architecture diagrams need the nested cose-base, and no browser test draws one.
+          grep -qlr 'cytoscape-fcose/node_modules/cose-base' "$RUNNER_TEMP/web-dist" --include='*.js.map'
+          # startup-sqlite.spec.ts tests the worker boot code from source, not this bundle.
+          DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: bazel-web-playwright-report
+          path: e2e/playwright-report/
+          retention-days: 14
 
   # ── Detekt (ADR-008) ────────────────────────────────────────────────────────
   # Staged rollout (bazel-full-ci-migration plan, Story 1.4): the Gradle `Lint (Detekt)` job in ci.yml
