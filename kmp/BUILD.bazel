@@ -241,6 +241,59 @@ kt_wasm_web_bundle(
     wasm = ":web_wasm",
 )
 
+# ── wasmJsTest under Bazel: bundle run in a real browser by e2e/tests/wasm-unit.spec.ts ──
+kt_wasm_klib(
+    name = "web_test_klib",
+    srcs = glob(["src/wasmJsTest/kotlin/**/*.kt"]),
+    common_srcs = ["//kmp/src/commonTest/kotlin:web_srcs"],
+    friend = ":web_klib",
+    kotlinc_opts = _WASM_OPTS + ["-Xir-per-module-output-name=stelekit-kmp-test"],
+    libraries = ["@kmp_wasm//:test_compile"],
+    module_name = "stelekit:kmp_test",
+    tags = [
+        "manual",
+        "web",
+    ],
+    test = True,
+)
+
+kt_wasm_binary(
+    name = "web_test_binary",
+    dce = False,
+    friend = ":web_klib",
+    klib = ":web_test_klib",
+    kotlinc_opts = _WASM_OPTS + [
+        "-source-map",
+        "-source-map-embed-sources",
+        "never",
+    ],
+    libraries = ["@kmp_wasm//:test_link"],
+    module_name = "stelekit:kmp_test",
+    output_name = "stelekit-kmp-test",
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+kt_wasm_web_bundle(
+    name = "web_test_bundle",
+    out = "web_test_bundle.tar.gz",
+    binary = ":web_test_binary",
+    compose_resources = [":web_compose_resources"],
+    demo_graph = ["//kmp/src/commonMain/resources:web_srcs"],
+    from_node_modules = ["mocha/mocha.js"],
+    output_name = "stelekit-kmp-test",
+    overrides = ["//third_party/web_bundler:test-runner/index.html"],
+    resource_package = "stelekit.kmp.generated.resources",
+    skiko = "@skiko_wasm_runtime//:files",
+    static = ["//kmp/src/wasmJsMain/resources:web_srcs"],
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
 # ── Detekt linting (ADR-008) ──────────────────────────────────────────────────
 # Run: bazel test //kmp:detekt. Mirrors the `detekt { }` block in build.gradle.kts; keep them in step.
 # "output was not created" means detekt itself crashed (e.g. bad config); run the Gradle task to see why.

@@ -24,14 +24,12 @@ const nodeModules = resolve(manifest.nodeModules);
 symlinkSync(nodeModules, join(work, "node_modules"));
 run(process.execPath, [join(nodeModules, "webpack-cli/bin/cli.js"), "--config", "webpack.config.cjs"], {
   cwd: work,
-  env: { ...process.env, WEB_NODE_MODULES: nodeModules },
+  env: { ...process.env, WEB_NODE_MODULES: nodeModules, WEB_ENTRY: manifest.entry },
 });
 
 const dist = join(work, "webpack-out");
 for (const { source, name } of manifest.dist) place(source, join(dist, name));
-for (const name of ["sqlite3-bundler-friendly.mjs", "sqlite3.wasm", "sqlite3-opfs-async-proxy.js"]) {
-  place(join(nodeModules, "@sqlite.org/sqlite-wasm/sqlite-wasm/jswasm", name), join(dist, name));
-}
+for (const path of manifest.fromNodeModules) place(join(nodeModules, path), join(dist, path.split("/").pop()));
 
 // GNU tar: fixed order, times and owner, so equal inputs give equal bytes. macOS tar lacks the flags.
 const stable =

@@ -663,3 +663,10 @@ exports_files(
     glob(["dev/**/*.kt"]),
     visibility = ["//kmp/modules:__pkg__"],
 )
+
+# Every common test, for the wasmJs test compile (//kmp:web_test_klib).
+filegroup(
+    name = "web_srcs",
+    srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp:__pkg__"],
+)

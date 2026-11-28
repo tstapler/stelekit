@@ -499,6 +499,8 @@ if (project.findProperty("enableJs") == "true") {
         notCompatibleWithConfigurationCache("resolves configurations at execution time")
         val compile = configurations.named("wasmJsCompileClasspath")
         val runtime = configurations.named("wasmJsRuntimeClasspath")
+        val testCompile = configurations.named("wasmJsTestCompileClasspath")
+        val testRuntime = configurations.named("wasmJsTestRuntimeClasspath")
         val lockFile = rootProject.file("third_party/kmp_klibs/wasmjs.lock.json")
         // Every npm package the app's code imports, including those klibs ask for (@js-joda/core).
         dependsOn("wasmJsPackageJson")
@@ -528,7 +530,10 @@ if (project.findProperty("enableJs") == "true") {
 
             val compileFiles = resolve(compile)
             val runtimeFiles = resolve(runtime)
-            val entries = (compileFiles + runtimeFiles).distinctBy { it.second }.map { (id, f) ->
+            val testCompileFiles = resolve(testCompile)
+            val testRuntimeFiles = resolve(testRuntime)
+            val entries = (compileFiles + runtimeFiles + testCompileFiles + testRuntimeFiles)
+                .distinctBy { it.second }.map { (id, f) ->
                 val sha = MessageDigest.getInstance("SHA-256").digest(f.readBytes())
                     .joinToString("") { "%02x".format(it) }
                 linkedMapOf(
@@ -561,6 +566,7 @@ if (project.findProperty("enableJs") == "true") {
                     groovy.json.JsonOutput.toJson(
                         linkedMapOf(
                             "artifacts" to entries, "compile" to names(compileFiles), "link" to names(runtimeFiles),
+                            "test_compile" to names(testCompileFiles), "test_link" to names(testRuntimeFiles),
                             "skiko_runtime" to skikoRuntime, "npm" to npm,
                         )
                     )

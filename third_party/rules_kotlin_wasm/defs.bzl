@@ -15,6 +15,7 @@ _KlibSourcesInfo = provider(doc = "The .kt files a klib was compiled from.", fie
 
 _COMMON_ATTRS = {
     "libraries": attr.label_list(allow_files = [".klib"]),
+    "friend": attr.label(allow_single_file = True, providers = [_KlibSourcesInfo], doc = "Klib whose internals are visible."),
     "module_name": attr.string(mandatory = True),
     "kotlinc_opts": attr.string_list(),
     "_compiler": attr.label(default = _COMPILER, allow_single_file = True),
@@ -53,7 +54,11 @@ def _kotlinc(ctx, args, inputs, outputs, mnemonic):
         progress_message = "%s %%{label}" % mnemonic,
     )
 
-def _common_args(ctx, out_dir):
+def _libraries(ctx):
+    # A friend module (the code under test) is also the first library.
+    return ([ctx.file.friend] if ctx.attr.friend else []) + ctx.files.libraries
+
+def _common_args(ctx, out_dir, extra_libraries = []):
     args = ctx.actions.args()
     args.add("-Xwasm")
     args.add("-Xwasm-target=wasm-js")
@@ -61,7 +66,9 @@ def _common_args(ctx, out_dir):
     args.add("-Xexpect-actual-classes")
     args.add("-Xir-module-name=" + ctx.attr.module_name)
     args.add("-ir-output-dir", out_dir.path)
-    args.add_joined("-libraries", ctx.files.libraries, join_with = ":")
+    args.add_joined("-libraries", _libraries(ctx) + extra_libraries, join_with = ":", expand_directories = False)
+    if ctx.attr.friend:
+        args.add("-Xfriend-modules=" + ctx.file.friend.path)
     args.add_joined(ctx.files._plugins, join_with = ",", format_joined = "-Xplugin=%s")
     args.add_all(["-main", "call"])
     args.add_all(ctx.attr.kotlinc_opts)
@@ -73,7 +80,8 @@ def _klib_impl(ctx):
     # expect/actual must compile in one invocation, each file tagged with its source set.
     sources = []
     tagged = []
-    for fragment, targets in [("commonMain", ctx.attr.common_srcs), ("wasmJsMain", ctx.attr.srcs)]:
+    kind = "Test" if ctx.attr.test else "Main"
+    for fragment, targets in [("common" + kind, ctx.attr.common_srcs), ("wasmJs" + kind, ctx.attr.srcs)]:
         files = sorted(
             [f for t in targets for f in t[DefaultInfo].files.to_list() if f.extension == "kt"],
             key = lambda f: f.path,
@@ -84,12 +92,12 @@ def _klib_impl(ctx):
     args = _common_args(ctx, out)
     args.add("-Xir-produce-klib-dir")
     args.add("-ir-output-name", ctx.attr.module_name)
-    args.add("-Xfragments=wasmJsMain,webMain,commonMain")
-    args.add("-Xfragment-refines=wasmJsMain:webMain,webMain:commonMain")
+    args.add("-Xfragments=wasmJs{k},web{k},common{k}".format(k = kind))
+    args.add("-Xfragment-refines=wasmJs{k}:web{k},web{k}:common{k}".format(k = kind))
     args.add_joined(tagged, join_with = ",", format_joined = "-Xfragment-sources=%s")
     args.add("-Xklib-relative-path-base=.")
     args.add_all(sources)
-    _kotlinc(ctx, args, sources + ctx.files.libraries, [out], "KotlinWasmKlib")
+    _kotlinc(ctx, args, sources + _libraries(ctx), [out], "KotlinWasmKlib")
     return [DefaultInfo(files = depset([out])), _KlibSourcesInfo(files = depset(sources))]
 
 kt_wasm_klib = rule(
@@ -98,6 +106,7 @@ kt_wasm_klib = rule(
         _COMMON_ATTRS,
         common_srcs = attr.label_list(allow_files = True),
         srcs = attr.label_list(allow_files = True),
+        test = attr.bool(doc = "Compile commonTest/wasmJsTest source sets."),
     ),
 )
 
@@ -105,14 +114,18 @@ def _binary_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
     klib = ctx.file.klib
     sources = ctx.attr.klib[_KlibSourcesInfo].files
-    args = _common_args(ctx, out)
+    if ctx.attr.friend:
+        sources = depset(transitive = [sources, ctx.attr.friend[_KlibSourcesInfo].files])
+    # Gradle lists a test module's own klib last among the libraries too.
+    args = _common_args(ctx, out, extra_libraries = [klib] if ctx.attr.friend else [])
     args.add("-Xir-produce-js")
-    args.add("-Xir-dce")
+    if ctx.attr.dce:
+        args.add("-Xir-dce")
     args.add("-Xinclude=" + klib.path)
     args.add("-ir-output-name", ctx.attr.output_name)
 
     # The sources are inputs so the source map can name them.
-    _kotlinc(ctx, args, [klib] + ctx.files.libraries + sources.to_list(), [out], "KotlinWasmLink")
+    _kotlinc(ctx, args, [klib] + _libraries(ctx) + sources.to_list(), [out], "KotlinWasmLink")
     return [DefaultInfo(files = depset([out]))]
 
 kt_wasm_binary = rule(
@@ -121,6 +134,7 @@ kt_wasm_binary = rule(
         _COMMON_ATTRS,
         klib = attr.label(mandatory = True, allow_single_file = True, providers = [_KlibSourcesInfo]),
         output_name = attr.string(mandatory = True),
+        dce = attr.bool(default = True),
     ),
 )
 
