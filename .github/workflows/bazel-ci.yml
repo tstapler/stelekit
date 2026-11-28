@@ -514,6 +514,7 @@ jobs:
           WASM_UNIT_GREP: >-
             ImageEncoderWasmJsTest|WasmMediaAttachmentServiceTest|ByteBufferInteropTest|OpfsInteropTest|DropZoneInteropTest|PageDropTargetListenerLifecycleTest|WasmGitWriteServiceLfsGuardTest|WasmLfsRulesSourceTest
         run: |
+          test -n "$WASM_UNIT_GREP"  # unset, the spec skips itself and the step would pass
           mkdir -p "$RUNNER_TEMP/web-test-dist"
           tar -xzf bazel-bin/kmp/web_test_bundle.tar.gz -C "$RUNNER_TEMP/web-test-dist"
           cd e2e

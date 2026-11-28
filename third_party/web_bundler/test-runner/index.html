@@ -14,18 +14,21 @@
 </script>
 <script src="kmp.js"></script>
 <script>
-  const fail = (stage, error) => (window.testResults = { passes: 0, failures: [`${stage}: ${(error && error.stack) || error}`] });
+  const fail = (stage, error) =>
+    (window.testResults = { passed: [], ignored: [], failures: [`${stage}: ${(error && error.stack) || error}`] });
   // kmp resolves once the wasm module is loaded; startUnitTests() then registers the suites with Mocha.
   Promise.resolve(window.kmp)
     .then((tests) => {
       tests.startUnitTests();
       const failures = [];
-      let passes = 0;
+      const passed = [];
+      const ignored = [];
       mocha.run()
         .on("test", (test) => console.debug(`start ${test.fullTitle()}`))
-        .on("pass", () => passes++)
+        .on("pass", (test) => passed.push(test.fullTitle()))
+        .on("pending", (test) => ignored.push(test.fullTitle()))
         .on("fail", (test, error) => failures.push(`${test.fullTitle()}: ${error && error.message}`))
-        .on("end", () => (window.testResults = { passes, failures }));
+        .on("end", () => (window.testResults = { passed, ignored, failures }));
     })
     .catch((error) => fail("load", error));
 </script>
