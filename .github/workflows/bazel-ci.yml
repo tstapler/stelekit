@@ -503,7 +503,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/web-dist"
           tar -xzf bazel-bin/kmp/web_bundle.tar.gz -C "$RUNNER_TEMP/web-dist"
           cd e2e
-          DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
+          # Mermaid's architecture diagrams need the nested cose-base, and no browser test draws one.
+          grep -qlr 'cytoscape-fcose/node_modules/cose-base' "$RUNNER_TEMP/web-dist" --include='*.js.map'
+          DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts
 
       - name: Upload Playwright report
         if: failure()

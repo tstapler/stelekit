@@ -13,7 +13,9 @@ module.exports = {
     globalObject: "globalThis",
     path: path.resolve("webpack-out"),
   },
-  resolve: { modules: [nodeModules] },
+  // "node_modules" first: packages with a nested copy of a dependency need that version, not the
+  // hoisted one. The absolute path serves the entry files, which have no node_modules above them.
+  resolve: { modules: ["node_modules", nodeModules] },
   resolveLoader: { modules: [nodeModules] },
   module: { rules: [{ test: /\.m?js$/, use: ["source-map-loader"], enforce: "pre" }] },
   devtool: "source-map",

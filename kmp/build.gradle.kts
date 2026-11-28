@@ -500,14 +500,9 @@ if (project.findProperty("enableJs") == "true") {
         val compile = configurations.named("wasmJsCompileClasspath")
         val runtime = configurations.named("wasmJsRuntimeClasspath")
         val lockFile = rootProject.file("third_party/kmp_klibs/wasmjs.lock.json")
-        val npmVersions = provider {
-            kotlin.sourceSets.getByName("wasmJsMain").let { set ->
-                configurations.getByName(set.implementationConfigurationName).dependencies
-                    .filterIsInstance<org.jetbrains.kotlin.gradle.targets.js.npm.NpmDependency>()
-                    .associate { it.name to it.version }
-                    .toSortedMap()
-            }
-        }
+        // Every npm package the app's code imports, including those klibs ask for (@js-joda/core).
+        dependsOn("wasmJsPackageJson")
+        val packageJson = rootProject.file("build/wasm/packages/stelekit-kmp/package.json")
         doLast {
             fun resolve(config: NamedDomainObjectProvider<Configuration>) = config.get().incoming.artifacts.artifacts
                 .mapNotNull { a ->
@@ -557,7 +552,8 @@ if (project.findProperty("enableJs") == "true") {
                     .joinToString("") { "%02x".format(it) },
             )
             // third_party/web_bundler/package.json must declare these same versions.
-            val npm = npmVersions.get()
+            val npm = ((groovy.json.JsonSlurper().parse(packageJson) as Map<*, *>)["dependencies"] as Map<*, *>)
+                .map { (k, v) -> k as String to v as String }.toMap().toSortedMap()
 
             lockFile.parentFile.mkdirs()
             lockFile.writeText(

@@ -48,11 +48,11 @@ def _kmp_klibs_impl(module_ctx):
         build_file_content = 'filegroup(name = "files", srcs = glob(["*.mjs", "*.wasm"]), visibility = ["//visibility:public"])',
     )
 
-    # webpack must bundle the npm versions Gradle declares.
+    # webpack must bundle the npm packages Gradle would; the rest of package.json is the bundler itself.
     declared = json.decode(module_ctx.read(Label("//third_party/web_bundler:package.json")))["dependencies"]
-    for name, version in lock["npm"].items():
-        if declared.get(name) != version:
-            fail("third_party/web_bundler/package.json has %s %s, Gradle declares %s" % (name, declared.get(name), version))
+    app = {n: v for n, v in declared.items() if n not in ["source-map-loader", "webpack", "webpack-cli"]}
+    if app != lock["npm"]:
+        fail("third_party/web_bundler/package.json app packages %s differ from Gradle's %s" % (app, lock["npm"]))
 
     _hub(
         name = "kmp_wasm",

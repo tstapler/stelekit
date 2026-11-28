@@ -24,6 +24,8 @@ def _impl(ctx):
     ]:
         for t in target:
             for f in t[DefaultInfo].files.to_list():
+                if marker == "commonMain/composeResources/" and not _after(f.path, marker).startswith(("font/", "files/", "drawable")):
+                    fail("%s: Compose compiles this resource type (values/*.xml); only the Gradle build does that" % f.path)
                 if f.basename != "BUILD.bazel" and marker in f.path:
                     dist.append({"source": f.path, "name": prefix + _after(f.path, marker)})
 

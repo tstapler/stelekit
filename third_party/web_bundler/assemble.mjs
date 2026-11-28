@@ -31,4 +31,9 @@ for (const name of ["sqlite3-bundler-friendly.mjs", "sqlite3.wasm", "sqlite3-opf
   place(join(nodeModules, "@sqlite.org/sqlite-wasm/sqlite-wasm/jswasm", name), join(dist, name));
 }
 
-run("tar", ["-czf", resolve(manifest.out), "-C", dist, "."]);
+// GNU tar: fixed order, times and owner, so equal inputs give equal bytes. macOS tar lacks the flags.
+const stable =
+  process.platform === "linux"
+    ? ["--sort=name", "--mtime=UTC 2020-01-01", "--owner=0", "--group=0", "--numeric-owner", "--use-compress-program=gzip -n"]
+    : ["-z"];
+run("tar", [...stable, "-cf", resolve(manifest.out), "-C", dist, "."]);
