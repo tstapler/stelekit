@@ -11,6 +11,8 @@ _PLUGINS = [
     "@com_github_jetbrains_kotlin_git//:lib/kotlinx-serialization-compiler-plugin_jar",
 ]
 
+_KlibSourcesInfo = provider(doc = "The .kt files a klib was compiled from.", fields = ["files"])
+
 _COMMON_ATTRS = {
     "libraries": attr.label_list(allow_files = [".klib"]),
     "module_name": attr.string(mandatory = True),
@@ -45,6 +47,9 @@ def _kotlinc(ctx, args, inputs, outputs, mnemonic):
         outputs = outputs,
         mnemonic = mnemonic,
         resource_set = _resources,
+        # The linker writes absolute source paths into the binary. A sandbox directory changes between
+        # builds; the execution root does not.
+        execution_requirements = {"no-sandbox": "1"},
         progress_message = "%s %%{label}" % mnemonic,
     )
 
@@ -82,12 +87,10 @@ def _klib_impl(ctx):
     args.add("-Xfragments=wasmJsMain,webMain,commonMain")
     args.add("-Xfragment-refines=wasmJsMain:webMain,webMain:commonMain")
     args.add_joined(tagged, join_with = ",", format_joined = "-Xfragment-sources=%s")
-
-    # Without this the klib records sandbox paths, which differ between builds.
     args.add("-Xklib-relative-path-base=.")
     args.add_all(sources)
     _kotlinc(ctx, args, sources + ctx.files.libraries, [out], "KotlinWasmKlib")
-    return [DefaultInfo(files = depset([out]))]
+    return [DefaultInfo(files = depset([out])), _KlibSourcesInfo(files = depset(sources))]
 
 kt_wasm_klib = rule(
     implementation = _klib_impl,
@@ -101,19 +104,22 @@ kt_wasm_klib = rule(
 def _binary_impl(ctx):
     out = ctx.actions.declare_directory(ctx.label.name)
     klib = ctx.file.klib
+    sources = ctx.attr.klib[_KlibSourcesInfo].files
     args = _common_args(ctx, out)
     args.add("-Xir-produce-js")
     args.add("-Xir-dce")
     args.add("-Xinclude=" + klib.path)
     args.add("-ir-output-name", ctx.attr.output_name)
-    _kotlinc(ctx, args, [klib] + ctx.files.libraries, [out], "KotlinWasmLink")
+
+    # The sources are inputs so the source map can name them.
+    _kotlinc(ctx, args, [klib] + ctx.files.libraries + sources.to_list(), [out], "KotlinWasmLink")
     return [DefaultInfo(files = depset([out]))]
 
 kt_wasm_binary = rule(
     implementation = _binary_impl,
     attrs = dict(
         _COMMON_ATTRS,
-        klib = attr.label(mandatory = True, allow_single_file = True),
+        klib = attr.label(mandatory = True, allow_single_file = True, providers = [_KlibSourcesInfo]),
         output_name = attr.string(mandatory = True),
     ),
 )

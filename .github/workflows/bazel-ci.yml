@@ -438,7 +438,12 @@ jobs:
 
       # Compile, link and wasm-opt with no Gradle (third_party/rules_kotlin_wasm). Not shipped yet.
       - name: Build the web binary without Gradle
-        run: bazel build //kmp:web_wasm --config=remote-cache
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 20
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: bazel build //kmp:web_wasm --config=remote-cache
 
       - name: Save Gradle home
         if: success() && github.event_name != 'pull_request'

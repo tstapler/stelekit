@@ -159,8 +159,9 @@ genrule(
     name = "wasm_version_info",
     srcs = ["//:version.txt"],
     outs = ["generated/WasmVersionInfo.kt"],
-    cmd = "$(location //third_party/rules_kotlin_wasm:version_info.sh) $(location //:version.txt) bazel-out/stable-status.txt $@",
-    stamp = 1,
+    # git_commit is "dev" unless a release passes --define=git_commit=<sha> (.bazelrc), so a new
+    # commit alone does not rebuild the web binary.
+    cmd = "$(location //third_party/rules_kotlin_wasm:version_info.sh) $(location //:version.txt) $(git_commit) $@",
     tools = ["//third_party/rules_kotlin_wasm:version_info.sh"],
 )
 
@@ -181,17 +182,28 @@ kt_wasm_klib(
     kotlinc_opts = _WASM_OPTS + ["-Xir-per-module-output-name=stelekit-kmp"],
     libraries = ["@kmp_wasm//:compile"],
     module_name = "stelekit:kmp",
-    tags = ["web"],
+    # manual: minutes and 6 GB, so not part of //...; the bazel-web CI job names it.
+    tags = [
+        "manual",
+        "web",
+    ],
 )
 
 kt_wasm_binary(
     name = "web_wasm_unoptimized",
     klib = ":web_klib",
-    kotlinc_opts = _WASM_OPTS + ["-source-map"],
+    kotlinc_opts = _WASM_OPTS + [
+        "-source-map",
+        "-source-map-embed-sources",
+        "never",
+    ],
     libraries = ["@kmp_wasm//:link"],
     module_name = "stelekit:kmp",
     output_name = "stelekit-kmp",
-    tags = ["web"],
+    tags = [
+        "manual",
+        "web",
+    ],
 )
 
 kt_wasm_opt(
@@ -199,7 +211,10 @@ kt_wasm_opt(
     out = "web/stelekit-kmp.wasm",
     binary = ":web_wasm_unoptimized",
     output_name = "stelekit-kmp",
-    tags = ["web"],
+    tags = [
+        "manual",
+        "web",
+    ],
 )
 
 # ── Detekt linting (ADR-008) ──────────────────────────────────────────────────

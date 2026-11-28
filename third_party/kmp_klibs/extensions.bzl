@@ -45,4 +45,7 @@ def _kmp_klibs_impl(module_ctx):
         link = [files[gav] for gav in lock["link"]],
     )
 
+    # Keeps the klib list out of MODULE.bazel.lock; the committed JSON is the lock.
+    return module_ctx.extension_metadata(reproducible = True)
+
 kmp_klibs = module_extension(implementation = _kmp_klibs_impl)
