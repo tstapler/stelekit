@@ -1,4 +1,5 @@
-"""Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile and //:link.
+"""Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile, //:link,
+//:test_compile and //:test_link.
 
 Regenerate the lock after a dependency change: ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
 """
@@ -17,14 +18,19 @@ def _repo_name(gav):
 
 def _hub_impl(ctx):
     lines = ['package(default_visibility = ["//visibility:public"])', ""]
-    for scope, labels in [("compile", ctx.attr.compile), ("link", ctx.attr.link)]:
+    for scope, labels in [
+        ("compile", ctx.attr.compile),
+        ("link", ctx.attr.link),
+        ("test_compile", ctx.attr.test_compile),
+        ("test_link", ctx.attr.test_link),
+    ]:
         # filegroup keeps this order, which is the order the compiler sees.
         lines.append('filegroup(name = "%s", srcs = %s)' % (scope, repr([str(l) for l in labels])))
     ctx.file("BUILD.bazel", "\n".join(lines) + "\n")
 
 _hub = repository_rule(
     implementation = _hub_impl,
-    attrs = {"compile": attr.label_list(), "link": attr.label_list()},
+    attrs = {name: attr.label_list() for name in ["compile", "link", "test_compile", "test_link"]},
 )
 
 def _kmp_klibs_impl(module_ctx):
@@ -50,7 +56,7 @@ def _kmp_klibs_impl(module_ctx):
 
     # webpack must bundle the npm packages Gradle would; the rest of package.json is the bundler itself.
     declared = json.decode(module_ctx.read(Label("//third_party/web_bundler:package.json")))["dependencies"]
-    app = {n: v for n, v in declared.items() if n not in ["source-map-loader", "webpack", "webpack-cli"]}
+    app = {n: v for n, v in declared.items() if n not in ["mocha", "source-map-loader", "webpack", "webpack-cli"]}
     if app != lock["npm"]:
         fail("third_party/web_bundler/package.json app packages %s differ from Gradle's %s" % (app, lock["npm"]))
 
@@ -58,6 +64,8 @@ def _kmp_klibs_impl(module_ctx):
         name = "kmp_wasm",
         compile = [files[gav] for gav in lock["compile"]],
         link = [files[gav] for gav in lock["link"]],
+        test_compile = [files[gav] for gav in lock["test_compile"]],
+        test_link = [files[gav] for gav in lock["test_link"]],
     )
 
     # Keeps the klib list out of MODULE.bazel.lock; the committed JSON is the lock.

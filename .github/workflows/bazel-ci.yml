@@ -465,7 +465,7 @@ jobs:
     if: needs.changes.outputs.code == 'true'
     # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest (see ci.yml's Wasm/JS E2E).
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
 
@@ -486,7 +486,7 @@ jobs:
           timeout_minutes: 22
           max_attempts: 2
           retry_wait_seconds: 30
-          command: bazel build //kmp:web_bundle --config=remote-cache
+          command: bazel build //kmp:web_bundle //kmp:web_test_bundle --config=remote-cache
 
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -507,6 +507,18 @@ jobs:
           grep -qlr 'cytoscape-fcose/node_modules/cose-base' "$RUNNER_TEMP/web-dist" --include='*.js.map'
           # startup-sqlite.spec.ts tests the worker boot code from source, not this bundle.
           DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
+
+      # The classes ci.yml's Karma step runs: the full suite has known Mermaid failures.
+      - name: Run wasmJs unit tests against the Bazel build
+        env:
+          WASM_UNIT_GREP: >-
+            ImageEncoderWasmJsTest|WasmMediaAttachmentServiceTest|ByteBufferInteropTest|OpfsInteropTest|DropZoneInteropTest|PageDropTargetListenerLifecycleTest|WasmGitWriteServiceLfsGuardTest|WasmLfsRulesSourceTest
+        run: |
+          test -n "$WASM_UNIT_GREP"  # unset, the spec skips itself and the step would pass
+          mkdir -p "$RUNNER_TEMP/web-test-dist"
+          tar -xzf bazel-bin/kmp/web_test_bundle.tar.gz -C "$RUNNER_TEMP/web-test-dist"
+          cd e2e
+          DEMO_DIST="$RUNNER_TEMP/web-test-dist" bunx playwright test tests/wasm-unit.spec.ts
 
       - name: Upload Playwright report
         if: failure()

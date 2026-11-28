@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>wasmJs unit tests</title>
+<div id="mocha"></div>
+<script src="mocha.js"></script>
+<script>
+  // What Karma provided for Gradle's wasmJsBrowserTest. 60 s as in kmp/karma.config.d/mocha-timeout.js.
+  mocha.setup({ ui: "bdd", timeout: 60000, reporter: "html" });
+  const grep = new URLSearchParams(location.search).get("grep");
+  if (grep) mocha.grep(new RegExp(grep));
+  window.testResults = null;
+  // kotlin.test looks this up; Karma's Kotlin plugin normally defines it.
+  window.kotlinTest = {};
+</script>
+<script src="kmp.js"></script>
+<script>
+  const fail = (stage, error) =>
+    (window.testResults = { passed: [], ignored: [], failures: [`${stage}: ${(error && error.stack) || error}`] });
+  // kmp resolves once the wasm module is loaded; startUnitTests() then registers the suites with Mocha.
+  Promise.resolve(window.kmp)
+    .then((tests) => {
+      tests.startUnitTests();
+      const failures = [];
+      const passed = [];
+      const ignored = [];
+      mocha.run()
+        .on("test", (test) => console.debug(`start ${test.fullTitle()}`))
+        .on("pass", (test) => passed.push(test.fullTitle()))
+        .on("pending", (test) => ignored.push(test.fullTitle()))
+        .on("fail", (test, error) => failures.push(`${test.fullTitle()}: ${error && error.message}`))
+        .on("end", () => (window.testResults = { passed, ignored, failures }));
+    })
+    .catch((error) => fail("load", error));
+</script>

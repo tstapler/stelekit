@@ -4,7 +4,7 @@ const nodeModules = process.env.WEB_NODE_MODULES;
 
 module.exports = {
   mode: "production",
-  entry: { main: [path.resolve("kotlin/stelekit-kmp.mjs")] },
+  entry: { main: [path.resolve("kotlin", process.env.WEB_ENTRY)] },
   output: {
     filename: (chunk) => (chunk.chunk.name === "main" ? "kmp.js" : "kmp-[name].js"),
     library: "kmp",

@@ -71,6 +71,8 @@ timeout 30m bazel build //kmp:android_app --config=android
 # Web app built by Bazel alone, same layout as web_dist (not yet the shipped bundle):
 bazel build //kmp:web_bundle          # bazel-bin/kmp/web_bundle.tar.gz
 # Its npm packages are pinned in third_party/web_bundler/bun.lock (`bun install --lockfile-only` there).
+# Browser unit tests: bazel build //kmp:web_test_bundle, unpack it, then in e2e/
+#   DEMO_DIST=<dir> WASM_UNIT_GREP='<ClassName>' bunx playwright test tests/wasm-unit.spec.ts
 # It reads two checked-in copies of Gradle's work; CI fails if either drifts:
 #   after a dependency change:        ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
 #   after a composeResources change:  scripts/ci/sync-compose-resources.sh
