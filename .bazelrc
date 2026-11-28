@@ -21,6 +21,9 @@ startup --host_jvm_args=-Xmx6g
 # build (not idle) — see CLAUDE.md's Bazel section for that failure mode.
 startup --max_idle_secs=1800
 
+# Git commit for stamped actions (the web build shows it in Settings).
+build --workspace_status_command=scripts/workspace-status.sh
+
 # ── JVM toolchain ─────────────────────────────────────────────────────────────
 build --java_runtime_version=21
 build --tool_java_runtime_version=21

@@ -1,0 +1,16 @@
+"""Checked-in Compose resource accessors (the `Res` class), which only the Compose Gradle plugin can generate.
+
+Regenerate with scripts/ci/sync-compose-resources.sh after changing kmp/src/commonMain/composeResources.
+"""
+
+filegroup(
+    name = "common_srcs",
+    srcs = glob(["commonMain/**/*.kt"], allow_empty = False),
+    visibility = ["//kmp:__pkg__"],
+)
+
+filegroup(
+    name = "wasm_srcs",
+    srcs = glob(["wasmJsMain/**/*.kt"], allow_empty = False),
+    visibility = ["//kmp:__pkg__"],
+)

@@ -1,0 +1,48 @@
+"""Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile and //:link.
+
+Regenerate the lock after a dependency change: ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
+"""
+
+load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_file")
+
+# Mirror first: Central answers 429 to shared CI addresses.
+_REPOSITORIES = [
+    "https://maven-central.storage-download.googleapis.com/maven2",
+    "https://maven.google.com",
+    "https://repo1.maven.org/maven2",
+]
+
+def _repo_name(gav):
+    return "kmp_klib_" + gav.replace(":", "_").replace(".", "_").replace("-", "_")
+
+def _hub_impl(ctx):
+    lines = ['package(default_visibility = ["//visibility:public"])', ""]
+    for scope, labels in [("compile", ctx.attr.compile), ("link", ctx.attr.link)]:
+        # filegroup keeps this order, which is the order the compiler sees.
+        lines.append('filegroup(name = "%s", srcs = %s)' % (scope, repr([str(l) for l in labels])))
+    ctx.file("BUILD.bazel", "\n".join(lines) + "\n")
+
+_hub = repository_rule(
+    implementation = _hub_impl,
+    attrs = {"compile": attr.label_list(), "link": attr.label_list()},
+)
+
+def _kmp_klibs_impl(module_ctx):
+    lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.lock.json")))
+    files = {}
+    for artifact in lock["artifacts"]:
+        name = _repo_name(artifact["gav"])
+        http_file(
+            name = name,
+            urls = [repository + "/" + artifact["path"] for repository in _REPOSITORIES],
+            sha256 = artifact["sha256"],
+            downloaded_file_path = artifact["path"].split("/")[-1],
+        )
+        files[artifact["gav"]] = "@%s//file" % name
+    _hub(
+        name = "kmp_wasm",
+        compile = [files[gav] for gav in lock["compile"]],
+        link = [files[gav] for gav in lock["link"]],
+    )
+
+kmp_klibs = module_extension(implementation = _kmp_klibs_impl)

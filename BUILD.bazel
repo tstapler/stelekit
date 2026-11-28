@@ -140,6 +140,8 @@ toolchain(
     toolchain_type = "@bazel_rules_detekt//detekt:toolchain_type",
 )
 
+exports_files(["version.txt"], visibility = ["//kmp:__pkg__"])
+
 # Gradle inputs of //kmp:web_dist.
 filegroup(
     name = "web_build_files",

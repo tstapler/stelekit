@@ -68,6 +68,12 @@ bazel test //...
 # especially inside a Claude Code worktree.
 timeout 30m bazel build //kmp:android_app --config=android
 
+# Web binary built by Bazel alone (compile, link, wasm-opt; not yet the shipped bundle):
+bazel build //kmp:web_wasm
+# It reads two checked-in copies of Gradle's work; CI fails if either drifts:
+#   after a dependency change:        ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
+#   after a composeResources change:  scripts/ci/sync-compose-resources.sh
+
 # MANDATORY: Re-generate SQLDelight sources whenever any .sq file changes.
 # Bazel uses the committed generated sources in kmp/src/generated/sqldelight/ directly
 # (it does NOT run codegen at build time). Forgetting this step causes unresolved reference

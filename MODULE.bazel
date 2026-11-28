@@ -694,3 +694,29 @@ _BUN_VERSION = "1.4.4"
         "darwin-aarch64": "c240d7f0ccb90c263a849fcdb09b7ee62630d921348ed6aafda86b9d577bc510",
     }.items()
 ]
+
+###############################################################################
+# Kotlin/Wasm (web) — third_party/rules_kotlin_wasm
+###############################################################################
+
+kotlin_extensions = use_extension("@rules_kotlin//src/main/starlark/core/repositories:bzlmod_setup.bzl", "rules_kotlin_extensions")
+use_repo(kotlin_extensions, "com_github_jetbrains_kotlin_git")
+
+kmp_klibs = use_extension("//third_party/kmp_klibs:extensions.bzl", "kmp_klibs")
+use_repo(kmp_klibs, "kmp_wasm")
+
+[
+    http_archive(
+        name = "binaryen_" + name,
+        build_file = "//third_party/binaryen:binaryen.BUILD",
+        sha256 = sha256,
+        strip_prefix = "binaryen-version_125",
+        urls = ["https://github.com/WebAssembly/binaryen/releases/download/version_125/binaryen-version_125-%s.tar.gz" % asset],
+    )
+    for name, asset, sha256 in [
+        ("linux_x86_64", "x86_64-linux", "7c3bc16599c8274a04d34a504fe4be2047884f900e0e2da2f6fb9cd667183be4"),
+        ("linux_aarch64", "aarch64-linux", "d0382de3c189a7cbb9fdda93e2966f4557f6a00f201e2c4937c27ca01cead4fc"),
+        ("macos_x86_64", "x86_64-macos", "72a98df1bfb81dd1e241d2b022e15c72edbd49e29d84abc6a1129c7d083072dd"),
+        ("macos_arm64", "arm64-macos", "28bab047c4ce845c5c1da111222ffee5fafcec0bbedd046ad8b3dcae0fd57076"),
+    ]
+]
