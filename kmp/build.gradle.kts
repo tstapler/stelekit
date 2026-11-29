@@ -42,6 +42,9 @@ kotlin {
         wasmJs {
             browser()
             binaries.executable()
+            // Without this an out-of-bounds array access is a wasm trap, which no `catch` can handle;
+            // shared parsers rely on IndexOutOfBoundsException as on the JVM.
+            compilerOptions.freeCompilerArgs.add("-Xwasm-enable-array-range-checks")
         }
     }
 

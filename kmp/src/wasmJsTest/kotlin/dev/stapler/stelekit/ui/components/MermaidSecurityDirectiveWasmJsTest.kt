@@ -32,7 +32,7 @@ class MermaidSecurityDirectiveWasmJsTest {
 
         val result = renderMermaid(key)
 
-        val rendered = assertIs<MermaidRenderResult.Rendered>(result)
+        val rendered = assertIs<MermaidRenderResult.Rendered>(result, "render result: $result")
         assertFalse(
             rendered.svg.contains("<img src=x onerror=alert(1)>"),
             "injection payload must not appear as live, unescaped markup in the rendered SVG",

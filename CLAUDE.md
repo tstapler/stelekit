@@ -72,20 +72,12 @@ timeout 30m bazel build //kmp:android_app --config=android
 # The web build's npm packages are pinned in third_party/web_bundler/bun.lock (`bun install --lockfile-only` there).
 # Browser unit tests: bazel build //kmp:web_test_bundle, unpack it, then in e2e/
 #   DEMO_DIST=<dir> WASM_UNIT_GREP='<ClassName>' bunx playwright test tests/wasm-unit.spec.ts
-# It reads two checked-in copies of Gradle's work; CI fails if either drifts:
-#   after a dependency change:        ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
-#   after a composeResources change:  scripts/ci/sync-compose-resources.sh
 
-# MANDATORY: Re-generate SQLDelight sources whenever any .sq file changes.
-# Bazel uses the committed generated sources in kmp/src/generated/sqldelight/ directly
-# (it does NOT run codegen at build time). Forgetting this step causes unresolved reference
-# errors in Bazel CI even though Gradle builds succeed (Gradle regenerates at build time).
-./gradlew :kmp:generateCommonMainSteleDatabase
-rsync -a kmp/build/generated/sqldelight/code/SteleDatabase/commonMain/ kmp/src/generated/sqldelight/
-./gradlew :kmp:generateCommonMainTelemetryDatabase
-rsync -a kmp/build/generated/sqldelight/code/TelemetryDatabase/commonMain/ kmp/src/generated/sqldelight-telemetry/
-# Then commit kmp/src/generated/sqldelight/ and kmp/src/generated/sqldelight-telemetry/
-# The CI job "SQLDelight generated sources" in ci.yml enforces this automatically.
+# MANDATORY after changing a .sq file, dependencies, composeResources or demo-graph:
+# Bazel compiles checked-in copies of what Gradle generates (kmp/src/generated, third_party/kmp_klibs,
+# DemoFileSystem.kt); it does NOT run codegen at build time. This rewrites them; commit the result.
+# The CI job "Generated sources" and the website deploy run the same script.
+scripts/ci/check-generated-sources.sh
 ```
 
 ### Bazel server orphaning and runaway builds

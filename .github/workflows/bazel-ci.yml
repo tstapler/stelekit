@@ -428,11 +428,10 @@ jobs:
           # startup-sqlite.spec.ts tests the worker boot code from source, not this bundle.
           DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
 
-      # Not the whole suite: it has known Mermaid failures.
+      # The whole of commonTest and wasmJsTest.
       - name: Run wasmJs unit tests against the Bazel build
         env:
-          WASM_UNIT_GREP: >-
-            ImageEncoderWasmJsTest|WasmMediaAttachmentServiceTest|ByteBufferInteropTest|OpfsInteropTest|DropZoneInteropTest|PageDropTargetListenerLifecycleTest|WasmGitWriteServiceLfsGuardTest|WasmLfsRulesSourceTest
+          WASM_UNIT_GREP: "."
         run: |
           test -n "$WASM_UNIT_GREP"  # unset, the spec skips itself and the step would pass
           mkdir -p "$RUNNER_TEMP/web-test-dist"
