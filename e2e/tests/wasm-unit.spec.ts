@@ -34,7 +34,12 @@ function testClassesWithoutResults(titles: string[]): string[] {
   });
   return classes
     .filter((c) => c.hasTests)
-    .flatMap((c) => (c.isAbstract ? classes.filter((sub) => new RegExp(`:\\s*${c.name}\\b`).test(sub.header)) : [c]))
+    .flatMap((c) => {
+      if (!c.isAbstract) return [c];
+      // With no subclass found its tests run nowhere, so report the suite itself.
+      const subclasses = classes.filter((sub) => new RegExp(`:\\s*${c.name}\\b`).test(sub.header));
+      return subclasses.length > 0 ? subclasses : [c];
+    })
     .filter((c) => !ran.has(c.id))
     .map((c) => c.id);
 }
