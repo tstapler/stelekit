@@ -12,28 +12,36 @@ const IGNORED = [
   /BlockConstructsSpec thematic break - spaced dashes/,
 ];
 
-// Every file with tests must contribute a result, so a file that silently stops being compiled fails
-// the full run instead of shrinking it. An abstract suite reports under its subclasses.
-function testFilesWithoutResults(titles: string[]): string[] {
-  const ran = new Set(titles.flatMap((t) => t.split(' ').slice(1, 2)));
-  const files = ['../kmp/src/commonTest/kotlin', '../kmp/src/wasmJsTest/kotlin'].flatMap((root) =>
+// Every class with tests must report a result, so one that silently stops being compiled fails the full
+// run instead of shrinking it. Matched by package and name; an abstract suite reports under each subclass.
+function testClassesWithoutResults(titles: string[]): string[] {
+  const ran = new Set(titles.map((t) => t.split(' ').slice(0, 2).join(' ')));
+  const sources = ['../kmp/src/commonTest/kotlin', '../kmp/src/wasmJsTest/kotlin'].flatMap((root) =>
     (fs.readdirSync(root, { recursive: true }) as string[])
       .filter((file) => file.endsWith('.kt'))
-      .map((file) => ({ file: path.join(root, file), source: fs.readFileSync(path.join(root, file), 'utf8') })),
+      .map((file) => fs.readFileSync(path.join(root, file), 'utf8')),
   );
-  const subclassesOf = (name: string) =>
-    files.flatMap(({ source }) =>
-      [...source.matchAll(new RegExp(`class (\\w+)[^{]*?:\\s*${name}\\b`, 'g'))].map((m) => m[1]),
-    );
-  return files
-    .filter(({ source }) => /^\s*@Test\b/m.test(source))
-    .filter(({ source }) => {
-      const declared = [...source.matchAll(/^(?:(?:internal|public|private) )?(abstract |open )?class (\w+)/gm)];
-      const suites = declared.filter((m) => m[1] === 'abstract ').map((m) => m[2]);
-      const expected = suites.length > 0 ? suites.flatMap(subclassesOf) : declared.map((m) => m[2]);
-      return expected.length > 0 && !expected.some((name) => ran.has(name));
+  const classes = sources.flatMap((source) => {
+    const pkg = source.match(/^package ([\w.]+)/m)?.[1] ?? '';
+    const declared = [...source.matchAll(/^(?:(?:internal|public|private) )?(abstract |open )?class (\w+)([^{]*)/gm)];
+    return declared.map((m, i) => ({
+      name: m[2],
+      id: `${pkg} ${m[2]}`,
+      isAbstract: m[1] === 'abstract ',
+      header: m[3],
+      hasTests: /^\s*@Test\b/m.test(source.slice(m.index, declared[i + 1]?.index)),
+    }));
+  });
+  return classes
+    .filter((c) => c.hasTests)
+    .flatMap((c) => {
+      if (!c.isAbstract) return [c];
+      // With no subclass found its tests run nowhere, so report the suite itself.
+      const subclasses = classes.filter((sub) => new RegExp(`:\\s*${c.name}\\b`).test(sub.header));
+      return subclasses.length > 0 ? subclasses : [c];
     })
-    .map(({ file }) => file);
+    .filter((c) => !ran.has(c.id))
+    .map((c) => c.id);
 }
 
 test('wasmJs unit tests', async ({ page }) => {
@@ -64,7 +72,7 @@ test('wasmJs unit tests', async ({ page }) => {
   const missing = (grep ?? '').split('|').filter((term) => !results.passed.some((title) => new RegExp(term).test(title)));
   expect(missing, 'selected classes with no passing test').toEqual([]);
   if (grep === '.') {
-    expect(testFilesWithoutResults([...results.passed, ...results.ignored]), 'test files that ran nothing').toEqual([]);
+    expect(testClassesWithoutResults([...results.passed, ...results.ignored]), 'test classes that ran nothing').toEqual([]);
   }
   expect(results.passed.length).toBeGreaterThan(0);
 });
