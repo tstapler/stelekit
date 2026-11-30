@@ -35,7 +35,7 @@ java_import(
 # The custom rules' own tests (JUnit 5, so run by the platform console launcher).
 filegroup(
     name = "rule_sources",
-    srcs = glob(["src/main/kotlin/dev/stapler/detekt/*.kt"]),
+    srcs = glob(["src/main/kotlin/dev/stapler/detekt/**/*.kt"]),
 )
 
 kt_jvm_test(
