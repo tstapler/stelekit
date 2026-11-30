@@ -547,7 +547,10 @@ maven.install(
     name = "detekt_maven",
     artifacts = [
         "io.gitlab.arturbosch.detekt:detekt-api:1.23.8",
+        # For //buildSrc:detekt_rules_test.
+        "io.gitlab.arturbosch.detekt:detekt-test:1.23.8",
         "io.nlopez.compose.rules:detekt:0.4.27",
+        "org.junit.platform:junit-platform-console-standalone:1.10.2",
     ],
     lock_file = "//:rules_jvm_external++maven+detekt_maven_install.json",
     fetch_sources = False,

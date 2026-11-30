@@ -30,6 +30,9 @@ bazel run //kmp:desktop_app
 # Run all JVM tests (excluding screenshot tests which remain Gradle-only)
 bazel test //kmp:jvm_tests
 
+# Lint (the CI gate) and the custom lint rules' own tests
+bazel test //kmp:detekt //buildSrc:detekt_rules_test
+
 # Run only business-logic tests (no UI, fastest)
 bazel test //kmp:business_tests
 

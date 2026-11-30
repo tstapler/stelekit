@@ -248,51 +248,7 @@ jobs:
       - name: Check committed generated sources
         run: scripts/ci/check-generated-sources.sh --no-daemon --build-cache
 
-  # ── Detekt static analysis ────────────────────────────────────────────────
-  lint:
-    name: Lint (Detekt)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # full history needed for the baseline-ratchet merge-base diff below
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Run Detekt
-        run: ./gradlew :kmp:detekt --no-daemon --build-cache
-
-      - name: Detekt baseline ratchet (no new grandfathered findings)
-        # Only meaningful against a PR's target branch; a push to main has no base to diff.
-        if: github.event_name == 'pull_request'
-        run: |
-          MERGE_BASE=$(git merge-base HEAD "${{ github.event.pull_request.base.sha }}")
-          BASE_COUNT=$(git show "$MERGE_BASE:kmp/config/detekt/baseline.xml" 2>/dev/null | grep -c '<ID>' || true)
-          HEAD_COUNT=$(grep -c '<ID>' kmp/config/detekt/baseline.xml || true)
-          echo "baseline.xml findings — merge-base: $BASE_COUNT, HEAD: $HEAD_COUNT"
-          if [ "$HEAD_COUNT" -gt "$BASE_COUNT" ]; then
-            echo "::error::kmp/config/detekt/baseline.xml grew from $BASE_COUNT to $HEAD_COUNT findings. Re-running detektBaseline to silence a new violation instead of fixing it is not allowed — fix the violation, or if it's a deliberate exception, adjust kmp/config/detekt/detekt.yml instead."
-            exit 1
-          fi
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: detekt-report
-          path: kmp/build/reports/detekt/
-          retention-days: 7
+  # Detekt runs in bazel-ci.yml (job bazel-detekt).
 
   # Story 6.2.2: the sketch engine's JVM performance budgets. No draft-PR `if:` here, so it also runs on push to
   # main (BUG-002 only affects benchmark.yml and android-benchmark.yml).

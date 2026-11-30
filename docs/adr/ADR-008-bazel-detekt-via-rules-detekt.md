@@ -54,3 +54,10 @@ Specific implementation choices:
 ## Compliance
 
 `rules_detekt` is Apache-2.0 licensed. No additional licensing concerns.
+
+## Cutover (2026-11-30)
+
+`Bazel Detekt` is the lint gate; the Gradle `Lint (Detekt)` job is gone. Its baseline ratchet moved with
+it. No SARIF replacement was needed: that job uploaded SARIF only inside a report artifact. The custom
+rules' tests, which no CI job had run, are now `//buildSrc:detekt_rules_test`.
+
