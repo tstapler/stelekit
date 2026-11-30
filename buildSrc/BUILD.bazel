@@ -1,5 +1,5 @@
 load("@rules_java//java:defs.bzl", "java_import", "java_library")
-load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library", "kt_jvm_test")
 
 # detekt-api is compileOnly in Gradle — must be neverlink in Bazel to avoid
 # pulling kotlin-compiler-embeddable onto the detekt_test plugin classpath.
@@ -30,6 +30,39 @@ java_import(
     name = "detekt_rules_jar",
     jars = [":detekt_rules.jar"],
     visibility = ["//kmp:__pkg__"],
+)
+
+# The custom rules' own tests (JUnit 5, so run by the platform console launcher).
+filegroup(
+    name = "rule_sources",
+    srcs = glob(["src/main/kotlin/dev/stapler/detekt/**/*.kt"]),
+)
+
+kt_jvm_test(
+    name = "detekt_rules_test",
+    size = "medium",
+    srcs = glob(["src/test/kotlin/**/*.kt"]),
+    args = [
+        "execute",
+        "--select-package=dev.stapler.detekt",
+        "--fail-if-no-tests",
+        "--details=tree",
+    ],
+    data = [
+        ":rule_sources",
+        "//kmp:config/detekt/detekt.yml",
+    ],
+    jvm_flags = [
+        "-Dstelekit.rules.dir=buildSrc/src/main/kotlin/dev/stapler/detekt",
+        "-Dstelekit.detekt.yml=kmp/config/detekt/detekt.yml",
+    ],
+    main_class = "org.junit.platform.console.ConsoleLauncher",
+    deps = [
+        ":detekt_rules",
+        "@detekt_maven//:io_gitlab_arturbosch_detekt_detekt_api",
+        "@detekt_maven//:io_gitlab_arturbosch_detekt_detekt_test",
+        "@detekt_maven//:org_junit_platform_junit_platform_console_standalone",
+    ],
 )
 
 filegroup(
