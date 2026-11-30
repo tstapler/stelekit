@@ -10,7 +10,7 @@ import dev.stapler.stelekit.platform.SketchWriterLeaseState
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
@@ -79,15 +79,77 @@ class ParkedSidecarWriteWasmJsTest {
     }
 
     @Test
-    fun flushPending_should_KeepUnhandledBundles_When_AReplayThrows() = runTest {
+    fun flushPending_should_ReplayTheOthers_And_KeepTheOneThatThrows() = runTest {
         park("kitchen")
         park("garage")
         busy = false
         fs.throwOnRead = "/kitchen/"
-        assertFailsWith<IllegalStateException> { store.flushPending() }
+        assertEquals(1, store.flushPending())
+        assertContentEquals(older, modelOf("garage"))
         fs.throwOnRead = null
 
-        assertEquals(2, store.flushPending())
+        assertEquals(1, store.flushPending())
+        assertContentEquals(older, modelOf("kitchen"))
+    }
+
+    @Test
+    fun flushPending_should_KeepABundle_When_ItsReplayFails() = runTest {
+        park("kitchen")
+        busy = false
+        fs.refuseWrites = true
+        assertEquals(0, store.flushPending())
+        fs.refuseWrites = false
+
+        assertEquals(1, store.flushPending())
+    }
+
+    @Test
+    fun flushPending_should_DropABundle_When_TheSheetSetOnDiskChanged() = runTest {
+        park("kitchen", mapOf(SidecarCodec.MODEL_PATH to newer))
+        busy = false
+        // As a git pull would: the model on disk now names a sheet the parked write knows nothing about.
+        val pulled = """{"sheets":[{"uuid":"abc"}]}""".encodeToByteArray()
+        fs.writeFileBytes("${dir("kitchen")}/${SidecarCodec.MODEL_PATH}", pulled)
+
+        assertEquals(0, store.flushPending())
+
+        assertEquals(1, store.staleOpaqueDropped)
+        assertContentEquals(pulled, modelOf("kitchen"))
+    }
+
+    @Test
+    fun aDirectWrite_should_SupersedeTheParkedOne_When_MadeThroughWrite() = runTest {
+        park("kitchen")
+        busy = false
+        assertEquals(SidecarWriteOutcome.Written, store.write("kitchen", mapOf(SidecarCodec.MODEL_PATH to newer), emptyMap()))
+
+        assertEquals(0, store.flushPending())
+        assertContentEquals(newer, modelOf("kitchen"))
+    }
+
+    @Test
+    fun aDirectWrite_should_NotDiscardAStaleEpochBundle() = runTest {
+        park("kitchen")
+        busy = false
+        lease.epoch++
+        assertEquals(SidecarWriteOutcome.Written, store.writeNow("kitchen", mapOf(SidecarCodec.MODEL_PATH to newer), emptyMap()))
+
+        store.flushPending()
+
+        assertEquals(1, store.staleBundlesKept)
+        assertContentEquals(newer, modelOf("kitchen"))
+    }
+
+    @Test
+    fun parking_should_RefuseTheNewWrite_When_TheHeldStaleBundleCannotBeSaved() = runTest {
+        park("kitchen")
+        lease.epoch++
+        fs.refuseWrites = true
+        assertIs<SidecarWriteOutcome.Failed>(store.write("kitchen", mapOf(SidecarCodec.MODEL_PATH to newer), emptyMap()))
+        fs.refuseWrites = false
+
+        park("kitchen", mapOf(SidecarCodec.MODEL_PATH to newer))
+        assertEquals(1, store.staleBundlesKept, "the older bundle was saved before the new one replaced it")
     }
 
     @Test
