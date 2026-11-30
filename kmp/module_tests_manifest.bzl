@@ -242,6 +242,7 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/merge/SelectionFilterTest.kt",
    "dev/stapler/stelekit/merge/StagedPageTest.kt",
    "dev/stapler/stelekit/projectbridge/FusionSettingsAndSuggestionsTest.kt",
+   "dev/stapler/stelekit/projectbridge/ParkedSidecarWriteTest.kt",
    "dev/stapler/stelekit/projectbridge/RegistryEditingTest.kt"
   ],
   "suite": "AllSketchRuntimeModuleTests"

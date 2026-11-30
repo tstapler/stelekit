@@ -16,10 +16,10 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 
 /**
- * Writes parked during a git sync must not be lost. Runs on wasm on purpose: replaying once read live
- * map entries after clearing the map, which the JVM tolerates and Kotlin/Wasm throws on.
+ * Writes parked during a git sync must not be lost. Shared on purpose: replaying once read live map
+ * entries after clearing the map, which the JVM tolerates and Kotlin/Wasm throws on.
  */
-class ParkedSidecarWriteWasmJsTest {
+class ParkedSidecarWriteTest {
 
     private class FailingFs : FakeFileSystem() {
         var throwOnRead: String? = null
