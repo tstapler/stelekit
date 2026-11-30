@@ -134,7 +134,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [check-generated, build-demo]
     if: |
-      always() && needs.check-generated.result != 'failure' &&
+      always() && (needs.check-generated.result == 'success' || needs.check-generated.result == 'skipped') &&
       (needs.build-demo.result == 'success' || needs.build-demo.result == 'skipped')
     steps:
       - uses: actions/checkout@v6

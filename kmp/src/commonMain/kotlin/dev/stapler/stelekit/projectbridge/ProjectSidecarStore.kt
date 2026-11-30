@@ -270,7 +270,8 @@ class FileProjectSidecarStore private constructor(
     override suspend fun flushPending(): Int = mutex.withLock {
         if (pending.isEmpty() || !gate.held()) return 0
         if (isGitSyncBusy() || disk.unavailable()) return 0
-        val queued = pending.entries.toList()
+        // The pairs, not the live entries: Kotlin/Wasm rejects reading an entry after clear().
+        val queued = pending.toList()
         pending.clear()
         var written = 0
         for ((slug, parked) in queued) {
