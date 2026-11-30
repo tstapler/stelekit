@@ -106,24 +106,48 @@
             document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(box); render(); setInterval(render, 1000); });
         })();
     </script>
+    <script>
+        // Fixed labels only; startup diagnostics never include stored data or error messages.
+        (function () {
+            var labels = {
+                'app-loading': 'Loading app code',
+                'main-entered': 'Starting app',
+                'credentials-loading': 'Loading saved credentials',
+                'credentials-ready': 'Saved credentials loaded',
+                'credential-migration': 'Migrating saved credentials',
+                'credential-migrated': 'Credential migration complete',
+                'filesystem-loading': 'Loading local files',
+                'filesystem-ready': 'Local files loaded',
+                'host-reconnecting': 'Reconnecting linked folder',
+                'host-reconnected': 'Linked folder check complete',
+                'database-opening': 'Opening local database',
+                'database-ready': 'Local database ready; preparing app',
+                'compose-mounting': 'Mounting app interface',
+                'compose-mounted': 'App interface mounted; waiting for canvas'
+            };
+            var current, started;
+            window.__stelekit_set_boot_stage = function (stage) {
+                if (!Object.prototype.hasOwnProperty.call(labels, stage)) return;
+                if (stage !== current) { current = stage; started = Date.now(); }
+                window.__stelekit_boot_stage = stage;
+                if (window.__stelekit_boot_error) return;
+                var status = document.getElementById('loading-status');
+                var seconds = Math.max(0, Math.round((Date.now() - started) / 1000));
+                if (status) status.textContent = labels[stage] +
+                    (seconds > 20 ? ' — taking longer than expected' : '') + ' · ' + seconds + 's';
+            };
+            window.__stelekit_set_boot_stage('app-loading');
+        })();
+    </script>
     <script src="kmp.js"></script>
     <script>
         // The overlay stays until Compose mounts its canvas (a boot error keeps it too, see BootRefusal.kt);
         // a fixed timeout used to hide it mid-download and leave a blank page on slow connections.
         (function () {
             var loading = document.getElementById('loading');
-            var status = document.getElementById('loading-status');
-            var t0 = Date.now();
-            function say(text) { if (status && !window.__stelekit_boot_error) status.textContent = text; }
             var tick = setInterval(function () {
                 if (window.__stelekit_boot_error) { clearInterval(tick); return; }
-                var s = Math.round((Date.now() - t0) / 1000);
-                var wasm = performance.getEntriesByType('resource').filter(function (e) { return /\.wasm$/.test(e.name); });
-                var done = wasm.filter(function (e) { return e.responseEnd > 0; }).length;
-                var msg = done ? 'Downloaded ' + done + ' of ~2 app files' : 'Downloading the app (about 8 MB)';
-                if (s > 20) msg += ' — slow connection, still going';
-                if (s > 90) msg += '. It is cached after this, so later loads are fast';
-                say(msg + ' · ' + s + 's');
+                window.__stelekit_set_boot_stage(window.__stelekit_boot_stage);
             }, 1000);
             // Compose attaches its canvas inside document.body's shadow root, so a plain body query never finds it.
             function hasCanvas() { return !!(document.body.shadowRoot && document.body.shadowRoot.querySelector('canvas')); }

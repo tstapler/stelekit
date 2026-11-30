@@ -4,6 +4,7 @@
 
 package dev.stapler.stelekit.browser
 
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.remember
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.window.ComposeViewport
@@ -38,6 +39,20 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
+
+// Fixed stage names only: never pass graph identifiers, paths, credentials or exception text.
+private fun markBootStage(stage: String): Unit = js(
+    """
+    (function() {
+        try {
+            window.__stelekit_boot_stage = stage;
+            if (typeof window.__stelekit_set_boot_stage === 'function') {
+                window.__stelekit_set_boot_stage(stage);
+            }
+        } catch (_) {}
+    })()
+    """
+)
 
 private fun markSteleKitReady(): Unit = js("window.__stelekit_ready = true")
 private fun markGraphDialogCapable(capable: Boolean): Unit = js("window.__stelekit_native_graph_picker = capable")
@@ -135,6 +150,7 @@ private fun preventBrowserTabFocusTraversal(): Unit = js(
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
+    markBootStage("main-entered")
     preventBrowserTabFocusTraversal()
     dev.stapler.stelekit.platform.WebCanvasDrop.host = dev.stapler.stelekit.platform.LazyCanvasFileDrop()
     val scope = MainScope()
@@ -198,8 +214,12 @@ fun main() {
         // web-credential-persistence (Task 1.2.2a): must be a direct, awaited suspend call on the
         // boot coroutine, never a detached scope.launch{} — configResolver and migration below
         // both need the decrypted cache warm before they run (pre-mortem P1).
+        markBootStage("credentials-loading")
         CredentialStore.preload()
+        markBootStage("credentials-ready")
+        markBootStage("credential-migration")
         migrateLegacyGitCredential(graphId)
+        markBootStage("credential-migrated")
 
         // Story 4.3.1: shared configResolver for the write engine (WasmGitRepository), built from
         // the same PlatformFileSystem.githubOwner/githubRepo/githubToken companion fields the read
@@ -227,13 +247,17 @@ fun main() {
         }
 
         // preload() must run after GitHub config is wired; directoryExists() requires preload().
+        markBootStage("filesystem-loading")
         opfsFileSystem.preload(opfsGraphPath)
+        markBootStage("filesystem-ready")
 
         // Epic 2.2 (Task 2.2.1c): silently resume a previously-connected host directory, if any —
         // its own sequential startup step, matching this function's existing "config wiring →
         // preload → driver → ..." step ordering. A no-op (resolves to NotApplicable) for the vast
         // majority of users who have never connected a host directory.
+        markBootStage("host-reconnecting")
         val hostAccessState = opfsFileSystem.hostDirectorySync.reconnectHostDirectory(graphId)
+        markBootStage("host-reconnected")
         // Diagnostic: opfsGraphPath printed alongside hostGraphOpfsPath (logged by
         // HostDirectorySync.setHostAccessState) so a persisted-envelope mismatch between the two is
         // directly visible in the console instead of only inferred from a later silent-defer warning.
@@ -246,7 +270,9 @@ fun main() {
 
         val driverFactory = DriverFactory()
         val backend = try {
+            markBootStage("database-opening")
             driverFactory.createDriverAsync(graphId)
+            markBootStage("database-ready")
             markDriverBackend("opfs")
             GraphBackend.SQLDELIGHT
         } catch (e: GraphLockedElsewhereException) {
@@ -295,7 +321,9 @@ fun main() {
         markSteleKitReady()
         markGraphDialogCapable(dev.stapler.stelekit.platform.showDirectoryPickerSupported())
 
+        markBootStage("compose-mounting")
         ComposeViewport(document.body!!) {
+            SideEffect { markBootStage("compose-mounted") }
             val wasmAttachmentService = remember { WasmMediaAttachmentService(fileSystem) }
             // Pull-only copy ("Copy pages from..."): in-memory staging, nothing to resume across reloads.
             val copyHost = remember {
@@ -422,7 +450,9 @@ private suspend fun runEphemeralSession(scope: CoroutineScope) {
     // Direct, awaited suspend call — same boot-ordering requirement as the normal path above.
     // Not a real persistence step here (EphemeralSettingsMode.active is already true), just a
     // fresh in-memory-only key so store()/retrieve() behave consistently for this session.
+    markBootStage("credentials-loading")
     CredentialStore.preload()
+    markBootStage("credentials-ready")
 
     val fileSystem = PlatformFileSystem()
     fileSystem.markEphemeral()
@@ -431,7 +461,9 @@ private suspend fun runEphemeralSession(scope: CoroutineScope) {
         record = fileSystem::recordProbe,
     ).startOnce(scope)
     val graphPath = "/stelekit/ephemeral"
+    markBootStage("filesystem-loading")
     fileSystem.preload(graphPath)
+    markBootStage("filesystem-ready")
 
     val configResolver: suspend (GitConfig) -> GitHostConfig? = resolver@{ config ->
         val owner = PlatformFileSystem.githubOwner
@@ -443,7 +475,9 @@ private suspend fun runEphemeralSession(scope: CoroutineScope) {
     val wasmGitRepository = WasmGitRepository.withDefaultClient(fileSystem, configResolver)
 
     val driverFactory = DriverFactory()
+    markBootStage("database-opening")
     driverFactory.createEphemeralDriverAsync()
+    markBootStage("database-ready")
     markDriverBackend("memory-ephemeral")
 
     // platformSettings is now backed by EphemeralSettingsMode's in-memory map (enabled above),
@@ -460,7 +494,9 @@ private suspend fun runEphemeralSession(scope: CoroutineScope) {
     markSteleKitReady()
     markGraphDialogCapable(false)
 
+    markBootStage("compose-mounting")
     ComposeViewport(document.body!!) {
+        SideEffect { markBootStage("compose-mounted") }
         WebTableEnvironment {
         StelekitApp(
             fileSystem = fileSystem,

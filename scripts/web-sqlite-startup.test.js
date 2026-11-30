@@ -125,3 +125,87 @@ test('failed driver creation closes worker and releases its releasable graph loc
   assert.match(source('db/WasmOpfsSqlDriver.kt'), /internal fun terminate\(\)\s*=\s*terminateSqliteWorker\(worker\)/);
   assert.match(source('db/WasmOpfsSqlDriver.kt'), /override fun close\(\) \{\}/);
 });
+
+function bootStageHarness() {
+  const html = fs.readFileSync(path.join(__dirname, '../kmp/src/wasmJsMain/resources/index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  const stageScript = scripts.find(script => script.includes('window.__stelekit_set_boot_stage ='));
+  assert.ok(stageScript, 'stage reporter must be installed before kmp.js starts');
+  assert.ok(html.indexOf(stageScript) < html.indexOf('<script src="kmp.js">'));
+  const timerScript = scripts.find(script => script.includes('function hasCanvas()'));
+  const status = { textContent: '' };
+  const intervals = new Map();
+  let now = 0;
+  const window = {};
+  const context = vm.createContext({
+    window, Date: { now: () => now },
+    document: { body: {}, getElementById: () => status },
+    setInterval(fn, ms) { intervals.set(ms, fn); return ms; },
+    clearInterval(id) { intervals.delete(id); }, setTimeout(fn) { fn(); },
+  });
+  vm.runInContext(stageScript, context);
+  vm.runInContext(timerScript, context);
+  return {
+    window, status,
+    stage(stage) { vm.runInNewContext(inlineJs('browser/Main.kt', 'markBootStage'), { window, stage }); },
+    tick(ms) { now = ms; intervals.get(1000)?.(); },
+  };
+}
+
+test('actual boot stage bridge updates status immediately and timer reports local startup stalls', () => {
+  const h = bootStageHarness();
+  assert.equal(h.window.__stelekit_boot_stage, 'app-loading');
+  for (const [stage, label] of [
+    ['credentials-loading', /credentials/i], ['credential-migration', /migrat/i],
+    ['filesystem-loading', /files/i], ['host-reconnecting', /folder/i],
+    ['database-opening', /database/i], ['compose-mounting', /interface/i],
+  ]) {
+    h.stage(stage);
+    assert.equal(h.window.__stelekit_boot_stage, stage);
+    assert.match(h.status.textContent, label);
+  }
+  h.tick(21000);
+  assert.match(h.status.textContent, /interface.*taking longer than expected/i);
+  assert.doesNotMatch(h.status.textContent, /slow connection|cached after|download/i);
+  h.stage('compose-mounted');
+  assert.doesNotMatch(h.status.textContent, /taking longer/);
+  h.tick(22000);
+  assert.doesNotMatch(h.status.textContent, /taking longer/);
+});
+
+test('stage rendering rejects unknown values and never overwrites safe boot refusal text', () => {
+  const h = bootStageHarness();
+  h.window.__stelekit_set_boot_stage('private graph name');
+  assert.equal(h.window.__stelekit_boot_stage, 'app-loading');
+  assert.doesNotMatch(h.status.textContent, /private graph name/);
+  h.window.__stelekit_boot_error = true;
+  h.status.textContent = 'Safe boot refusal';
+  h.stage('database-opening');
+  h.tick(95000);
+  assert.equal(h.status.textContent, 'Safe boot refusal');
+  delete h.window.__stelekit_set_boot_stage;
+  h.stage('filesystem-loading');
+  assert.equal(h.window.__stelekit_boot_stage, 'filesystem-loading');
+  h.window.__stelekit_set_boot_stage = () => { throw new Error('DOM unavailable'); };
+  assert.doesNotThrow(() => h.stage('filesystem-ready'));
+});
+
+test('startup stage markers bracket awaited work in normal and ephemeral boot paths', () => {
+  const [normal, ephemeral] = source('browser/Main.kt').split('private suspend fun runEphemeralSession(');
+  function bracket(text, before, call, after) {
+    assert.ok(text.includes(call), `missing ${call}`);
+    const position = text.indexOf(call);
+    assert.ok(text.slice(0, position).trimEnd().endsWith(`markBootStage("${before}")`), `missing ${before} before ${call}`);
+    assert.ok(text.slice(position + call.length).trimStart().startsWith(`markBootStage("${after}")`), `missing ${after} after ${call}`);
+  }
+  for (const text of [normal, ephemeral]) {
+    bracket(text, 'credentials-loading', 'CredentialStore.preload()', 'credentials-ready');
+    assert.match(text, /markBootStage\("compose-mounting"\)[\s\S]*?ComposeViewport\(document.body!!\)\s*\{\s*SideEffect\s*\{\s*markBootStage\("compose-mounted"\)/);
+  }
+  bracket(normal, 'credential-migration', 'migrateLegacyGitCredential(graphId)', 'credential-migrated');
+  bracket(normal, 'filesystem-loading', 'opfsFileSystem.preload(opfsGraphPath)', 'filesystem-ready');
+  bracket(ephemeral, 'filesystem-loading', 'fileSystem.preload(graphPath)', 'filesystem-ready');
+  bracket(normal, 'host-reconnecting', 'val hostAccessState = opfsFileSystem.hostDirectorySync.reconnectHostDirectory(graphId)', 'host-reconnected');
+  bracket(normal, 'database-opening', 'driverFactory.createDriverAsync(graphId)', 'database-ready');
+  bracket(ephemeral, 'database-opening', 'driverFactory.createEphemeralDriverAsync()', 'database-ready');
+});
