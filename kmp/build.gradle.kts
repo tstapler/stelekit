@@ -1837,10 +1837,13 @@ tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach
 tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
     exclude("dev/stapler/stelekit/AllAndroidUnitTests.class")
 }
+tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
+    exclude("dev/stapler/stelekit/AllJvmScreenshotTests.class")
+}
 
-// Android captures use bare file names; this keeps them in build/outputs/roborazzi. Desktop tests pass full paths,
-// so the setting must not reach jvmTest. Only Bazel compares against the committed references.
-tasks.withType<Test>().matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach {
+// Captures use bare file names; this keeps them in build/outputs/roborazzi. Only Bazel compares against the
+// committed references.
+tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.record.filePathStrategy", "relativePathFromRoborazziContextOutputDirectory")
 }
 

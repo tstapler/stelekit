@@ -9,8 +9,8 @@ SteleKit is a Kotlin Multiplatform (KMP) migration of Logseq — a Markdown-base
 ## Bazel Build Commands
 
 **Bazel is the canonical build system.** Use Bazel for all JVM/Desktop, Android, and Web
-work. Gradle is kept only for iOS (no Bazel KMP support yet), desktop screenshot tests
-(Roborazzi), and benchmarks until those are migrated (Epic 7).
+work. Gradle is kept only for iOS (no Bazel KMP support yet) and benchmarks until those
+are migrated (Epic 7).
 
 | Gradle (legacy) | Bazel (canonical) |
 |--------|-------|
@@ -27,7 +27,9 @@ work. Gradle is kept only for iOS (no Bazel KMP support yet), desktop screenshot
 # Launch desktop app
 bazel run //kmp:desktop_app
 
-# Run all JVM tests (excluding screenshot tests which remain Gradle-only)
+# Run all JVM tests. Desktop screenshot tests are included; on their own they need no display
+# (bazel test //kmp/src/jvmTest/kotlin:jvm_screenshot_tests) and compare every capture with
+# kmp/src/jvmTest/snapshots/images (scripts/screenshots.sh record desktop; Linux only, fonts pinned).
 bazel test //kmp:jvm_tests
 
 # Lint (the CI gate) and the custom lint rules' own tests
@@ -616,7 +618,7 @@ Reading Compose code is not seeing it. For any change under `ui/` (the sketch ed
   ```
   **Every captured image is also a reference**, committed under `kmp/src/androidUnitTest/snapshots/images/` and compared on each `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests`. A mismatch leaves `<name>_compare.png` in the target's test outputs (the CI artifact `bazel-android-unit-test-logs`). After an intended UI change, or when adding a capture, run `scripts/screenshots.sh record`, open the changed PNGs and commit them. A capture must not depend on the clock, leftover logs or a running animation.
   ```bash
-  scripts/screenshots.sh record
+  scripts/screenshots.sh record android
   ```
   Register a new class in `AllAndroidUnitTests.kt`. Gradle runs it either way; only Bazel needs the entry, and only the Bazel run of `AllAndroidUnitTestsCompletenessTest` catches a missing one.
 - **Touch behaviour needs the emulator.** The headless render shows layout, not hit areas or gestures. Use the `Pixel_Fold` AVD (see "Android debugging"). Tool code must size touch targets in dp: `ToolContext.pxPerDp` carries the density, and hit tolerances come from `ToolContext.hitTolerancePx(touch)`, never a bare pixel constant.

@@ -1,0 +1,31 @@
+# Reference screenshots for the desktop UI tests. Regenerate with scripts/screenshots.sh record desktop.
+
+_FACES = [
+    "DejaVuSans.ttf",
+    "DejaVuSans-Bold.ttf",
+    "DejaVuSans-Oblique.ttf",
+    "DejaVuSans-BoldOblique.ttf",
+    "DejaVuSansMono.ttf",
+    "DejaVuSansMono-Bold.ttf",
+    "DejaVuSerif.ttf",
+]
+
+[genrule(
+    name = "font_" + face,
+    srcs = ["@dejavu_fonts//:ttf/" + face],
+    outs = ["fonts/" + face],
+    cmd = "cp $< $@",
+) for face in _FACES]
+
+# The only fonts the screenshot JVM can see (FONTCONFIG_PATH/FONTCONFIG_FILE point at fonts.conf).
+filegroup(
+    name = "fonts",
+    srcs = ["fonts.conf"] + ["fonts/" + face for face in _FACES],
+    visibility = ["//kmp/src/jvmTest/kotlin:__pkg__"],
+)
+
+filegroup(
+    name = "images",
+    srcs = glob(["images/**/*.png"], allow_empty = True),
+    visibility = ["//kmp/src/jvmTest/kotlin:__pkg__"],
+)

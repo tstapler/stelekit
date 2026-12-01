@@ -21,7 +21,7 @@ import org.junit.Test
  * Screenshot tests for each VoiceCaptureButton state.
  *
  * To record new golden images run:
- *   ./gradlew jvmTest -Proborazzi.test.record=true
+ *   scripts/screenshots.sh record desktop
  */
 class VoiceCaptureButtonScreenshotTest {
 
@@ -45,63 +45,63 @@ class VoiceCaptureButtonScreenshotTest {
     fun voiceCaptureButton_idle_light() {
         render(VoiceCaptureState.Idle)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_idle_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_idle_light.png")
     }
 
     @Test
     fun voiceCaptureButton_recording_light() {
         render(VoiceCaptureState.Recording)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_recording_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_recording_light.png")
     }
 
     @Test
     fun voiceCaptureButton_transcribing_light() {
         render(VoiceCaptureState.Transcribing)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_transcribing_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_transcribing_light.png")
     }
 
     @Test
     fun voiceCaptureButton_formatting_light() {
         render(VoiceCaptureState.Formatting)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_formatting_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_formatting_light.png")
     }
 
     @Test
     fun voiceCaptureButton_done_light() {
         render(VoiceCaptureState.Done(insertedText = "- Test note", isLikelyTruncated = false))
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_done_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_done_light.png")
     }
 
     @Test
     fun voiceCaptureButton_done_truncated_light() {
         render(VoiceCaptureState.Done(insertedText = "- Test note", isLikelyTruncated = true))
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_done_truncated_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_done_truncated_light.png")
     }
 
     @Test
     fun voiceCaptureButton_error_light() {
         render(VoiceCaptureState.Error(PipelineStage.TRANSCRIBING, "Network error — check your connection"))
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_error_light.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_error_light.png")
     }
 
     @Test
     fun voiceCaptureButton_idle_dark() {
         render(VoiceCaptureState.Idle, StelekitThemeMode.DARK)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_idle_dark.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_idle_dark.png")
     }
 
     @Test
     fun voiceCaptureButton_error_dark() {
         render(VoiceCaptureState.Error(PipelineStage.TRANSCRIBING, "Network error — check your connection"), StelekitThemeMode.DARK)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_button_error_dark.png")
+        composeTestRule.onRoot().captureRoboImage("voice_button_error_dark.png")
     }
 
     // GAP-002 (project_plans/rich-editing-experience/implementation/gap-backlog.md): on platforms

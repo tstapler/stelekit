@@ -97,6 +97,19 @@ http_archive(
 )
 
 ###############################################################################
+# Fonts for the desktop screenshot tests, so reference images do not depend on
+# what the host has installed.
+###############################################################################
+
+http_archive(
+    name = "dejavu_fonts",
+    urls = ["https://github.com/dejavu-fonts/dejavu-fonts/releases/download/version_2_37/dejavu-fonts-ttf-2.37.zip"],
+    sha256 = "7576310b219e04159d35ff61dd4a4ec4cdba4f35c00e002a136f00e96a908b0a",
+    strip_prefix = "dejavu-fonts-ttf-2.37",
+    build_file_content = 'exports_files(glob(["ttf/*.ttf"]))',
+)
+
+###############################################################################
 # InfoZip zip — built from source by Bazel.
 # rules_android's android_local_test uses a `zip` tool to assemble test JARs;
 # building it here avoids any system-level zip dependency.
@@ -480,6 +493,9 @@ maven.install(
         "io.github.takahirom.roborazzi:roborazzi-core-android:1.59.0",
         # Draws the compare images when a screenshot differs.
         "io.github.takahirom.roborazzi:roborazzi-painter-jvm:1.59.0",
+        # Desktop screenshot tests (same variant rule).
+        "io.github.takahirom.roborazzi:roborazzi-compose-desktop-desktop:1.59.0",
+        "io.github.takahirom.roborazzi:roborazzi-core-jvm:1.59.0",
 
         # ── BlockHound ────────────────────────────────────────────────────────
         "io.projectreactor.tools:blockhound:1.0.9.RELEASE",

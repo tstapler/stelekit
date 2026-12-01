@@ -32,7 +32,7 @@ import org.junit.Test
  * explicit `color` — both of which cause unreadable text when the theme is switched.
  *
  * To record new golden images run:
- *   ./gradlew jvmTest -Proborazzi.test.record=true
+ *   scripts/screenshots.sh record desktop
  */
 class TableBlockScreenshotTest {
 
@@ -140,14 +140,14 @@ class TableBlockScreenshotTest {
     fun tableBlock_light() {
         render(StelekitThemeMode.LIGHT)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/table_block_light.png")
+        composeTestRule.onRoot().captureRoboImage("table_block_light.png")
     }
 
     @Test
     fun tableBlock_dark() {
         render(StelekitThemeMode.DARK)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/table_block_dark.png")
+        composeTestRule.onRoot().captureRoboImage("table_block_dark.png")
     }
 
     companion object {

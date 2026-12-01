@@ -178,6 +178,13 @@ jobs:
               --sandbox_add_mount_pair=/tmp/.X11-unix \
               --test_env=DISPLAY \
               --test_env=XAUTHORITY
+      # A screenshot mismatch leaves its <name>_compare.png only in the test outputs.
+      - name: Collect JVM test logs
+        if: always()
+        uses: ./.github/actions/bazel-test-artifacts
+        with:
+          name: release-jvm-test-logs
+          targets-dir: kmp
 
   test-kmp-android:
     name: Test KMP (safety gate) / Android
