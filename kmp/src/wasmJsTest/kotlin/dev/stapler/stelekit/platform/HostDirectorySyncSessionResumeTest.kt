@@ -171,7 +171,7 @@ private fun pendingRecoveryHandle(): JsAny = js("""(() => {
     globalThis.__stelekitRecoveryResolve = null;
     return {queryPermission: () => Promise.resolve('prompt'),
         requestPermission: () => new Promise(resolve => { globalThis.__stelekitRecoveryResolve = resolve; }),
-        entries: async function*(){}};
+        values: async function*(){}, entries: async function*(){}};
 })()""")
 private fun deniedRecoveryHandle(): JsAny = js("""(() => {
     globalThis.__stelekitRecoveryRequested = false;
