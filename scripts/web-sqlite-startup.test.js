@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '../kmp/src/wasmJsMain/kotlin/dev/stapler/stelekit');
 const source = name => fs.readFileSync(path.join(root, name), 'utf8');
 function inlineJs(file, name) {
-  const text = source(file).split(`fun ${name}(`)[1];
+  const text = source(file).split(`fun ${name}(`)[1]?.split(/\n(?:private |internal )?(?:suspend )?fun /)[0];
   assert.ok(text, `Missing ${name}`);
   const match = text.match(/js\(\s*"""([\s\S]*?)"""\s*\)/);
   if (match) return match[1];
@@ -256,7 +256,15 @@ test('startup stage markers bracket awaited work in normal and ephemeral boot pa
   bracket(normal, 'credential-migration', 'migrateLegacyGitCredential(graphId)', 'credential-migrated');
   bracket(normal, 'filesystem-loading', 'opfsFileSystem.preload(opfsGraphPath)', 'filesystem-ready');
   bracket(ephemeral, 'filesystem-loading', 'fileSystem.preload(graphPath)', 'filesystem-ready');
-  assert.match(normal, /markBootStage\("host-reconnecting"\)\s*val hostAccessState = try \{\s*reconnectLinkedFolderAtBoot\(opfsFileSystem.hostDirectorySync, graphId\)[\s\S]*?return@launch\s*\}\s*markBootStage\("host-reconnected"\)/);
+  const gate = normal.indexOf('awaitLinkedFolderRecovery(opfsFileSystem.hostDirectorySync)');
+  assert.ok(gate > normal.indexOf('reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)'));
+  const databaseOpen = normal.indexOf('driverFactory.createDriverAsync(graphId)', gate);
+  const graphCreation = normal.indexOf('val graphManager = GraphManager(', gate);
+  const editableApp = normal.indexOf('StelekitApp(', gate);
+  assert.ok(databaseOpen > gate, 'recovery must precede opening the persistent database');
+  assert.ok(graphCreation > gate, 'recovery must precede creating the graph manager');
+  assert.ok(editableApp > gate, 'recovery must precede mounting the editable app');
+  assert.ok(normal.indexOf('markBootStage("host-reconnected")') > gate);
   bracket(normal, 'database-opening', 'driverFactory.createDriverAsync(graphId)', 'database-ready');
   bracket(ephemeral, 'database-opening', 'driverFactory.createEphemeralDriverAsync()', 'database-ready');
 });

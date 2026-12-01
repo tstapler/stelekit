@@ -226,6 +226,8 @@ jobs:
       - name: Test service worker cache validation and isolation headers
         run: bun test looks-like-app-shell.test.js stelekit-service-worker.test.js
         working-directory: kmp/src/wasmJsMain/resources
+      - name: Test SQLite startup boundary
+        run: node --test scripts/web-sqlite-startup.test.js
       - name: Install browser regression dependencies
         run: bun install --frozen-lockfile
         working-directory: e2e

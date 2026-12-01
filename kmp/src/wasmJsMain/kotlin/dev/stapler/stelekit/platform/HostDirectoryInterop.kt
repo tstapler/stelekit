@@ -116,7 +116,7 @@ private fun queryPermissionPromise(handle: JsAny, mode: String): kotlin.js.Promi
 private fun requestPermissionPromise(handle: JsAny, mode: String): kotlin.js.Promise<JsAny> =
     js("handle.requestPermission({ mode: mode })")
 
-private fun jsStringValue(v: JsAny): String = js("String(v)")
+internal fun jsStringValue(v: JsAny): String = js("String(v)")
 
 /**
  * `internal` — Epic 2.2's `HostDirectorySync.reconnectHostDirectory`/`requestHostDirectoryAccess`
@@ -136,6 +136,11 @@ internal suspend fun queryHandlePermission(handle: JsAny, mode: String = "readwr
     println("[SteleKit] queryPermission failed: ${e.message}")
     "denied"
 }
+
+internal fun beginHandlePermissionRequest(handle: JsAny): kotlin.js.Promise<kotlin.js.JsString> = js("""(() => {
+    try { return Promise.resolve(handle.requestPermission({mode: 'readwrite'})).catch(() => 'denied'); }
+    catch (_) { return Promise.resolve('denied'); }
+})()""")
 
 internal suspend fun requestHandlePermission(handle: JsAny, mode: String = "readwrite"): String = try {
     jsStringValue(requestPermissionPromise(handle, mode).await())

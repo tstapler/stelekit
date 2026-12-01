@@ -5,6 +5,10 @@
 package dev.stapler.stelekit.browser
 
 import dev.stapler.stelekit.ui.sketch.v2.strings.SketchMigrationStrings
+import dev.stapler.stelekit.platform.HostDirectorySync
+import dev.stapler.stelekit.platform.HostAccessState
+import kotlinx.browser.document
+import kotlinx.coroutines.launch
 
 // js() calls must be top-level functions in Kotlin/Wasm.
 
@@ -139,6 +143,57 @@ internal fun showBootError() {
         target = "",
         showWaiting = false,
     )
+}
+
+/** Keeps startup outside the graph until the linked folder is authorized. */
+internal suspend fun awaitLinkedFolderRecovery(sync: HostDirectorySync) {
+    kotlinx.coroutines.suspendCancellableCoroutine<Unit> { continuation ->
+        val overlay = document.createElement("div").apply {
+            id = "linked-folder-recovery"
+            setAttribute("style", "position:fixed;inset:0;z-index:10000;background:#fff;color:#111;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:32px;font:16px system-ui;text-align:center")
+        }
+        val message = document.createElement("p").apply {
+            textContent = "Reconnect your linked folder to continue. Your saved graph is unchanged; editing stays closed until access is confirmed."
+        }
+        val button = document.createElement("button") as org.w3c.dom.HTMLButtonElement
+        button.id = "linked-folder-reconnect"
+        button.textContent = "Reconnect folder"
+        var busy = false
+        val scope = kotlinx.coroutines.CoroutineScope(continuation.context)
+        button.addEventListener("click", {
+            if (!busy && continuation.isActive) {
+                val request = sync.beginHostDirectoryAccessRequest()
+                if (request == null) {
+                    message.textContent = "The saved folder is unavailable. Reload this page to restore the saved link; your data is unchanged."
+                } else {
+                    busy = true
+                    button.disabled = true
+                    message.textContent = "Waiting for folder access…"
+                    scope.launch {
+                        try {
+                            if (sync.completeHostDirectoryAccessRequest(request) == HostAccessState.Granted) {
+                                overlay.parentNode?.removeChild(overlay)
+                                continuation.resumeWith(Result.success(Unit))
+                            } else {
+                                message.textContent = "Folder access was not confirmed. Reconnect to try again."
+                            }
+                        } catch (error: kotlinx.coroutines.CancellationException) {
+                            throw error
+                        } catch (_: Exception) {
+                            message.textContent = "Folder access was not confirmed. Reconnect to try again."
+                        } finally {
+                            busy = false
+                            button.disabled = false
+                        }
+                    }
+                }
+            }
+        })
+        overlay.appendChild(message)
+        overlay.appendChild(button)
+        document.body?.appendChild(overlay)
+        continuation.invokeOnCancellation { overlay.parentNode?.removeChild(overlay) }
+    }
 }
 
 internal fun showBootRefusal(lockName: String) {
