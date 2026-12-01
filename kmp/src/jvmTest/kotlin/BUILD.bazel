@@ -212,12 +212,13 @@ kt_jvm_test(
 
 kt_jvm_test(
     name = "jvm_screenshot_tests",
+    # The first three patterns are exactly what :jvm_tests excludes, so no such file can run nowhere.
     srcs = glob([
-        "dev/stapler/stelekit/AllJvmScreenshotTests*.kt",
-        "**/*Screenshot*Test.kt",
-        "**/screenshots/*.kt",
+        "**/*Screenshot*.kt",
+        "**/*Roborazzi*.kt",
+        "**/screenshots/**/*.kt",
         "dev/stapler/stelekit/ui/gallery/*.kt",
-    ]) + [
+    ], allow_empty = True) + [
         "dev/stapler/stelekit/git/GitSyncServiceJvmFixtures.kt",
         "dev/stapler/stelekit/ui/fixtures/FakeRepositories.kt",
     ],

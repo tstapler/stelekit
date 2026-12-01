@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Reference screenshots for the UI tests. `bazel test` already compares against them; this is for
 # changing them on purpose.
-#   scripts/screenshots.sh record [android|desktop] [bazel flags]    (both suites by default)
+#   scripts/screenshots.sh record [android|desktop] [bazel flags]
+# Both suites by default; Android only on a non-Linux host, where the desktop references cannot be rendered.
 # Re-renders every image; review the changes with git diff. It never deletes: an image no test
 # produces any more is reported for `git rm`.
 set -euo pipefail
@@ -12,7 +13,8 @@ cd "$(dirname "$0")/.."
 shift
 case "${1:-}" in
   android|desktop) suites=("$1"); shift ;;
-  *) suites=(android desktop) ;;
+  ""|-*) suites=(android); [ "$(uname)" != Linux ] || suites+=(desktop) ;;
+  *) echo "unknown suite '$1' (android or desktop)" >&2; exit 2 ;;
 esac
 
 # Copies the recorded images over the references and reports references nothing rendered.
@@ -72,7 +74,8 @@ record() {
   publish "$out" "$images" "$#"
   trap - EXIT
   remove_run_dir "$out"
-  git status --short -- "$images" | head -40
+  # Not `head`: it closes the pipe early and pipefail turns git's SIGPIPE into a failed script.
+  git status --short -- "$images" | sed -n 1,40p
 }
 
 for suite in "${suites[@]}"; do
