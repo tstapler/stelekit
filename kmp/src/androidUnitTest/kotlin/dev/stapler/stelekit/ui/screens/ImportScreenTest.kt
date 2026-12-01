@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -217,6 +218,10 @@ class ImportScreenTest {
         typeContent(vm, "Some content about topics")
         composeTestRule.waitUntil(WAIT_MS) { vm.state.value.claudeStatus == ClaudeStatus.Done }
         composeTestRule.onNodeWithText("Next: Review links").performClick()
+        // The view model reporting Done does not mean the screen has drawn the suggestions yet.
+        composeTestRule.waitUntil(WAIT_MS) {
+            composeTestRule.onAllNodesWithText("Suggested new pages (10)").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithText("Suggested new pages (10)").assertExists()
         composeTestRule.onNodeWithText("AI-enhanced").assertExists()
         composeTestRule.onNodeWithText("Show 2 more").performClick()
