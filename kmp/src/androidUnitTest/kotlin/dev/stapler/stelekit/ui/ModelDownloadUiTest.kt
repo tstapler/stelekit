@@ -113,6 +113,7 @@ class ModelDownloadUiTest {
         assertEquals(NetworkPolicy.Unmetered, fixture.store.read(ModelDownloadTask.KEY).constraints.network, "the override is never persisted")
         downloader.cancelDownload()
         waiting.await()
+        downloader.awaitPendingCancel()
     }
 
     @Test

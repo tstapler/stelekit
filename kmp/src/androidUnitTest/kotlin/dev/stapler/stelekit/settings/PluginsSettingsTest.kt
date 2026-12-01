@@ -315,8 +315,9 @@ class PluginsSettingsTest {
         composeRule.onAllNodes(isToggleable())[1].assertIsOff()
         failingRead.failing = false
         composeRule.onNodeWithText("Retry").performClick()
+        // The error clears when the reload starts; the switches stay disabled until it finishes.
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodes(hasText("Couldn't load plugin settings")).fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodes(hasText("Couldn't load plugin settings") or hasText("Loading...")).fetchSemanticsNodes().isEmpty()
         }
         composeRule.onAllNodes(isToggleable())[1].assertIsEnabled()
     }

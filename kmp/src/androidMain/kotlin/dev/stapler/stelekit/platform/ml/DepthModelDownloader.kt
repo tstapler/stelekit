@@ -217,8 +217,11 @@ class DepthModelDownloader internal constructor(
         }
     }
 
-    /** Must precede every enqueue, or a late cancel kills the new job. Loops for cancels requested while waiting. */
-    private suspend fun awaitPendingCancel() {
+    /**
+     * Must precede every enqueue, or a late cancel kills the new job. Loops for cancels requested while waiting.
+     * Tests await it after cancelling, or the cancel lands on the next test's job of the same unique name.
+     */
+    internal suspend fun awaitPendingCancel() {
         do {
             val pending = pendingCancel
             pending?.join()

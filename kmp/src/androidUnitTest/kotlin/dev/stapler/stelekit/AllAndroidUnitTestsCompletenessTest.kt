@@ -16,7 +16,7 @@ class AllAndroidUnitTestsCompletenessTest {
     private fun compiledClassNames(): List<String> {
         val entries = JarFile(location).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
         // Under Bazel this is the deploy jar, so third-party classes are in it too.
-        return entries.filter { it.endsWith(".class") && '$' !in it }
+        return entries.filter { it.endsWith(".class") }
             .map { it.removeSuffix(".class").replace('/', '.').replace('\\', '.') }
             .filter { it.startsWith("dev.stapler.stelekit.") }
     }

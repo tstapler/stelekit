@@ -1,7 +1,7 @@
 """
 androidUnitTest — Android local unit tests via Robolectric.
 
-Screenshot tests using roborazzi are excluded (kept in Gradle).
+Every test class here runs; AllAndroidUnitTests lists them.
 
 Note: The @robolectric//bazel:android-all shorthand is not available because
 the robolectric module is not in BCR for the required version. Instead,
@@ -11,6 +11,7 @@ To run: bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests
 """
 
 load("@rules_android//rules:rules.bzl", "android_local_test")
+load("@rules_java//java:defs.bzl", "java_library")
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
 
 # Compile test sources into an Android library first
@@ -54,6 +55,14 @@ kt_android_library(
     ],
 )
 
+# robolectric.properties on the classpath, so unconfigured tests use the same SDK as under Gradle.
+java_library(
+    name = "robolectric_config",
+    resources = ["//kmp/src/androidUnitTest/resources:robolectric_config"],
+    resource_strip_prefix = "kmp/src/androidUnitTest/resources",
+    testonly = True,
+)
+
 android_local_test(
     name = "android_unit_tests",
     manifest = "//androidApp:BazelAndroidManifest.xml",
@@ -73,6 +82,7 @@ android_local_test(
     timeout = "long",
     deps = [
         ":android_unit_test_lib",
+        ":robolectric_config",
         "@maven//:org_robolectric_robolectric",
     ],
     visibility = ["//visibility:public"],

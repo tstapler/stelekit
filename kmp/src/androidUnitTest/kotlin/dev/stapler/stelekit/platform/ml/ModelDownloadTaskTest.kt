@@ -163,6 +163,7 @@ class ModelDownloadTaskTest {
         assertTrue(request.constraints.requiresStorageNotLow())
         downloader.cancelDownload()
         waiting.await()
+        downloader.awaitPendingCancel()
     }
 
     @Test
@@ -175,6 +176,7 @@ class ModelDownloadTaskTest {
         assertEquals(NetworkType.CONNECTED, activeRequest().constraints.requiredNetworkType)
         fixture.downloader.cancelDownload()
         waiting.await()
+        fixture.downloader.awaitPendingCancel()
 
         fixture.store.write(
             ModelDownloadTask.KEY,
@@ -184,6 +186,7 @@ class ModelDownloadTaskTest {
         assertEquals(NetworkType.UNMETERED, activeRequest().constraints.requiredNetworkType)
         fixture.downloader.cancelDownload()
         again.await()
+        fixture.downloader.awaitPendingCancel()
     }
 
     @Test
@@ -207,11 +210,13 @@ class ModelDownloadTaskTest {
         assertTrue(activeRequest().constraints.requiresStorageNotLow())
         fixture.downloader.cancelDownload()
         empty.await()
+        fixture.downloader.awaitPendingCancel()
 
         fixture.settings.failReads = true
         val unreadable = startDownload(fixture.downloader)
         assertEquals(NetworkType.UNMETERED, activeRequest().constraints.requiredNetworkType)
         fixture.downloader.cancelDownload()
         unreadable.await()
+        fixture.downloader.awaitPendingCancel()
     }
 }

@@ -73,6 +73,7 @@ class DepthModelDownloaderTest {
 
         downloader.cancelDownload()
         assertEquals(first.await().isLeft(), second.await().isLeft())
+        downloader.awaitPendingCancel()
     }
 
     @Test
@@ -87,6 +88,7 @@ class DepthModelDownloaderTest {
 
         before.cancelDownload()
         waiting.await()
+        before.awaitPendingCancel()
     }
 
     @Test
@@ -98,6 +100,7 @@ class DepthModelDownloaderTest {
         downloader.cancelDownload()
 
         assertTrue(waiting.await().isLeft())
+        downloader.awaitPendingCancel()
         assertEquals(DepthModelDownloader.ModelState.Cancelled, downloader.modelState.value)
         assertEquals(DepthModelUiState.Cancelled, downloader.modelState.value.toUiState())
         assertEquals(ModelDownloadPresentation.CANCELLED, ModelDownloadPresentation.present(ModelDownloadInput(ModelWorkState.Cancelled))?.text)
@@ -120,6 +123,7 @@ class DepthModelDownloaderTest {
         downloader.cancelDownload()
         gate.complete(Unit)
         waiting.await()
+        downloader.awaitPendingCancel()
         // WorkManager's CANCELLED emission is applied after the stale one (collect is sequential); wait for it.
         downloader.modelState.first { it is DepthModelDownloader.ModelState.Cancelled }
         recorder.cancel()
@@ -129,7 +133,9 @@ class DepthModelDownloaderTest {
     }
 
     @Test
-    fun `cancel with nothing in flight is a no-op`() {
-        DepthModelDownloader(context).cancelDownload()
+    fun `cancel with nothing in flight is a no-op`() = runTest {
+        val downloader = DepthModelDownloader(context)
+        downloader.cancelDownload()
+        downloader.awaitPendingCancel()
     }
 }
