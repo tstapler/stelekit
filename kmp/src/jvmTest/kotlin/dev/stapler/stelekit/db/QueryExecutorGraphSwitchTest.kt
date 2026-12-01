@@ -83,6 +83,7 @@ class QueryExecutorGraphSwitchTest {
     private suspend fun seed(repos: RepositorySet, blockUuid: String, content: String) {
         val now = Clock.System.now()
         repos.pageRepository.savePage(Page(uuid = PageUuid("page-$blockUuid"), name = "P-$blockUuid", createdAt = now, updatedAt = now))
+            .onLeft { error("savePage: $it") }
         repos.blockRepository.saveBlocks(
             listOf(
                 Block(
@@ -90,7 +91,7 @@ class QueryExecutorGraphSwitchTest {
                     position = "a0", createdAt = now, updatedAt = now,
                 )
             )
-        )
+        ).onLeft { error("saveBlocks: $it") }
     }
 
     @Test

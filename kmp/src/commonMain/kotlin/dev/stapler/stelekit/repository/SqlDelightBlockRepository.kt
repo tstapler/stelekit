@@ -294,7 +294,6 @@ class SqlDelightBlockRepository(
         if (blocks.isEmpty()) return Unit.right()
         return withContext(PlatformDispatcher.DB) {
             try {
-                ftsAutomergeOff()
                 // Single transaction for all block inserts — fewer fsyncs, atomic on-disk state.
                 // Reads are never blocked because ReadWriteRouterDriver routes them to a separate
                 // WAL read connection that is independent of this write transaction.
@@ -314,16 +313,10 @@ class SqlDelightBlockRepository(
                         }
                     }
                 }
-                // ftsMerge() is intentionally NOT called here — merge=-200 on a large index adds
-                // hundreds of ms. Callers do bulk compactFtsIndex() once per session; per-save
-                // compaction is handled by automerge=8.
-                ftsAutomergeDefault()
                 Unit.right()
             } catch (e: CancellationException) {
-                runCatching { ftsAutomergeDefault() }
                 throw e
             } catch (e: Exception) {
-                runCatching { ftsAutomergeDefault() }
                 DomainError.DatabaseError.WriteFailed(e.message ?: "unknown").left()
             }
         }
@@ -396,23 +389,6 @@ class SqlDelightBlockRepository(
         )
     }
 
-    // FTS5 special-command INSERTs cannot be expressed in SQLDelight .sq files (the parser
-    // rejects inserting into a virtual table's config pseudo-column). Execute via raw driver.
-    // driver is null only in unit tests that construct the repo directly without a driver arg.
-    // All three helpers are best-effort: an exception here must never abort saveBlocks —
-    // the worst outcome is that automerge isn't controlled (old behavior), not data loss.
-    private fun ftsAutomergeOff() = runCatching { driver?.execute(null, "INSERT INTO blocks_fts(blocks_fts) VALUES('automerge=0')", 0) }
-    private fun ftsAutomergeDefault() = runCatching { driver?.execute(null, "INSERT INTO blocks_fts(blocks_fts) VALUES('automerge=8')", 0) }
-    private fun ftsMerge() = runCatching { driver?.execute(null, "INSERT INTO blocks_fts(blocks_fts) VALUES('merge=-200')", 0) }
-
-    /** Called once at DB open to restore FTS5 automerge in case a prior session was killed
-     *  between ftsAutomergeOff() and ftsAutomergeDefault(). Setting automerge=8 when it is
-     *  already 8 is a no-op in SQLite FTS5. merge=-200 is intentionally NOT called here —
-     *  full index compaction at every startup adds hundreds of ms on large graphs. */
-    fun ftsStartupHeal() {
-        runCatching { driver?.execute(null, "INSERT INTO blocks_fts(blocks_fts) VALUES('automerge=8')", 0) }
-    }
-
     override suspend fun walCheckpoint(): Unit = withContext(PlatformDispatcher.DB) {
         try {
             queries.pragmaWalCheckpointTruncate()
@@ -421,10 +397,6 @@ class SqlDelightBlockRepository(
         } catch (_: Exception) {
             // Non-critical — WAL will be checkpointed automatically on next DB open
         }
-    }
-
-    override suspend fun compactFtsIndex(): Unit = withContext(PlatformDispatcher.DB) {
-        ftsMerge()
     }
 
     override suspend fun saveBlocksUpdate(blocks: List<Block>): Either<DomainError, Unit> = withContext(PlatformDispatcher.DB) {
@@ -462,7 +434,6 @@ class SqlDelightBlockRepository(
     ): Either<DomainError, Unit> = withContext(PlatformDispatcher.DB) {
         if (toInsert.isEmpty() && chainRepair.isEmpty()) return@withContext Unit.right()
         try {
-            ftsAutomergeOff()
             queries.transaction {
                 toInsert.forEach { block -> insertBlockRow(block) }
                 chainRepair.forEach { block ->
@@ -490,13 +461,10 @@ class SqlDelightBlockRepository(
                     }
                 }
             }
-            ftsAutomergeDefault()
             Unit.right()
         } catch (e: CancellationException) {
-            runCatching { ftsAutomergeDefault() }
             throw e
         } catch (e: Exception) {
-            runCatching { ftsAutomergeDefault() }
             DomainError.DatabaseError.WriteFailed(e.message ?: "unknown").left()
         }
     }
@@ -1352,22 +1320,12 @@ class SqlDelightBlockRepository(
         try {
             // Collect affected page names BEFORE deletion (CASCADE removes wikilink refs).
             val affectedPageNames = queries.selectWikilinkPageNamesForPage(pageUuid.value).asFlow().mapToList(PlatformDispatcher.DB).first().toSet()
-            // Disable FTS5 automerge before bulk delete — mirrors saveBlocks. Without this,
-            // the N blocks_ad triggers can each trigger an automerge pass that scans the full
-            // FTS index, making large page clears take seconds instead of milliseconds.
-            // ftsMerge() is intentionally NOT called here — same rationale as saveBlocks():
-            // it scans the full index and is prohibitively expensive on large graphs.
-            // compactFtsIndex() is invoked once after a full bulk-indexing session instead.
-            ftsAutomergeOff()
             queries.deleteBlocksByPageUuid(pageUuid.value)
-            ftsAutomergeDefault()
             recomputeBacklinkCountsFromIndex(affectedPageNames)
             Unit.right()
         } catch (e: CancellationException) {
-            runCatching { ftsAutomergeDefault() }
             throw e
         } catch (e: Exception) {
-            runCatching { ftsAutomergeDefault() }
             DomainError.DatabaseError.WriteFailed(e.message ?: "unknown").left()
         }
     }
@@ -1380,16 +1338,12 @@ class SqlDelightBlockRepository(
             for (pageUuid in pageUuids) {
                 affectedPageNames.addAll(queries.selectWikilinkPageNamesForPage(pageUuid.value).asFlow().mapToList(PlatformDispatcher.DB).first())
             }
-            ftsAutomergeOff()
             queries.deleteBlocksByPageUuids(pageUuids.map { it.value })
-            ftsAutomergeDefault()
             recomputeBacklinkCountsFromIndex(affectedPageNames)
             Unit.right()
         } catch (e: CancellationException) {
-            runCatching { ftsAutomergeDefault() }
             throw e
         } catch (e: Exception) {
-            runCatching { ftsAutomergeDefault() }
             DomainError.DatabaseError.WriteFailed(e.message ?: "unknown").left()
         }
     }
