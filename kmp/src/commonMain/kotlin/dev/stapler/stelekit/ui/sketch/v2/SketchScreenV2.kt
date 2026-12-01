@@ -13,6 +13,7 @@ import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.draw.drawBehind
@@ -119,6 +120,8 @@ data class SketchShellConfig(
     val banner: BannerSlotState? = null,
     /** The sheet holds no element: the empty state may show (Task 3.6.6c). */
     val sheetEmpty: Boolean = false,
+    /** True while a tool shows uncommitted drawing; read late so a drag recomposes only when it starts or ends. */
+    val drawingPreviewShown: () -> Boolean = { false },
     val emptyActions: EmptyStateActions = EmptyStateActions(),
     /** Opens the shortcuts sheet (the overflow entry "Keyboard shortcuts"). */
     val onShortcuts: () -> Unit = {},
@@ -643,15 +646,18 @@ private fun CanvasArea(
     val density = LocalDensity.current
     Box(modifier.fillMaxWidth().testTag(ShellTags.CANVAS).onSizeChanged { canvasPx = it }.focusRequester(focus.canvas).mark(regions, TabStop.Canvas).focusable().then(config.canvasModifier).onKeyEvent(config.onCanvasKey)) {
         canvas()
-        if (config.banner?.emptyStateVisible == true) EmptyState(config.emptyActions, Modifier.align(Alignment.Center))
+        val previewShown by rememberUpdatedState(config.drawingPreviewShown)
+        val drawing by remember { derivedStateOf { previewShown() } }
+        if (config.banner?.emptyStateVisible == true && !drawing) EmptyState(config.emptyActions, Modifier.align(Alignment.Center))
         Column(Modifier.align(Alignment.TopStart).padding(8.dp)) {
             if (hintShown && (state.selection.isEmpty() || cue != null)) Text(cueHint(cue, hintLine(state, config.pointer), canvasPx.width / density.density), Modifier.testTag(ShellTags.HINT).background(MaterialTheme.colorScheme.surface.copy(alpha = HINT_SCRIM_ALPHA), RoundedCornerShape(HINT_RADIUS)).padding(horizontal = 8.dp, vertical = 2.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         val clearance = with(density) { clearancePx.toDp() }
         // Above the chip row, not under the hint: the top of the canvas is where a finger drags and a toast there hides the shape being moved.
         val endPad = 16.dp + config.endInset + PanPadPolicy.stripInsetDp(config.edgeStripAtEnd).dp
-        config.toasts?.let {
-            ToastLaneOverlay(it, canvasPx.height / density.density, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = endPad, bottom = clearance + TOAST_GAP))
+        // A canvas squeezed to a sliver would show half a toast; it is drawn again once there is room.
+        config.toasts?.takeIf { canvasPx.height == 0 || canvasPx.height / density.density >= MIN_TOAST_CANVAS_DP }?.let {
+            ToastLaneOverlay(it, canvasPx.height / density.density, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = endPad, bottom = maxOf(clearance, with(density) { state.liftedZoomChipTopPx.toDp() }) + TOAST_GAP))
         }
         BottomOverlayLayout(
             chips = {
@@ -669,7 +675,10 @@ private fun CanvasArea(
             chipsEndPad = endPad,
             bottomPad = 8.dp,
             gap = CHIP_CLUSTER_GAP,
-            onClearance = { clearancePx = it },
+            onClearance = { clearance, chips ->
+                clearancePx = clearance
+                state.chipRowExtent = chips
+            },
             modifier = Modifier.matchParentSize(),
         )
         // After the chips and the cluster so it draws over them; it sits beside the control it explains: above the dock when the
@@ -684,22 +693,24 @@ private fun CanvasArea(
 @Composable
 private fun BottomEndStack(state: SketchEditorState, config: SketchShellConfig, regions: RegionFocus, canvasPx: IntSize) {
     val density = LocalDensity.current
-    Column(horizontalAlignment = Alignment.End) {
-        if (state.panPadOpen) {
-            val variant = PanPadPolicy.variant((canvasPx.width / density.density).toInt(), (canvasPx.height / density.density).toInt())
-            PanPad(
-                variant,
-                onPan = { direction, quarters ->
-                    val (dx, dy) = PanPadPolicy.contentShift(direction, quarters, canvasPx.width.toDouble(), canvasPx.height.toDouble())
-                    state.viewport = state.viewport.panBy(dx, dy)
-                },
-                onFit = config.onFit,
-                onClose = { state.panPadOpen = false },
-            )
-        }
-        ViewCluster(state, config, Modifier.anchorFor(state, WalkthroughStep.Zoom).region(regions, TabStop.ViewCluster, exitToPopover(state, WalkthroughStep.Zoom)))
+    // Two siblings, not a Column: the layout places each only if it fits, so the cluster survives a canvas too short for the pad.
+    if (state.panPadOpen) {
+        val variant = PanPadPolicy.variant((canvasPx.width / density.density).toInt(), (canvasPx.height / density.density).toInt())
+        PanPad(
+            variant,
+            onPan = { direction, quarters ->
+                val (dx, dy) = PanPadPolicy.contentShift(direction, quarters, canvasPx.width.toDouble(), canvasPx.height.toDouble())
+                state.viewport = state.viewport.panBy(dx, dy)
+            },
+            onFit = config.onFit,
+            onClose = { state.panPadOpen = false },
+        )
     }
+    ViewCluster(state, config, Modifier.anchorFor(state, WalkthroughStep.Zoom).region(regions, TabStop.ViewCluster, exitToPopover(state, WalkthroughStep.Zoom)))
 }
+
+/** A one-line toast with its action button plus a little air. */
+private const val MIN_TOAST_CANVAS_DP = 64
 
 /** The hint sits on a soft panel so a drawn line behind it never runs through the words. */
 private const val HINT_SCRIM_ALPHA = 0.85f

@@ -3,12 +3,14 @@
 
 package dev.stapler.stelekit.ui.sketch.v2
 
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.assertIsFocused
@@ -126,6 +128,10 @@ class TextAutosizeRenderTest {
         assertEquals(24.0, after.fontSize)
         assertEquals(before.width.value * 24.0 / 20.0, after.width.value, before.width.value * 0.1)
         assertEquals(before.x, after.x)
+        val zoom = rule.onNodeWithTag("handles-hint").fetchSemanticsNode().boundsInRoot
+        val toasts = rule.onAllNodesWithText("Text size", substring = true).fetchSemanticsNodes()
+        assertTrue(toasts.isNotEmpty(), "the size toast is what this checks against")
+        toasts.forEach { assertTrue(it.boundsInRoot.bottom <= zoom.top, "the toast ${it.boundsInRoot} covers Zoom to selection $zoom") }
         shot("2-larger-chip")
         rule.onNodeWithTag(TextSizeTags.SMALLER).performClick()
         rule.waitForIdle()
@@ -165,6 +171,12 @@ class TextAutosizeRenderTest {
         rule.waitForIdle()
         rule.onNodeWithTag(TextSizeTags.FIELD).performScrollTo()
         rule.waitForIdle()
+        val canvasTop = rule.onNodeWithTag(ShellTags.CANVAS).fetchSemanticsNode().boundsInRoot.top
+        for (tag in listOf(ShellTags.CHIP_ROW, ShellTags.VIEW_CLUSTER, "handles-hint")) {
+            rule.onAllNodesWithTag(tag).fetchSemanticsNodes().forEach {
+                assertTrue(it.boundsInRoot.height == 0f || it.boundsInRoot.top >= canvasTop, "$tag is drawn over the title bar: ${it.boundsInRoot}")
+            }
+        }
         shot("5-style-panel")
         rule.onNodeWithTag(TextSizeTags.FIELD).performTextReplacement("abc")
         rule.onNodeWithTag(TextSizeTags.FIELD).performImeAction()
@@ -175,6 +187,7 @@ class TextAutosizeRenderTest {
         rule.onNodeWithTag(TextSizeTags.FIELD).performImeAction()
         rule.waitForIdle()
         assertEquals(32.0, text(session).fontSize)
+        assertEquals(0, rule.onAllNodesWithText("Text size 32").fetchSemanticsNodes().size, "no half toast on the squeezed canvas")
         shot("6-style-panel-after")
     }
 

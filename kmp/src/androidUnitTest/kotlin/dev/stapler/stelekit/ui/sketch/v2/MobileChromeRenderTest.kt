@@ -3,6 +3,7 @@
 
 package dev.stapler.stelekit.ui.sketch.v2
 
+import kotlin.test.assertTrue
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -173,6 +174,9 @@ class MobileChromeRenderTest {
     @Test
     fun phone_fontScale2() {
         mount(Scenario(fontScale = 2f, elements = listOf(box), select = listOf("r1")))
+        val zoom = rule.onNodeWithTag("handles-hint").fetchSemanticsNode().boundsInRoot
+        val chips = rule.onNodeWithTag(ShellTags.CHIP_ROW).fetchSemanticsNode().boundsInRoot
+        assertTrue(!zoom.overlaps(chips), "Zoom to selection $zoom covers the action chips $chips")
         shot("phone-10-fontscale2")
     }
 

@@ -98,6 +98,7 @@ class WallPlanHostTest {
         assertEquals(PlanMode.Wall, session.controller.tools.planMode)
         assertEquals(0, rule.onAllNodesWithTag(PlanTags.CHIP_DONE).fetchSemanticsNodes().size, "no chain, no Done chip")
 
+        assertEquals(1, rule.onAllNodesWithTag(EmptyStateTags.ROOT).fetchSemanticsNodes().size, "the hint shows on the empty sheet")
         val corners = listOf(0 to 0, 2688 to 0, 2688 to 2304, 0 to 2304)
         for ((x, y) in corners) {
             rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { down(screen(session, x, y)); up() }
@@ -106,6 +107,7 @@ class WallPlanHostTest {
         assertEquals(4, session.controller.tools.wallVertexCount)
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().assertExists()
         rule.onNodeWithTag(PlanTags.CHIP_LENGTH).performScrollTo().assertExists()
+        assertEquals(0, rule.onAllNodesWithTag(EmptyStateTags.ROOT).fetchSemanticsNodes().size, "the empty-sheet hint covers the chain being drawn")
         rule.onRoot().captureRoboImage("wall-plan-chain.png")
 
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().performClick()

@@ -7,6 +7,8 @@ package dev.stapler.stelekit.ui.sketch.v2
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,6 +24,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -85,11 +89,15 @@ fun SelectionOverlay(
     modifier: Modifier = Modifier,
     color: Color = MaterialTheme.colorScheme.primary,
     onZoomToSelection: (() -> Unit)? = null,
+    chipRow: () -> ChipRowExtent? = { null },
+    /** Told how far from the bottom the chip reaches when it had to be lifted, and 0 when it did not or is gone. */
+    onZoomChipLift: (Int) -> Unit = {},
     vertices: List<ScenePoint> = emptyList(),
 ) {
     if (frame == null) return
     val density = LocalDensity.current
-    Box(modifier.fillMaxSize().testTag("selection-overlay")) {
+    // A selection near the top would otherwise draw its handles over the title bar.
+    Box(modifier.clipToBounds().fillMaxSize().testTag("selection-overlay")) {
         Canvas(Modifier.fillMaxSize()) {
             val topLeft = viewport.toScreen(point(frame.box.x, frame.box.y))
             val size = Size((frame.box.width * viewport.zoom).toFloat(), (frame.box.height * viewport.zoom).toFloat())
@@ -127,7 +135,9 @@ fun SelectionOverlay(
         val zoomWouldHelp = vertices.isEmpty() && viewport.zoom < viewport.maxZoom - ZOOM_EPS
         if (small && zoomWouldHelp && minOf(frame.box.width, frame.box.height) > 0.0) {
             // At the end, above the view cluster: the start side is where the host's action chips (Free draw, Tool lock) sit.
-            HandlesChip(onZoomToSelection, Modifier.align(Alignment.BottomEnd).padding(end = CHIP_END, bottom = CHIP_BOTTOM))
+            val lift by rememberUpdatedState(onZoomChipLift)
+            DisposableEffect(Unit) { onDispose { lift(0) } }
+            HandlesChip(onZoomToSelection, Modifier.align(Alignment.BottomEnd).liftAbove(chipRow, onZoomChipLift).padding(end = CHIP_END, bottom = CHIP_BOTTOM))
         }
     }
 }
@@ -150,6 +160,20 @@ private fun HandlesChip(onZoom: (() -> Unit)?, modifier: Modifier = Modifier) {
     }
 }
 
+/** Moves the chip above the action chip row when the two would collide, as they do at a large font size. */
+private fun Modifier.liftAbove(chipRow: () -> ChipRowExtent?, onLifted: (Int) -> Unit): Modifier = layout { measurable, constraints ->
+    val placeable = measurable.measure(constraints)
+    val row = chipRow()
+    // The placeable includes this chip's own end and bottom padding.
+    val collides = row != null && constraints.maxWidth - placeable.width < row.endPx && row.topFromBottomPx > CHIP_BOTTOM.roundToPx()
+    val lift = if (collides) row!!.topFromBottomPx - CHIP_BOTTOM.roundToPx() + CHIP_ROW_GAP.roundToPx() else 0
+    // A canvas squeezed by an expanded panel has no room; placing anyway would draw over the title bar.
+    val fits = placeable.height + lift <= constraints.maxHeight
+    onLifted(if (fits && lift > 0) placeable.height + lift else 0)
+    layout(placeable.width, placeable.height) { if (fits) placeable.placeRelative(0, -lift) }
+}
+
+private val CHIP_ROW_GAP = 8.dp
 private val CHIP_BOTTOM = 60.dp
 private val CHIP_RADIUS = 24.dp
 private val CHIP_PAD = 16.dp
