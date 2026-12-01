@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 /**
  * Naming a sheet on a phone: the header name and the overflow menu open the rename dialog, Save stores the name in the sheet file
- * and the header shows it. Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state.
+ * and the header shows it. Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -55,7 +55,7 @@ class DimensionedEmbedPhoneRenderTest {
         var on by mutableStateOf(false)
         rule.setContent { MaterialTheme { SketchPreviewContent(SketchPreview.ModernDrawing(room(), on), modern = null) } }
         rule.waitForIdle()
-        // captureRoboImage writes only in Roborazzi record mode, so the images are a look-at-it aid; the pass condition is that both states compose.
+        // Captures are compared with the references in snapshots/images under Bazel.
         rule.onRoot().captureRoboImage("embed-dimensions-off.png")
         rule.onNodeWithTag(SKETCH_PREVIEW_MODERN_TAG).assertIsDisplayed()
         on = true

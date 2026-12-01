@@ -70,7 +70,7 @@ import kotlin.test.assertTrue
 /**
  * The dimension pills of a technical sheet in the real host, at phone size: they show for one selected shape, a tap opens the
  * inline field, Enter walks Width to Height and commits one undo step, a bad length says why and keeps the old size. Images
- * land in `build/outputs/roborazzi/pills-*.png` (record with `-Proborazzi.test.record=true`). jvmTest-reason: pixels.
+ * are `pills-*.png`, compared with snapshots/images under Bazel. jvmTest-reason: pixels.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

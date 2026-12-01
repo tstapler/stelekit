@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 
 /**
  * Agent-written elements on a phone (epic E8): a dashed ghost and an "AI" badge on each, a bar that says how many wait, and
- * Accept all as one undo step. Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state.
+ * Accept all as one undo step. Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

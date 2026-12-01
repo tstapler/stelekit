@@ -60,7 +60,7 @@ import kotlin.test.assertTrue
 /**
  * Text auto-size, corner scaling and the font-size controls on a 360 x 780 dp phone, measured with a real Compose text measurer
  * (the bundled fonts are not loaded under Robolectric, so the platform default family stands in for all three).
- * Images land in `build/outputs/roborazzi/textsize-<scenario>.png` (record with `-Proborazzi.test.record=true`).
+ * Images are `textsize-<scenario>.png`, compared with snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

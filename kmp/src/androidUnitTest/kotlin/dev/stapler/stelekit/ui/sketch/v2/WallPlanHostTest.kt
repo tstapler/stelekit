@@ -45,8 +45,8 @@ import kotlin.test.assertTrue
 
 /**
  * A small floor plan on a phone (360 dp wide, 3 px per dp): the wall and opening chips of the Line tool, a drawn room with a
- * door and a window, and the wall lengths and the area label. State is asserted; the shots land in
- * `build/outputs/roborazzi/wall-plan-*.png` only in record mode.
+ * door and a window, and the wall lengths and the area label. The `wall-plan-*.png`
+ * captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

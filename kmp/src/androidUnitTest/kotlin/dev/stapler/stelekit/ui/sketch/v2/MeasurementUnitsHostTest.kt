@@ -72,8 +72,8 @@ import kotlin.test.assertTrue
 
 /**
  * Measurement input on a phone: the units chips cycle every length, the inline field reads typed text back and says when it rounds,
- * and the symbol keys edit the field at the caret without closing the keyboard. Images land in `build/outputs/roborazzi/units-*.png`
- * (record with `-Proborazzi.test.record=true`). jvmTest-reason: pixels.
+ * and the symbol keys edit the field at the caret without closing the keyboard. Images are `units-*.png`,
+ * compared with snapshots/images under Bazel. jvmTest-reason: pixels.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

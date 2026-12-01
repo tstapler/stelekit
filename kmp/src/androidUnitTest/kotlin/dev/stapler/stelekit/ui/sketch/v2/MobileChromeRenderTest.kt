@@ -60,7 +60,7 @@ import kotlin.test.assertNotNull
 
 /**
  * Renders the editor chrome (top bar, tool strip, menu, panel) at the screen sizes that matter, so a layout change is judged on
- * pixels. Images land in `build/outputs/roborazzi/<CHROME_SHOT_PREFIX>-<scenario>.png` (record with `-Proborazzi.test.record=true`).
+ * pixels. Images are `<CHROME_SHOT_PREFIX>-<scenario>.png`, compared with snapshots/images under Bazel.
  * The assertions are layout facts that must hold at every size: a tool the user needs is reachable and nothing overlaps the strip.
  */
 @RunWith(RobolectricTestRunner::class)

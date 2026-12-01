@@ -39,7 +39,7 @@ import kotlin.test.assertTrue
 
 /**
  * Rotating a mixed selection on a phone: the Rotate chip opens the angle dialog, a typed angle turns a rectangle and a line as one
- * step. Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state, not on those files.
+ * step. Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

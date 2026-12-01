@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
 
 /**
  * The photo underlay on a phone: pick, place, calibrate with the keypad row, and a large photo shown within the display cap.
- * Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state, not on those files.
+ * Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

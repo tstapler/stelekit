@@ -13,6 +13,8 @@ shift
 images=kmp/src/androidUnitTest/snapshots/images
 out=$(mktemp -d "${TMPDIR:-/tmp}/stelekit-screenshots.XXXXXX")
 mkdir -p "$images"
+# Kept when something fails, so a run is not lost to one flaky test.
+trap '[ $? -eq 0 ] || echo "Nothing copied. Images from this run are in $out" >&2' EXIT
 
 bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android --nocache_test_results \
   --sandbox_writable_path="$out" \
@@ -25,8 +27,10 @@ cp "$out"/*.png "$images"/
 stale=$(comm -23 \
   <(cd "$images" && find . -name '*.png' | sort) \
   <(cd "$out" && find . -name '*.png' | sort))
-if [ -n "$stale" ]; then
+# Extra flags may filter the run, which would make every unrendered image look unused.
+if [ -n "$stale" ] && [ "$#" -eq 0 ]; then
   echo "No test produces these any more (git rm them from $images):"
   echo "$stale"
 fi
+rm -f "$out"/*.png && rmdir "$out"
 git status --short -- "$images"

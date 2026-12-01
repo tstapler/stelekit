@@ -36,8 +36,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * An elbow connector between two boxes on a phone, and again after one box moves: it stays orthogonal and ends on the box. Roborazzi
- * shots go to build/outputs/roborazzi when recording; every assertion is on state, not on those files.
+ * An elbow connector between two boxes on a phone, and again after one box moves: it stays orthogonal and ends on the box. Captures are
+ * compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

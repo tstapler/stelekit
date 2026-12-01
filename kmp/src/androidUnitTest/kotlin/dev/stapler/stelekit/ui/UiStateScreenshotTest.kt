@@ -17,13 +17,8 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * TR-4: Screenshot regression tests for the four critical UI states.
  *
- * Running:
- *   Record goldens:  ./gradlew :kmp:recordRoborazziDebug
- *   Verify against goldens: ./gradlew :kmp:verifyRoborazziDebug
- *
- * The first time you run recordRoborazziDebug, commit the generated images from
- *   kmp/src/androidUnitTest/snapshots/images/
- * so CI can verify them on future PRs.
+ * Bazel compares the captures with kmp/src/androidUnitTest/snapshots/images; re-record with
+ * `scripts/screenshots.sh record`.
  */
 @RunWith(RobolectricTestRunner::class)
 // Without native graphics Roborazzi draws the semantics tree, hashes included, not the screen.

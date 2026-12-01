@@ -60,8 +60,8 @@ import kotlin.test.assertTrue
 
 /**
  * The always-on dimensions of a technical sheet at phone size (360x780 dp, xxhdpi): a small floor plan with neighbours, a
- * circle and a line, drawn like an elevation, with a selection, zoomed out and zoomed in. Images land in
- * `build/outputs/roborazzi/dims-*.png` (record with `-Proborazzi.test.record=true`). jvmTest-reason: pixels.
+ * circle and a line, drawn like an elevation, with a selection, zoomed out and zoomed in. Images are
+ * `dims-*.png`, compared with snapshots/images under Bazel. jvmTest-reason: pixels.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
