@@ -59,6 +59,7 @@ internal val MODULE_JVM_TESTS: Map<String, String> = mapOf(
     "dev.stapler.stelekit.db.MigrationRunnerApplyAllTest" to "git",
     "dev.stapler.stelekit.db.MoveInProgressFlagWatcherIntegrationTest" to "git",
     "dev.stapler.stelekit.db.PathContainmentSymlinkTest" to "git",
+    "dev.stapler.stelekit.db.PooledDriverFailedStatementTest" to "persist",
     "dev.stapler.stelekit.db.PooledJdbcSqliteDriverTest" to "git",
     "dev.stapler.stelekit.db.QueryExecutorGraphSwitchTest" to "git",
     "dev.stapler.stelekit.db.SanitizationTest" to "persist",
