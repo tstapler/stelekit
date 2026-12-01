@@ -5,6 +5,7 @@ package dev.stapler.stelekit.platform
 
 import dev.stapler.stelekit.browser.reconnectLinkedFolderAtBoot
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
@@ -278,7 +279,26 @@ class HostDirectorySyncSessionResumeTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
         assertEquals(HostAccessState.PromptNeeded, sync.reconnectAfterGraphSwitch("g", timeoutMs = 100))
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
         assertNull(sync.hostDirHandle)
+    }
+
+    // On the real clock: virtual time would fire the timeout while the manual connect is in flight.
+    @Test
+    fun reconnectAfterGraphSwitch_lateTimeoutKeepsAConnectionMadeMeanwhile() = runTest {
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val sync = newSync("g", FakeCacheAccess(), testScope)
+        sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
+        withContext(Dispatchers.Default) {
+            val switching = async { sync.reconnectAfterGraphSwitch("g", timeoutMs = 2_000) }
+            delay(100)
+            val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
+            sync.lookupPersistedHandle = { handle to "/stelekit/g" }
+            assertEquals(HostAccessState.Granted, sync.requestHostDirectoryAccess("g"))
+            assertEquals(HostAccessState.Granted, switching.await())
+        }
+        assertEquals(HostAccessState.Granted, sync.hostAccessStateFlow.value)
+        testScope.cancel()
     }
 
     @Test

@@ -1058,8 +1058,10 @@ internal class HostDirectorySync(
 
     private fun promptAfterFailedReconnect(graphId: String, cause: Throwable): HostAccessState {
         logger.warn("Linked folder reconnect failed for graphId=$graphId: ${cause.message}", cause)
-        setHostAccessState(HostAccessState.PromptNeeded)
-        return HostAccessState.PromptNeeded
+        // The user may have connected by hand while this attempt hung.
+        val state = if (hostDirHandle != null) HostAccessState.Granted else HostAccessState.PromptNeeded
+        setHostAccessState(state)
+        return state
     }
 
     // ── Epic 2.2 (Story 2.2.2): requestHostDirectoryAccess — one-click resume path ────────────
