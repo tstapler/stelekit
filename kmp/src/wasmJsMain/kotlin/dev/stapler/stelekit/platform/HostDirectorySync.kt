@@ -1038,7 +1038,7 @@ internal class HostDirectorySync(
         reconnectHandle = found
         reportStage(HostReconnectStage.FolderPermissionCheck)
         // A restored native handle's queryPermission promise can remain pending indefinitely.
-        val permission = withTimeoutOrNull(permissionTimeoutMs) { queryHandlePermission(handle) } ?: "prompt"
+        val permission = permissionProbe(handle, permissionTimeoutMs)
         currentCoroutineContext().ensureActive()
         if (generation != reconnectGeneration) return hostAccessStateFlow.value
         val result = if (permission == "granted") {
@@ -1105,6 +1105,19 @@ internal class HostDirectorySync(
      *   [requestHandlePermission] itself already normalizes to `"denied"`): resolves to
      *   [HostAccessState.Denied] — **no retry loop**; the user must click again to re-attempt.
      */
+    internal var permissionProbe: suspend (JsAny, Long) -> String = { handle, timeoutMs ->
+        // Native promises settle on the browser event loop, not a caller's virtual test clock.
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(timeoutMs) { queryHandlePermission(handle) } ?: "prompt"
+        }
+    }
+
+    internal var recoveryPermissionAwait: suspend (Promise<JsString>, Long) -> String = { permission, timeoutMs ->
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(timeoutMs) { jsAnyToUtf8String(permission.await<JsString>()) } ?: "prompt"
+        }
+    }
+
     internal class HostAccessRequest internal constructor(
         internal val owner: HostDirectorySync,
         internal val handle: JsAny,
@@ -1122,7 +1135,7 @@ internal class HostDirectorySync(
 
     internal suspend fun completeHostDirectoryAccessRequest(request: HostAccessRequest): HostAccessState {
         if (request.owner !== this || request.generation != reconnectGeneration) return HostAccessState.PromptNeeded
-        val result = withTimeoutOrNull(30_000) { jsAnyToUtf8String(request.permission.await<JsString>()) } ?: "prompt"
+        val result = recoveryPermissionAwait(request.permission, 30_000)
         currentCoroutineContext().ensureActive()
         if (request.owner !== this || request.generation != reconnectGeneration) return HostAccessState.PromptNeeded
         reconnectGeneration++

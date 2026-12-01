@@ -208,9 +208,19 @@ class HostDirectorySyncSessionResumeTest {
         assertEquals(HostAccessState.NotApplicable, sync.hostAccessStateFlow.value)
     }
 
+    private fun useVirtualPermissionTimeouts(sync: HostDirectorySync) {
+        sync.permissionProbe = { handle, timeoutMs ->
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { queryHandlePermission(handle) } ?: "prompt"
+        }
+        sync.recoveryPermissionAwait = { permission, timeoutMs ->
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { jsAnyToUtf8String(permission.await<kotlin.js.JsString>()) } ?: "prompt"
+        }
+    }
+
     @Test
     fun bootReconnect_timesOutPermissionPromise_andIgnoresLateGrant() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        useVirtualPermissionTimeouts(sync)
         val handle = pendingPermissionHandle()
         sync.lookupPersistedHandle = { handle to "/stelekit/g" }
         val stages = mutableListOf<HostReconnectStage>()
@@ -360,6 +370,7 @@ class HostDirectorySyncSessionResumeTest {
         val handle = pendingRecoveryHandle()
         sync.lookupPersistedHandle = { handle to "/stelekit/g" }
         assertEquals(HostAccessState.PromptNeeded, withContext(Dispatchers.Default) { sync.reconnectHostDirectory("g") })
+        useVirtualPermissionTimeouts(sync)
         val request = assertNotNull(sync.beginHostDirectoryAccessRequest())
         var state: HostAccessState? = null
         launch { state = sync.completeHostDirectoryAccessRequest(request) }

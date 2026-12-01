@@ -27,7 +27,7 @@
         .on("test", (test) => console.debug(`start ${test.fullTitle()}`))
         .on("pass", (test) => passed.push(test.fullTitle()))
         .on("pending", (test) => ignored.push(test.fullTitle()))
-        .on("fail", (test, error) => failures.push(`${test.fullTitle()}: ${error && error.message}`))
+        .on("fail", (test, error) => failures.push(`${test.fullTitle()}: ${error && (error.stack || error.message)}`))
         .on("end", () => (window.testResults = { passed, ignored, failures }));
     })
     .catch((error) => fail("load", error));
