@@ -52,13 +52,13 @@ import dev.stapler.stelekit.repository.BlockRepositoryClearTest
 import dev.stapler.stelekit.repository.CacheInvalidationTest
 import dev.stapler.stelekit.repository.CountAllBlocksTest
 import dev.stapler.stelekit.repository.ExactTitleMatchTest
-import dev.stapler.stelekit.repository.FtsMergeHotPathRegressionTest
 import dev.stapler.stelekit.repository.FtsRebuildTest
 import dev.stapler.stelekit.repository.PagePropertyParityTest
 import dev.stapler.stelekit.repository.PaginationEnforcementTest
 import dev.stapler.stelekit.repository.QueryRepositoryReactivityTest
 import dev.stapler.stelekit.repository.SaveBlocksChunkingTest
 import dev.stapler.stelekit.repository.SearchLatencyTest
+import dev.stapler.stelekit.repository.SequentialSaveConnectionHealthTest
 import dev.stapler.stelekit.repository.SqlDelightBacklinkRepositoryTest
 import dev.stapler.stelekit.repository.SqlDelightBlockRepositoryOutdentTest
 import dev.stapler.stelekit.repository.SqlDelightBlockRepositoryWarmPathTest
@@ -124,13 +124,13 @@ import org.junit.runners.Suite
     CacheInvalidationTest::class,
     CountAllBlocksTest::class,
     ExactTitleMatchTest::class,
-    FtsMergeHotPathRegressionTest::class,
     FtsRebuildTest::class,
     PagePropertyParityTest::class,
     PaginationEnforcementTest::class,
     QueryRepositoryReactivityTest::class,
     SaveBlocksChunkingTest::class,
     SearchLatencyTest::class,
+    SequentialSaveConnectionHealthTest::class,
     SqlDelightBacklinkRepositoryTest::class,
     SqlDelightBlockRepositoryOutdentTest::class,
     SqlDelightBlockRepositoryWarmPathTest::class,

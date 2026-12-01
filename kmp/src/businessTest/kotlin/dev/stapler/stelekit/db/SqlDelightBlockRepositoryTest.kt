@@ -608,7 +608,6 @@ class SqlDelightBlockRepositoryTest {
         f.blocks.cacheEvictAll()
         assertEquals(2, f.blocks.getBlocksForPage(PageUuid(page)).first().getOrNull()!!.size)
         f.blocks.walCheckpoint()
-        f.blocks.compactFtsIndex()
     }
 
     @Test

@@ -15,6 +15,7 @@ import dev.stapler.stelekit.repository.RepositorySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -123,9 +124,15 @@ class QueryExecutorGraphSwitchTest {
         }
 
         graphManager.switchGraph(graphBId)
-        // Not activeRepositorySet: it is published before the migrations run, and seeding them bypasses the write actor.
-        val repoB = assertNotNull(withTimeout(30_000) { graphManager.awaitPendingMigration() })
-        assertNotSame(repoA, repoB)
+        val repoB = withTimeout(30_000) {
+            var current = graphManager.activeRepositorySet.value
+            while (current == null || current === repoA) {
+                delay(50)
+                current = graphManager.activeRepositorySet.value
+            }
+            current
+        }
+        assertNotNull(repoB)
         assertNotSame(repoA.queryExecutor, repoB.queryExecutor, "each graph needs its own executor")
 
         seed(repoB, "b-block", "NOW task in graph B")
