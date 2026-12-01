@@ -106,6 +106,7 @@ class WallPlanHostTest {
         assertEquals(4, session.controller.tools.wallVertexCount)
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().assertExists()
         rule.onNodeWithTag(PlanTags.CHIP_LENGTH).performScrollTo().assertExists()
+        assertEquals(0, rule.onAllNodesWithTag(EmptyStateTags.ROOT).fetchSemanticsNodes().size, "the empty-sheet hint covers the chain being drawn")
         rule.onRoot().captureRoboImage("wall-plan-chain.png")
 
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().performClick()

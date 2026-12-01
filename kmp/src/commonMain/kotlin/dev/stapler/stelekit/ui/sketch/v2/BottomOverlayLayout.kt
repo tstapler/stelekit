@@ -13,6 +13,9 @@ import androidx.compose.ui.unit.Dp
 /** Where the action chip row goes: beside the view cluster when its whole natural width fits there, else on its own row above. */
 enum class ChipRowPlacement { Beside, Raised }
 
+/** Where the placed action chip row reaches: its end edge from the canvas start, and its top from the canvas bottom, in px. */
+data class ChipRowExtent(val endPx: Int, val topFromBottomPx: Int)
+
 object BottomOverlayPolicy {
     /** [Beside] only when every chip fits between the start inset and the end stack, so the two never share pixels. */
     fun placement(chipsNaturalPx: Int, besideRoomPx: Int): ChipRowPlacement =
@@ -35,7 +38,7 @@ internal fun BottomOverlayLayout(
     chipsEndPad: Dp,
     bottomPad: Dp,
     gap: Dp,
-    onClearance: (Int) -> Unit,
+    onClearance: (Int, ChipRowExtent?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Layout(contents = listOf(chips, endStack), modifier = modifier) { (chipMeasurables, endMeasurables), constraints ->
@@ -55,14 +58,23 @@ internal fun BottomOverlayLayout(
         val chipPlaceables = chipMeasurables.map { it.measure(loose.copy(maxWidth = chipMax)) }
         val chipHeight = chipPlaceables.maxOfOrNull { it.height } ?: 0
         val chipsBottom = if (placement == ChipRowPlacement.Beside || endHeight == 0) bottom else bottom + endHeight + space
+        // A canvas squeezed by an expanded panel has no room; placing anyway would draw over the title bar.
+        val endFits = bottom + endHeight <= height
+        val chipsFit = chipHeight > 0 && chipsBottom + chipHeight <= height
+        val chipEnd = start + (chipPlaceables.maxOfOrNull { it.width } ?: 0)
         layout(width, height) {
-            var y = height - bottom
-            for (p in ends.asReversed()) {
-                y -= p.height
-                p.placeRelative(width - endPad.roundToPx() - p.width, y)
+            if (endFits) {
+                var y = height - bottom
+                for (p in ends.asReversed()) {
+                    y -= p.height
+                    p.placeRelative(width - endPad.roundToPx() - p.width, y)
+                }
             }
-            for (p in chipPlaceables) p.placeRelative(start, height - chipsBottom - chipHeight)
-            onClearance(maxOf(chipsBottom + chipHeight, bottom + endHeight))
+            if (chipsFit) for (p in chipPlaceables) p.placeRelative(start, height - chipsBottom - chipHeight)
+            onClearance(
+                maxOf(chipsBottom + chipHeight, bottom + endHeight),
+                if (chipsFit) ChipRowExtent(chipEnd, chipsBottom + chipHeight) else null,
+            )
         }
     }
 }

@@ -171,6 +171,7 @@ fun SketchEditorV2Host(
         onFit = { state.viewport = controller.view.fit() },
         banner = banner,
         sheetEmpty = empty,
+        drawingPreviewShown = { controller.tools.preview != null || extras.access.preview != null },
         emptyActions = EmptyStateActions(onShortcuts = { controller.overlay = EditorOverlay.Shortcuts }),
         onShortcuts = { controller.overlay = EditorOverlay.Shortcuts },
         onBack = leave::requestLeave,
@@ -405,6 +406,8 @@ private fun SelectionVisuals(controller: SketchEditorController, interactive: Bo
         select.handleLayout(ctx, around = dragged ?: select.selectionFrame(ctx)),
         state.viewport,
         onZoomToSelection = if (interactive) controller.view::zoomToSelection else null,
+        chipRow = { state.chipRowExtent },
+        onZoomChipLift = { state.liftedZoomChipTopPx = it },
         vertices = select.vertexPoints(ctx),
     )
 }

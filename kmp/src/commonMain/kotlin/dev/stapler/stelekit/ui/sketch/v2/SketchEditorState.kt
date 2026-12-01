@@ -4,6 +4,7 @@
 
 package dev.stapler.stelekit.ui.sketch.v2
 
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
@@ -42,6 +43,12 @@ class SketchEditorState(
     focusedControl: String? = null,
     sheetSize: SheetSize = SheetSize.Half,
 ) {
+    /** The action chip row's last placed extent, so overlays drawn on the canvas can keep clear of it. */
+    var chipRowExtent by mutableStateOf<ChipRowExtent?>(null)
+
+    /** How far from the canvas bottom a lifted "Zoom to selection" chip reaches, in px (0 when not lifted); toasts sit above it. */
+    var liftedZoomChipTopPx by mutableIntStateOf(0)
+
     var activeTool by mutableStateOf(activeTool)
     var toolLock by mutableStateOf(toolLock)
     var panelTab by mutableStateOf(panelTab)
