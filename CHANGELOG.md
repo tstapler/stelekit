@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.127.2](https://github.com/tstapler/stelekit/compare/v0.127.1...v0.127.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **bazel:** rebuild //kmp:web_app when its sources change ([#776](https://github.com/tstapler/stelekit/issues/776)) ([23c9015](https://github.com/tstapler/stelekit/commit/23c90150d64fd22810fb435134884c4a27b74350))
+* **scheduling:** follow-up to [#771](https://github.com/tstapler/stelekit/issues/771) — accurate runBlocking reasons and two cancel-safety fixes ([#774](https://github.com/tstapler/stelekit/issues/774)) ([aa3d31d](https://github.com/tstapler/stelekit/commit/aa3d31d71d62a8bece0f71f0dd7c71d60ba87b49))
+* **scheduling:** remove runBlocking from sync scheduler and make scheduling tests deterministic ([#771](https://github.com/tstapler/stelekit/issues/771)) ([5e67595](https://github.com/tstapler/stelekit/commit/5e67595d93450309f95abd43cbd36687e101a94e))
+* **web:** bound linked-folder reconnection at startup ([6e97a3c](https://github.com/tstapler/stelekit/commit/6e97a3cfa2a0dc412dd2d59297e0dd3712646179))
+* **web:** keep sketch writes parked during a git sync ([#783](https://github.com/tstapler/stelekit/issues/783)) ([4877708](https://github.com/tstapler/stelekit/commit/4877708b2a4708f817494f71aa9c936961b5a41a))
+* **web:** Mermaid rendering and two other web-only bugs; run the whole web test suite ([#782](https://github.com/tstapler/stelekit/issues/782)) ([051a78c](https://github.com/tstapler/stelekit/commit/051a78c3bf7ea1c82ebceb05bfaea85a01913913))
+* **web:** report startup stages while loading ([6b73053](https://github.com/tstapler/stelekit/commit/6b73053ed4cfda3238a52d8cc72dd8cb032dc01f))
+* **web:** survive an unreadable folder link after boot; repair main's web tests ([#785](https://github.com/tstapler/stelekit/issues/785)) ([788972d](https://github.com/tstapler/stelekit/commit/788972db50ed2e2a36a71d28a0b144e809205aef))
+
 ## [0.127.1](https://github.com/tstapler/stelekit/compare/v0.127.0...v0.127.1) (2026-11-26)
 
 
