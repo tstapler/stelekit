@@ -305,6 +305,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.sketch.SourcePagePickerTest::class,
     dev.stapler.stelekit.ui.sketch.v2.ActionChipRowTest::class,
     dev.stapler.stelekit.ui.sketch.v2.AdaptiveStateSurvivalTest::class,
+    dev.stapler.stelekit.ui.sketch.v2.BottomOverlayLayoutTest::class,
     dev.stapler.stelekit.ui.sketch.v2.BracketPlateUxScenarioTest::class,
     dev.stapler.stelekit.ui.sketch.v2.CanvasPressHostTest::class,
     dev.stapler.stelekit.ui.sketch.v2.CapacityUxTest::class,

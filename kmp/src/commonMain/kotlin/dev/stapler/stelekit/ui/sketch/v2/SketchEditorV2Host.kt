@@ -171,7 +171,7 @@ fun SketchEditorV2Host(
         onFit = { state.viewport = controller.view.fit() },
         banner = banner,
         sheetEmpty = empty,
-        drawingPreviewShown = { controller.tools.preview != null || extras.access.preview != null },
+        drawingPreviewShown = { controller.tools.preview != null || controller.tools.textSession != null || extras.access.preview != null },
         emptyActions = EmptyStateActions(onShortcuts = { controller.overlay = EditorOverlay.Shortcuts }),
         onShortcuts = { controller.overlay = EditorOverlay.Shortcuts },
         onBack = leave::requestLeave,
@@ -407,7 +407,8 @@ private fun SelectionVisuals(controller: SketchEditorController, interactive: Bo
         state.viewport,
         onZoomToSelection = if (interactive) controller.view::zoomToSelection else null,
         chipRow = { state.chipRowExtent },
-        onZoomChipLift = { state.liftedZoomChipTopPx = it },
+        // The loupe's copy must not write the main overlay's state.
+        onZoomChipLift = { if (interactive) state.liftedZoomChipTopPx = it },
         vertices = select.vertexPoints(ctx),
     )
 }

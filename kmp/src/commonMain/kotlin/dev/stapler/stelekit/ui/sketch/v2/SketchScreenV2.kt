@@ -655,7 +655,8 @@ private fun CanvasArea(
         val clearance = with(density) { clearancePx.toDp() }
         // Above the chip row, not under the hint: the top of the canvas is where a finger drags and a toast there hides the shape being moved.
         val endPad = 16.dp + config.endInset + PanPadPolicy.stripInsetDp(config.edgeStripAtEnd).dp
-        config.toasts?.let {
+        // A canvas squeezed to a sliver would show half a toast; it is drawn again once there is room.
+        config.toasts?.takeIf { canvasPx.height == 0 || canvasPx.height / density.density >= MIN_TOAST_CANVAS_DP }?.let {
             ToastLaneOverlay(it, canvasPx.height / density.density, Modifier.align(Alignment.BottomStart).padding(start = 8.dp, end = endPad, bottom = maxOf(clearance, with(density) { state.liftedZoomChipTopPx.toDp() }) + TOAST_GAP))
         }
         BottomOverlayLayout(
@@ -692,22 +693,24 @@ private fun CanvasArea(
 @Composable
 private fun BottomEndStack(state: SketchEditorState, config: SketchShellConfig, regions: RegionFocus, canvasPx: IntSize) {
     val density = LocalDensity.current
-    Column(horizontalAlignment = Alignment.End) {
-        if (state.panPadOpen) {
-            val variant = PanPadPolicy.variant((canvasPx.width / density.density).toInt(), (canvasPx.height / density.density).toInt())
-            PanPad(
-                variant,
-                onPan = { direction, quarters ->
-                    val (dx, dy) = PanPadPolicy.contentShift(direction, quarters, canvasPx.width.toDouble(), canvasPx.height.toDouble())
-                    state.viewport = state.viewport.panBy(dx, dy)
-                },
-                onFit = config.onFit,
-                onClose = { state.panPadOpen = false },
-            )
-        }
-        ViewCluster(state, config, Modifier.anchorFor(state, WalkthroughStep.Zoom).region(regions, TabStop.ViewCluster, exitToPopover(state, WalkthroughStep.Zoom)))
+    // Two siblings, not a Column: the layout places each only if it fits, so the cluster survives a canvas too short for the pad.
+    if (state.panPadOpen) {
+        val variant = PanPadPolicy.variant((canvasPx.width / density.density).toInt(), (canvasPx.height / density.density).toInt())
+        PanPad(
+            variant,
+            onPan = { direction, quarters ->
+                val (dx, dy) = PanPadPolicy.contentShift(direction, quarters, canvasPx.width.toDouble(), canvasPx.height.toDouble())
+                state.viewport = state.viewport.panBy(dx, dy)
+            },
+            onFit = config.onFit,
+            onClose = { state.panPadOpen = false },
+        )
     }
+    ViewCluster(state, config, Modifier.anchorFor(state, WalkthroughStep.Zoom).region(regions, TabStop.ViewCluster, exitToPopover(state, WalkthroughStep.Zoom)))
 }
+
+/** A one-line toast with its action button plus a little air. */
+private const val MIN_TOAST_CANVAS_DP = 64
 
 /** The hint sits on a soft panel so a drawn line behind it never runs through the words. */
 private const val HINT_SCRIM_ALPHA = 0.85f

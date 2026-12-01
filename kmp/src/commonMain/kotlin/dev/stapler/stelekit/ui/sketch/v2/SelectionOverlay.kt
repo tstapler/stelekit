@@ -7,6 +7,7 @@ package dev.stapler.stelekit.ui.sketch.v2
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.layout.Arrangement
@@ -95,7 +96,8 @@ fun SelectionOverlay(
 ) {
     if (frame == null) return
     val density = LocalDensity.current
-    Box(modifier.fillMaxSize().testTag("selection-overlay")) {
+    // A selection near the top would otherwise draw its handles over the title bar.
+    Box(modifier.clipToBounds().fillMaxSize().testTag("selection-overlay")) {
         Canvas(Modifier.fillMaxSize()) {
             val topLeft = viewport.toScreen(point(frame.box.x, frame.box.y))
             val size = Size((frame.box.width * viewport.zoom).toFloat(), (frame.box.height * viewport.zoom).toFloat())
@@ -165,8 +167,10 @@ private fun Modifier.liftAbove(chipRow: () -> ChipRowExtent?, onLifted: (Int) ->
     // The placeable includes this chip's own end and bottom padding.
     val collides = row != null && constraints.maxWidth - placeable.width < row.endPx && row.topFromBottomPx > CHIP_BOTTOM.roundToPx()
     val lift = if (collides) row!!.topFromBottomPx - CHIP_BOTTOM.roundToPx() + CHIP_ROW_GAP.roundToPx() else 0
-    onLifted(if (lift > 0) placeable.height + lift else 0)
-    layout(placeable.width, placeable.height) { placeable.placeRelative(0, -lift) }
+    // A canvas squeezed by an expanded panel has no room; placing anyway would draw over the title bar.
+    val fits = placeable.height + lift <= constraints.maxHeight
+    onLifted(if (fits && lift > 0) placeable.height + lift else 0)
+    layout(placeable.width, placeable.height) { if (fits) placeable.placeRelative(0, -lift) }
 }
 
 private val CHIP_ROW_GAP = 8.dp

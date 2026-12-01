@@ -49,8 +49,12 @@ internal fun BottomOverlayLayout(
         val bottom = bottomPad.roundToPx()
         val space = gap.roundToPx()
         val ends = endMeasurables.map { it.measure(loose.copy(maxWidth = (width - endPad.roundToPx()).coerceAtLeast(0))) }
+        // A canvas squeezed by an expanded panel has no room; placing anyway would draw over the title bar. Filled from the
+        // bottom, so the view cluster survives when only the pan pad above it does not fit.
+        var used = bottom
+        val placedEnds = ends.asReversed().takeWhile { end -> (used + end.height <= height).also { if (it) used += end.height } }
         val endWidth = ends.maxOfOrNull { it.width } ?: 0
-        val endHeight = ends.sumOf { it.height }
+        val endHeight = placedEnds.sumOf { it.height }
         val besideRoom = (width - start - endPad.roundToPx() - endWidth - space).coerceAtLeast(0)
         val natural = chipMeasurables.sumOf { it.maxIntrinsicWidth(Constraints.Infinity) }
         val placement = BottomOverlayPolicy.placement(natural, besideRoom)
@@ -58,21 +62,18 @@ internal fun BottomOverlayLayout(
         val chipPlaceables = chipMeasurables.map { it.measure(loose.copy(maxWidth = chipMax)) }
         val chipHeight = chipPlaceables.maxOfOrNull { it.height } ?: 0
         val chipsBottom = if (placement == ChipRowPlacement.Beside || endHeight == 0) bottom else bottom + endHeight + space
-        // A canvas squeezed by an expanded panel has no room; placing anyway would draw over the title bar.
-        val endFits = bottom + endHeight <= height
         val chipsFit = chipHeight > 0 && chipsBottom + chipHeight <= height
         val chipEnd = start + (chipPlaceables.maxOfOrNull { it.width } ?: 0)
         layout(width, height) {
-            if (endFits) {
-                var y = height - bottom
-                for (p in ends.asReversed()) {
-                    y -= p.height
-                    p.placeRelative(width - endPad.roundToPx() - p.width, y)
-                }
+            var y = height - bottom
+            for (p in placedEnds) {
+                y -= p.height
+                p.placeRelative(width - endPad.roundToPx() - p.width, y)
             }
             if (chipsFit) for (p in chipPlaceables) p.placeRelative(start, height - chipsBottom - chipHeight)
+            // Only what was placed: toasts keep clear of what is there, not of what had no room.
             onClearance(
-                maxOf(chipsBottom + chipHeight, bottom + endHeight),
+                maxOf(if (chipsFit) chipsBottom + chipHeight else 0, if (endHeight > 0) bottom + endHeight else 0),
                 if (chipsFit) ChipRowExtent(chipEnd, chipsBottom + chipHeight) else null,
             )
         }
