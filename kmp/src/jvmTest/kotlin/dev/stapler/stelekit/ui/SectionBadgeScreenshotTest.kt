@@ -21,7 +21,7 @@ import org.junit.Test
  * a bad hex parse falls back to the theme secondary color, which still renders.
  *
  * To record new golden images run:
- *   ./gradlew jvmTest -Proborazzi.test.record=true
+ *   scripts/screenshots.sh record desktop
  */
 class SectionBadgeScreenshotTest {
 
@@ -82,7 +82,7 @@ class SectionBadgeScreenshotTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/section_badge_light.png")
+        composeTestRule.onRoot().captureRoboImage("section_badge_light.png")
     }
 
     @Test
@@ -93,6 +93,6 @@ class SectionBadgeScreenshotTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/section_badge_dark.png")
+        composeTestRule.onRoot().captureRoboImage("section_badge_dark.png")
     }
 }

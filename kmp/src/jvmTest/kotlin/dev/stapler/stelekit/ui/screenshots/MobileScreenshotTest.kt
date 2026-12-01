@@ -63,7 +63,7 @@ class MobileScreenshotTest {
             }
         }
 
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/mobile_journals_light.png")
+        composeTestRule.onRoot().captureRoboImage("mobile_journals_light.png")
     }
 
     @Test
@@ -86,7 +86,7 @@ class MobileScreenshotTest {
             }
         }
 
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/mobile_journals_dark.png")
+        composeTestRule.onRoot().captureRoboImage("mobile_journals_dark.png")
     }
 
     // ux.md criterion 19 / validation.md REQ (row 19): the drag handle's *hit area* — the

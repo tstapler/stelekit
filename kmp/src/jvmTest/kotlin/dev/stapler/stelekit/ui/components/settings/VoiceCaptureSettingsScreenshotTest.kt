@@ -14,9 +14,8 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Roborazzi screenshot test — split out of [VoiceCaptureSettingsTest] because it has no Bazel
- * integration (kept in Gradle only, see `kmp/src/jvmTest/kotlin/BUILD.bazel`'s
- * `*ScreenshotTest.kt` exclusion glob).
+ * Screenshot part of [VoiceCaptureSettingsTest]; the `*ScreenshotTest.kt` name puts it in
+ * `//kmp/src/jvmTest/kotlin:jvm_screenshot_tests`.
  */
 class VoiceCaptureSettingsScreenshotTest {
 
@@ -26,7 +25,7 @@ class VoiceCaptureSettingsScreenshotTest {
     /**
      * UX Acceptance Test (validation.md): "No dead ends — retiring VoiceCaptureSettings
      * credential fields leaves a redirect note." To record:
-     * `./gradlew jvmTest -Proborazzi.test.record=true`
+     * `scripts/screenshots.sh record desktop`
      */
     @Test
     fun screen_should_RenderCorrectly_WithoutRemovedFields() {
@@ -41,6 +40,6 @@ class VoiceCaptureSettingsScreenshotTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/voice_capture_settings_no_plaintext_keys.png")
+        composeTestRule.onRoot().captureRoboImage("voice_capture_settings_no_plaintext_keys.png")
     }
 }

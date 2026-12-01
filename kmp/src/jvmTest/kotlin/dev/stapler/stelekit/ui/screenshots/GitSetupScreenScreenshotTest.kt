@@ -66,7 +66,7 @@ class GitSetupScreenScreenshotTest {
                 )
             }
         }
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/git_setup_step${step}.png")
+        composeTestRule.onRoot().captureRoboImage("git_setup_step${step}.png")
     }
 
     @Test
@@ -109,6 +109,6 @@ class GitSetupScreenScreenshotTest {
                 )
             }
         }
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/git_setup_step2_app_storage_choice.png")
+        composeTestRule.onRoot().captureRoboImage("git_setup_step2_app_storage_choice.png")
     }
 }

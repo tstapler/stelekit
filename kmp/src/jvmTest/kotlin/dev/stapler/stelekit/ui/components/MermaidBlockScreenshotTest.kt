@@ -21,7 +21,7 @@ import org.junit.Test
  * with the same arguments a directly-dispatched `language = "mermaid"` fence would use.
  *
  * To record new golden images run:
- *   ./gradlew jvmTest -Proborazzi.test.record=true
+ *   scripts/screenshots.sh record desktop
  */
 class MermaidBlockScreenshotTest {
 
@@ -66,14 +66,14 @@ class MermaidBlockScreenshotTest {
     fun mermaidBlock_fallback_light() {
         render(StelekitThemeMode.LIGHT)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/mermaid_block_fallback_light.png")
+        composeTestRule.onRoot().captureRoboImage("mermaid_block_fallback_light.png")
     }
 
     @Test
     fun mermaidBlock_fallback_dark() {
         render(StelekitThemeMode.DARK)
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/mermaid_block_fallback_dark.png")
+        composeTestRule.onRoot().captureRoboImage("mermaid_block_fallback_dark.png")
     }
 
     companion object {

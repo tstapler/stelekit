@@ -98,7 +98,7 @@ class JournalsViewScreenshotTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/journals_reproduction.png")
+        composeTestRule.onRoot().captureRoboImage("journals_reproduction.png")
     }
 
     // ---------------------------------------------------------------------------
@@ -172,6 +172,6 @@ class JournalsViewScreenshotTest {
         // Allow the IO→Main dispatch from collectAsState() to be queued and processed
         runBlocking { delay(1000L) }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/journals_live.png")
+        composeTestRule.onRoot().captureRoboImage("journals_live.png")
     }
 }
