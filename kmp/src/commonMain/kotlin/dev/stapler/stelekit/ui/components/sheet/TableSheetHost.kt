@@ -120,13 +120,14 @@ internal fun TableSheetHost(
         }
     }
     val focus = remember { FocusRequester() }
-    LaunchedEffect(session) { runCatching { focus.requestFocus() } }
     val fraction = sheetWidthFraction(LocalWindowSizeClass.current)
     val escGate = remember { EscDismissGate() }
     Dialog(
         onDismissRequest = { if (!escGate.swallowDismiss()) session.onBack(LadderKey.Back) },
         properties = DialogProperties(usePlatformDefaultWidth = false, dismissOnClickOutside = false),
     ) {
+        // Inside the dialog: from outside, the focus target may not be attached yet and the request is lost.
+        LaunchedEffect(session) { runCatching { focus.requestFocus() } }
         Surface(
             color = MaterialTheme.colorScheme.surface,
             modifier = modifier

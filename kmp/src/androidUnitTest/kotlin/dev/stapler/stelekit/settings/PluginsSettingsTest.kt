@@ -110,8 +110,11 @@ class PluginsSettingsTest {
         return AssetPluginsController(registry, pipeline, indexing(store), store)
     }
 
-    private fun mount(c: AssetPluginsController, onViewLog: () -> Unit = {}) =
+    /** Settings load off the UI thread and the switches are disabled until then, so wait unless the test is about loading. */
+    private fun mount(c: AssetPluginsController, onViewLog: () -> Unit = {}, awaitLoad: Boolean = true) {
         composeRule.setContent { PluginsSettings(c.indexing, c, onViewLog) }
+        if (awaitLoad) composeRule.waitUntil(10_000) { composeRule.onAllNodes(hasText("Loading...")).fetchSemanticsNodes().isEmpty() }
+    }
 
 
     @Test
@@ -219,7 +222,7 @@ class PluginsSettingsTest {
         mount(controller(store = failing), onViewLog = { opened++ })
 
         composeRule.onAllNodes(isToggleable())[1].performClick()
-        composeRule.waitForIdle()
+        composeRule.waitUntil(10_000) { composeRule.onAllNodes(hasText("View log")).fetchSemanticsNodes().isNotEmpty() }
         composeRule.onNodeWithText("View log").performClick()
 
         assertEquals(1, opened, "View log is on the row itself; no Developer setting is involved")
@@ -305,7 +308,7 @@ class PluginsSettingsTest {
         val c = controller(store = failingRead)
         failingRead.failing = true
         composeRule.mainClock.autoAdvance = false
-        mount(c)
+        mount(c, awaitLoad = false)
         composeRule.onNodeWithText("Loading...").assertExists()
 
         composeRule.mainClock.autoAdvance = true
@@ -315,8 +318,9 @@ class PluginsSettingsTest {
         composeRule.onAllNodes(isToggleable())[1].assertIsOff()
         failingRead.failing = false
         composeRule.onNodeWithText("Retry").performClick()
+        // The error clears when the reload starts; the switches stay disabled until it finishes.
         composeRule.waitUntil(10_000) {
-            composeRule.onAllNodes(hasText("Couldn't load plugin settings")).fetchSemanticsNodes().isEmpty()
+            composeRule.onAllNodes(hasText("Couldn't load plugin settings") or hasText("Loading...")).fetchSemanticsNodes().isEmpty()
         }
         composeRule.onAllNodes(isToggleable())[1].assertIsEnabled()
     }

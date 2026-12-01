@@ -614,7 +614,7 @@ Reading Compose code is not seeing it. For any change under `ui/` (the sketch ed
   ./gradlew :kmp:testDebugUnitTest --tests "dev.stapler.stelekit.ui.sketch.v2.PhoneMenuEntryTest" -Proborazzi.test.record=true
   # images: kmp/build/outputs/roborazzi/*.png
   ```
-  Register a new Robolectric class like the other host tests (named in the `AllAndroidUnitTests.kt` exclusion comment, excluded in `androidUnitTest/kotlin/BUILD.bazel`).
+  Register a new class in `AllAndroidUnitTests.kt`. Gradle runs it either way; only Bazel needs the entry, and only the Bazel run of `AllAndroidUnitTestsCompletenessTest` catches a missing one.
 - **Touch behaviour needs the emulator.** The headless render shows layout, not hit areas or gestures. Use the `Pixel_Fold` AVD (see "Android debugging"). Tool code must size touch targets in dp: `ToolContext.pxPerDp` carries the density, and hit tolerances come from `ToolContext.hitTolerancePx(touch)`, never a bare pixel constant.
 - **Web.** `./gradlew :kmp:wasmJsBrowserDevelopmentRun -PenableJs=true` serves the app; open it with the Chrome tools, resize the window to a phone width (about 390 px) and to desktop width, and screenshot both. `./gradlew :kmp:wasmJsBrowserTest` runs the browser tests. Desktop: `./gradlew run` (or the `stelekit-ui` skill).
 - Check at least: the narrow phone width, a long label or title, the large-font setting, and that every tool and panel is reachable without a keyboard.

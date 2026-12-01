@@ -1833,6 +1833,11 @@ tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach
     filter { excludeTestsMatching("dev.stapler.stelekit.ui.sketch.v2.StripIconDrawTest") }
 }
 
+// AllAndroidUnitTests lists every class for Bazel; Gradle discovers them itself and would run each twice.
+tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
+    exclude("dev/stapler/stelekit/AllAndroidUnitTests.class")
+}
+
 // Robolectric loads app classes through its own classloader; without these the JaCoCo agent
 // records nothing for them. Screens whose tests live in androidUnitTest are only measurable this way.
 tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {

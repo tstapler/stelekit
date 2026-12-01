@@ -644,6 +644,45 @@ kt_android_library(
     deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
 )
 
+# Fixtures (no test suites of their own) shared by the Android UI host tests.
+kt_android_library(
+    name = "ui_testsupport_android",
+    srcs = [
+        "dev/stapler/stelekit/sketch/excalidraw/ExcalidrawTestData.kt",
+        "dev/stapler/stelekit/sketch/v2/ArchitectureScenario.kt",
+        "dev/stapler/stelekit/sketch/v2/ArchitectureScenarioGolden.kt",
+        "dev/stapler/stelekit/sketch/v2/DeterminismSpikeFont.kt",
+        "dev/stapler/stelekit/sketch/v2/DrawListJson.kt",
+        "dev/stapler/stelekit/sketch/v2/DeterminismSpikeSupport.kt",
+        "dev/stapler/stelekit/sketch/v2/FixedAdvanceTextMetricsProvider.kt",
+        "dev/stapler/stelekit/sketch/v2/ScenePainterFixture.kt",
+        "dev/stapler/stelekit/sketch/v2/ScriptedSidecarStore.kt",
+        "dev/stapler/stelekit/sketch/v2/V2ClassSeamProbe.kt",
+        "dev/stapler/stelekit/sketch/v2/V2EditorRig.kt",
+        "dev/stapler/stelekit/sketch/v2/W6Kit.kt",
+        "dev/stapler/stelekit/sketch/v2/tools/ToolSceneSupport.kt",
+        "dev/stapler/stelekit/ui/sketch/v2/ImportExportFakes.kt",
+        "dev/stapler/stelekit/ui/sketch/v2/NoticeTestSupport.kt",
+    ],
+    custom_package = "dev.stapler.stelekit.testsupport",
+    testonly = True,
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    associates = ["//kmp/src/androidMain/kotlin:android_main"],
+    visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
+    deps = [
+        ":fake_file_system_android",
+        ":sketch_chrome_fixture_android",
+        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven//:junit_junit",
+    ],
+)
+
 # FakeFileSystem only (no @Test classes) for android_unit_tests entry-point tests; common_test_fixtures is JVM-only.
 kt_android_library(
     name = "fake_file_system_android",

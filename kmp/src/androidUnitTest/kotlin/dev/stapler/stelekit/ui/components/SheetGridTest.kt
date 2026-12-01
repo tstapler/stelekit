@@ -129,6 +129,8 @@ class SheetGridTest {
     fun draft_should_SurviveRecycleWithTextAndSelection_And_CommitNothing() {
         val f = open()
         val versionBefore = f.h.managerVersion()
+        // runOnUiThread does not wait for the dialog to compose and publish the sheet state.
+        rule.waitUntil(5_000) { f.state != null }
         rule.runOnUiThread {
             f.s.startEdit(CellAddress(150, 2))
             f.s.onFieldChange(TextFieldValue("abc", TextRange(1, 2)))

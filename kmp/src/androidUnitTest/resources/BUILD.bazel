@@ -1,0 +1,5 @@
+filegroup(
+    name = "robolectric_config",
+    srcs = ["robolectric.properties"],
+    visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
+)

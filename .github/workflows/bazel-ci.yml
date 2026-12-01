@@ -304,8 +304,8 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
-    timeout-minutes: 60
+    # Two 30-minute attempts below, plus setup.
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 
@@ -347,16 +347,23 @@ jobs:
         # build step) — see bazel-jvm's "Build JVM target" step comment.
         uses: nick-fields/retry@v3
         with:
-          timeout_minutes: 22
+          # A cold build of the test sources alone takes about 15 minutes.
+          timeout_minutes: 30
           max_attempts: 2
           retry_wait_seconds: 30
           command: |
             set -o pipefail
+            status=0
             bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests \
               --config=android \
               --config=remote-cache \
               --test_output=errors \
-              --experimental_ui_max_stdouterr_bytes=4194304 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-tests.log"
+              --experimental_ui_max_stdouterr_bytes=4194304 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-tests.log" || status=$?
+            # The output can exceed the print limit and a retry overwrites test.log, so name the failures now.
+            if [ "$status" -ne 0 ]; then
+              grep -aE '^[0-9]+\) ' bazel-testlogs/kmp/src/androidUnitTest/kotlin/android_unit_tests/test.log || true
+            fi
+            exit "$status"
 
       - name: Collect Android unit test logs
         if: always()
