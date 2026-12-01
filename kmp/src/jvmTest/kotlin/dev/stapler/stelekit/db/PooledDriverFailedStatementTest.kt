@@ -3,6 +3,7 @@
 package dev.stapler.stelekit.db
 
 import app.cash.sqldelight.TransacterImpl
+import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import dev.stapler.stelekit.model.Block
 import dev.stapler.stelekit.model.BlockUuid
@@ -13,6 +14,7 @@ import dev.stapler.stelekit.repository.SqlDelightPageRepository
 import kotlinx.coroutines.runBlocking
 import org.junit.Assume.assumeTrue
 import java.io.File
+import java.sql.Connection
 import java.sql.DriverManager
 import java.util.Properties
 import kotlin.io.path.createTempDirectory
@@ -20,6 +22,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotSame
 import kotlin.test.assertNull
 import kotlin.time.Clock
 
@@ -109,6 +112,84 @@ class PooledDriverFailedStatementTest {
         driver.close()
         assertNoOpenHandles()
     }
+
+    @Test
+    fun `an in-memory database survives a failed COMMIT and ROLLBACK`() {
+        val driver = PooledJdbcSqliteDriver("jdbc:sqlite::memory:", properties(), poolSize = 1)
+        try {
+            driver.execute(null, "CREATE TABLE t(x)", 0)
+            driver.execute(null, "CREATE TABLE parent(k INTEGER PRIMARY KEY)", 0)
+            driver.execute(null, "CREATE TABLE child(k REFERENCES parent(k) DEFERRABLE INITIALLY DEFERRED)", 0)
+            driver.execute(null, "CREATE TABLE u(k INTEGER PRIMARY KEY)", 0)
+            assertFailsWith<Exception> { transacter(driver).transaction { driver.execute(null, "INSERT INTO child VALUES (1)", 0) } }
+            assertFailsWith<Exception> {
+                transacter(driver).transaction {
+                    driver.execute(null, "INSERT INTO u VALUES (1)", 0)
+                    driver.execute(null, "INSERT OR ROLLBACK INTO u VALUES (1)", 0)
+                }
+            }
+            transacter(driver).transaction { driver.execute(null, "INSERT INTO t VALUES (1)", 0) }
+            assertEquals(0, count(driver, "child"), "the rejected row must not have been committed")
+            assertEquals(1, count(driver, "t"))
+        } finally {
+            driver.close()
+        }
+    }
+
+    @Test
+    fun `every way of running a write marks the connection for replacement`() {
+        val driver = PooledJdbcSqliteDriver(url, properties(), poolSize = 1)
+        try {
+            driver.execute(null, "CREATE TABLE u(k INTEGER PRIMARY KEY)", 0)
+            driver.execute(null, "INSERT INTO u VALUES (1)", 0)
+            val duplicate = "INSERT INTO u VALUES (1)"
+            val writes: Map<String, (Connection) -> Unit> = mapOf(
+                "execute" to { c -> c.prepareStatement(duplicate).use { it.execute() } },
+                "executeUpdate" to { c -> c.prepareStatement(duplicate).use { it.executeUpdate() } },
+                "executeLargeUpdate" to { c -> c.prepareStatement(duplicate).use { it.executeLargeUpdate() } },
+                "executeBatch" to { c -> c.prepareStatement(duplicate).use { it.addBatch(); it.executeBatch() } },
+                "statement execute" to { c -> c.createStatement().use { it.execute(duplicate) } },
+                "statement executeUpdate" to { c -> c.createStatement().use { it.executeUpdate(duplicate) } },
+                "statement executeBatch" to { c -> c.createStatement().use { it.addBatch(duplicate); it.executeBatch() } },
+                "prepare" to { c -> c.prepareStatement("INSERT INTO missing VALUES (1)").close() },
+            )
+            for ((name, write) in writes) {
+                val before = driver.getConnection()
+                assertFailsWith<Exception>(name) { write(before) }
+                driver.closeConnection(before)
+                val after = driver.getConnection()
+                assertNotSame(before, after, "$name: the connection should have been replaced")
+                driver.closeConnection(after)
+            }
+        } finally {
+            driver.close()
+        }
+    }
+
+    @Test
+    fun `the pool recovers when a replacement cannot be opened`() {
+        val moved = File(dir.path + "-moved")
+        val driver = PooledJdbcSqliteDriver(url, properties(), poolSize = 1)
+        try {
+            driver.execute(null, "CREATE TABLE t(x)", 0)
+            val connection = driver.getConnection()
+            check(dir.renameTo(moved))
+            assertFailsWith<Exception> { connection.prepareStatement("INSERT INTO missing VALUES (1)").close() }
+            driver.closeConnection(connection) // the replacement fails to open: no such directory
+            check(moved.renameTo(dir))
+            transacter(driver).transaction { driver.execute(null, "INSERT INTO t VALUES (1)", 0) }
+            assertEquals(1, count(driver, "t"))
+        } finally {
+            driver.close()
+            if (moved.exists()) moved.renameTo(dir)
+        }
+    }
+
+    private fun count(driver: SqlDriver, table: String): Long =
+        driver.executeQuery(null, "SELECT count(*) FROM $table", { cursor ->
+            cursor.next()
+            QueryResult.Value(cursor.getLong(0)!!)
+        }, 0).value
 
     private fun assertNoOpenHandles() {
         val fds = File("/proc/self/fd")

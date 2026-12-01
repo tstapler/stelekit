@@ -15,7 +15,7 @@ internal class FailureTrackingConnection(val delegate: Connection) : Connection 
     var failed = false
         private set
 
-    private inline fun <T> tracking(block: () -> T): T = try {
+    private fun <T> tracking(block: () -> T): T = try {
         block()
     } catch (e: SQLException) {
         failed = true

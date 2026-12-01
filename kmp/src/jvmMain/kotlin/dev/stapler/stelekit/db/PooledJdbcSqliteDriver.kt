@@ -114,8 +114,9 @@ internal class PooledJdbcSqliteDriver(
      */
     private fun discard(connection: Connection) {
         if (isMemory) {
-            // Either call may report that there is no transaction; autoCommit is reset regardless.
-            runCatching { connection.rollback() }
+            // ROLLBACK first: turning autoCommit back on commits whatever is still open. Both may report that there
+            // is no transaction, and autoCommit is reset regardless.
+            runCatching { connection.createStatement().use { it.execute("ROLLBACK") } }
             runCatching { connection.autoCommit = true }
             if (closed.get() || !pool.offer(connection)) quietlyClose(connection)
             return
@@ -225,7 +226,7 @@ internal class PooledJdbcSqliteDriver(
         closeConnection(this)
     }
 
-    private inline fun discardingOnFailure(connection: Connection, finish: () -> Unit) {
+    private fun discardingOnFailure(connection: Connection, finish: () -> Unit) {
         var finished = false
         try {
             finish()
