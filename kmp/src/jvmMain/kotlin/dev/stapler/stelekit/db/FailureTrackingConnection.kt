@@ -8,7 +8,7 @@ import java.sql.Statement
 /**
  * Remembers whether a write failed on this connection. SQLite can keep a read snapshot open after a statement fails
  * part-way (seen with FTS5), and every later use of the connection then reads old data or cannot write, so the pool
- * replaces it. Reads are not tracked: a failed query does not leave that state behind.
+ * replaces it. Preparing and executing writes are tracked; a failure while running a query is not.
  */
 internal class FailureTrackingConnection(val delegate: Connection) : Connection by delegate {
     @Volatile

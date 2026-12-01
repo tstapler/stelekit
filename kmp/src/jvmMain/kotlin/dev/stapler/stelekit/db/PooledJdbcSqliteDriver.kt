@@ -3,7 +3,6 @@ package dev.stapler.stelekit.db
 import app.cash.sqldelight.Query
 import app.cash.sqldelight.Transacter
 import app.cash.sqldelight.db.QueryResult
-import kotlinx.coroutines.CancellationException
 import app.cash.sqldelight.driver.jdbc.JdbcDriver
 import dev.stapler.stelekit.performance.PoolWaitMetrics
 import dev.stapler.stelekit.performance.PoolWaitSnapshot
@@ -99,30 +98,55 @@ internal class PooledJdbcSqliteDriver(
 
     // Called by JdbcDriver after every non-transactional statement and at transaction end.
     override fun closeConnection(connection: Connection) {
-        if (!pool.offer(usable(connection))) {
-            // Pool is full (temporary overflow connection) — close it rather than leak.
-            connection.close()
+        if (!isMemory && (connection as? FailureTrackingConnection)?.failed == true) {
+            discard(connection)
+        } else if (closed.get() || !pool.offer(connection)) {
+            // The driver is closed, or the pool is full and this was a temporary overflow connection.
+            quietlyClose(connection)
         }
+        if (closed.get()) closeIdle()
     }
 
     /**
-     * [connection], or a fresh one if a write failed on it (see [FailureTrackingConnection]). An in-memory database
-     * lives in its connection, so that one is always kept.
+     * Gets rid of a connection whose state can no longer be trusted. Closing it ends any transaction and releases its
+     * locks; a fresh one takes its place only if the pool has room. An in-memory database lives in its connection, so
+     * that one is reset and kept.
      */
-    private fun usable(connection: Connection): Connection {
-        if (isMemory || closed.get() || (connection as? FailureTrackingConnection)?.failed != true) return connection
+    private fun discard(connection: Connection) {
+        if (isMemory) {
+            // Either call may report that there is no transaction; autoCommit is reset regardless.
+            runCatching { connection.rollback() }
+            runCatching { connection.autoCommit = true }
+            if (closed.get() || !pool.offer(connection)) quietlyClose(connection)
+            return
+        }
+        quietlyClose(connection)
+        if (closed.get() || pool.remainingCapacity() == 0) return
         val replacement = try {
             open()
         } catch (e: SQLException) {
-            log.warning("Could not replace a connection after a failed write, reusing it: ${e.message}")
-            return connection
+            // The pool refills itself: getConnection opens one when it is empty, and that one is kept on return.
+            log.warning("Could not replace a discarded connection: ${e.message}")
+            return
         }
+        if (!pool.offer(replacement)) quietlyClose(replacement)
+        if (closed.get()) closeIdle()
+    }
+
+    private fun quietlyClose(connection: Connection) {
         try {
             connection.close()
         } catch (e: SQLException) {
-            log.warning("Failed to close a replaced connection: ${e.message}")
+            log.warning("Failed to close a connection: ${e.message}")
         }
-        return replacement
+    }
+
+    private fun closeIdle() {
+        var connection = pool.poll()
+        while (connection != null) {
+            quietlyClose(connection)
+            connection = pool.poll()
+        }
     }
 
     /**
@@ -172,7 +196,7 @@ internal class PooledJdbcSqliteDriver(
     /**
      * JdbcDriver records the thread's transaction before it runs `BEGIN`. If `BEGIN` throws (database busy), the
      * record stays: later transactions on the thread then nest inside one that never started, so nothing commits
-     * atomically and listeners are never notified. Undo it.
+     * atomically and listeners are never notified. The connection is left with autoCommit off, so it goes too.
      */
     override fun newTransaction(): QueryResult<Transacter.Transaction> {
         val enclosing = transaction
@@ -183,8 +207,31 @@ internal class PooledJdbcSqliteDriver(
             val recorded = transaction
             if (!begun && recorded !== enclosing) {
                 transaction = enclosing
-                if (enclosing == null) recorded?.connection?.let(::closeConnection)
+                if (enclosing == null) recorded?.connection?.let(::discard)
             }
+        }
+    }
+
+    // JdbcDriver's own versions return the connection only when COMMIT or ROLLBACK succeeds.
+    override fun Connection.endTransaction() = discardingOnFailure(this) {
+        commit()
+        autoCommit = true
+        closeConnection(this)
+    }
+
+    override fun Connection.rollbackTransaction() = discardingOnFailure(this) {
+        rollback()
+        autoCommit = true
+        closeConnection(this)
+    }
+
+    private inline fun discardingOnFailure(connection: Connection, finish: () -> Unit) {
+        var finished = false
+        try {
+            finish()
+            finished = true
+        } finally {
+            if (!finished) discard(connection)
         }
     }
 
@@ -215,16 +262,6 @@ internal class PooledJdbcSqliteDriver(
     override fun close() {
         closed.set(true)
         listeners.clear()
-        var conn = pool.poll()
-        while (conn != null) {
-            try {
-                conn.close()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                log.warning("Failed to close pooled connection during shutdown: ${e.message}")
-            }
-            conn = pool.poll()
-        }
+        closeIdle()
     }
 }
