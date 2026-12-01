@@ -42,6 +42,16 @@ class SequentialSaveConnectionHealthTest {
                 blocks.saveBlocks(listOf(block)).onLeft { failures += "#$i saveBlocks: $it" }
                 val read = blocks.getBlocksForPage(page).first().getOrNull().orEmpty()
                 if (read.size != 1) failures += "#$i read back ${read.size} blocks"
+                // The other bulk write paths, so a bad statement around any of them shows up in the next save.
+                val edited = block.copy(content = "edited $i", version = 1)
+                blocks.saveBlocksDiff(emptyList(), listOf(edited)).onLeft { failures += "#$i saveBlocksDiff: $it" }
+                val second = block.copy(uuid = BlockUuid("second-$i"), position = "a1")
+                blocks.saveBlocksAtomicWithChainRepair(listOf(second), listOf(edited))
+                    .onLeft { failures += "#$i chainRepair: $it" }
+                when (i % 3) {
+                    0 -> blocks.deleteBlocksForPage(page).onLeft { failures += "#$i delete: $it" }
+                    1 -> blocks.deleteBlocksForPages(listOf(page)).onLeft { failures += "#$i deleteMany: $it" }
+                }
             }
             assertEquals(emptyList(), failures.take(5), "${failures.size} failures in $SAVES saves")
         } finally {
