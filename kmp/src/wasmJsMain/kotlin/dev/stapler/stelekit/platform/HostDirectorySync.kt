@@ -85,6 +85,8 @@ internal class GraphRootedPath private constructor(val value: String) {
 // (both 6x) now live as ChangeDetectionScheduler.BACKOFF_MULTIPLIER, shared with the
 // Android/JVM platform's GraphFileWatcher — see effectivePollIntervalMs()'s doc comment below.
 
+internal enum class HostReconnectStage { SavedHandleLookup, FolderPermissionCheck }
+
 /**
  * Epic 1.6 (architecture-review.md Blocker 1 remediation): standalone collaborator that owns all
  * Phase 2-7 host-directory-sync state and behavior — handle lifecycle, reconciliation, the
@@ -843,28 +845,17 @@ internal class HostDirectorySync(
      * overwriting the envelope stored at the plain [graphId] key. */
     private fun handleObjectKey(graphId: String): String = "$graphId::handle"
 
-    /**
-     * Real (production) implementation of [lookupPersistedHandle] — reads the envelope + real
-     * handle object [persistHostHandle] wrote, both keyed off [graphId]. Returns `null` if either
-     * half is missing (nothing was ever persisted, or a previous version of this app only wrote
-     * the envelope half) or the envelope fails to decode — "nothing to silently resume," never a
-     * thrown exception.
-     */
-    private suspend fun defaultLookupPersistedHandle(graphId: String): Pair<JsAny, String>? = try {
+    /** Returns null only for missing saved entries; unreadable links must stop boot, not detach. */
+    private suspend fun defaultLookupPersistedHandle(graphId: String): Pair<JsAny, String>? {
         val db = idbOpenHandleDb()
         val envelopeRaw = idbGetHandle(db, graphId)
         val handle = idbGetHandle(db, handleObjectKey(graphId))
-        if (envelopeRaw == null || handle == null) {
+        return if (envelopeRaw == null || handle == null) {
             null
         } else {
             val envelope = gitApiJson.decodeFromString<HostHandleEnvelope>(jsAnyToUtf8String(envelopeRaw))
             handle to "$HOME_DIR/${envelope.dirName}"
         }
-    } catch (e: CancellationException) {
-        throw e
-    } catch (e: Throwable) {
-        logger.warn("lookupPersistedHandle failed for graphId=$graphId: ${e.message}", e)
-        null
     }
 
     /**
@@ -1014,13 +1005,18 @@ internal class HostDirectorySync(
      *
      * Every branch mirrors its result into [hostAccessStateFlow] before returning.
      */
-    suspend fun reconnectHostDirectory(graphId: String): HostAccessState {
+    suspend fun reconnectHostDirectory(
+        graphId: String,
+        reportStage: (HostReconnectStage) -> Unit = {},
+    ): HostAccessState {
+        reportStage(HostReconnectStage.SavedHandleLookup)
         val found = lookupPersistedHandle(graphId)
         if (found == null) {
             setHostAccessState(HostAccessState.NotApplicable)
             return HostAccessState.NotApplicable
         }
         val (handle, opfsPath) = found
+        reportStage(HostReconnectStage.FolderPermissionCheck)
         val permission = queryHandlePermission(handle)
         val result = if (permission == "granted") {
             hostDirHandle = handle

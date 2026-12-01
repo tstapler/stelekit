@@ -11,8 +11,10 @@ function inlineJs(file, name) {
   const text = source(file).split(`fun ${name}(`)[1];
   assert.ok(text, `Missing ${name}`);
   const match = text.match(/js\(\s*"""([\s\S]*?)"""\s*\)/);
-  assert.ok(match, `Missing inline JS in ${name}`);
-  return match[1];
+  if (match) return match[1];
+  const single = text.match(/js\(\s*("(?:[^"\\]|\\.)*")/);
+  assert.ok(single, `Missing inline JS in ${name}`);
+  return JSON.parse(single[1]);
 }
 function harness(postError) {
   const listeners = new Map();
@@ -93,6 +95,7 @@ test('boot failure wiring preserves stored graph pointers and offers retry, not 
   assert.doesNotMatch(failure, /GraphBackend.IN_MEMORY|DemoFileSystem\(\)/);
   assert.match(main, /Fatal startup error:[\s\S]*?showBootError\(\)/);
   assert.match(source('browser/BootRefusal.kt'), /fun showBootError\(/);
+  assert.match(source('browser/BootRefusal.kt'), /Browser storage or a linked folder/);
 });
 test('held graph lock can be released and reacquired after failed initialization', async () => {
   let held = false;
@@ -158,6 +161,8 @@ test('actual boot stage bridge updates status immediately and timer reports loca
   for (const [stage, label] of [
     ['credentials-loading', /credentials/i], ['credential-migration', /migrat/i],
     ['filesystem-loading', /files/i], ['host-reconnecting', /folder/i],
+    ['host-saved-handle-lookup', /saved.*folder/i],
+    ['host-folder-permission-check', /folder.*permission/i],
     ['database-opening', /database/i], ['compose-mounting', /interface/i],
   ]) {
     h.stage(stage);
@@ -190,6 +195,52 @@ test('stage rendering rejects unknown values and never overwrites safe boot refu
   assert.doesNotThrow(() => h.stage('filesystem-ready'));
 });
 
+test('linked-folder boot deadline propagates failure instead of opening a graph without its link', () => {
+  const main = source('browser/Main.kt');
+  const boundary = main.split('internal suspend fun reconnectLinkedFolderAtBoot(')[1]?.split('@OptIn')[0];
+  assert.ok(boundary, 'boot reconnect must have its own bounded boundary');
+  assert.match(boundary, /withTimeout\(timeoutMs\)/);
+  assert.match(boundary, /sync\.reconnectHostDirectory\(graphId, reportStage\)/);
+  assert.doesNotMatch(boundary, /runCatching|catch\s*\(/);
+  assert.match(boundary, /HostReconnectStage\.SavedHandleLookup -> "host-saved-handle-lookup"/);
+  assert.match(boundary, /HostReconnectStage\.FolderPermissionCheck -> "host-folder-permission-check"/);
+  // CancellationException (including timeout) does not reach CoroutineExceptionHandler.
+  assert.match(main, /catch \(e: TimeoutCancellationException\)\s*\{\s*(?:\/\/[^\n]*\n\s*)?showBootError\(\)\s*return@launch/);
+  const lookup = source('platform/HostDirectorySync.kt').split('private suspend fun defaultLookupPersistedHandle')[1].split('internal var lookupPersistedHandle')[0];
+  assert.doesNotMatch(lookup, /catch \(e: Throwable\)[\s\S]*?\n\s*null/);
+});
+
+test('saved-handle read failures reject rather than masquerading as an absent link', async () => {
+  const request = {};
+  const promise = vm.runInNewContext(inlineJs('platform/HostDirectoryInterop.kt', 'idbGetHandlePromise'), {
+    db: { transaction() { return { objectStore() { return { get() { return request; } }; } }; } }, key: 'saved',
+  });
+  const rejected = assert.rejects(promise, /read failed/);
+  request.error = new Error('read failed');
+  request.onerror();
+  await rejected;
+});
+
+test('saved-handle reads retain successful and missing-key semantics and reject transaction aborts', async () => {
+  for (const value of ['saved-envelope', null]) {
+    const request = {};
+    const tx = { objectStore() { return { get() { return request; } }; } };
+    const promise = vm.runInNewContext(inlineJs('platform/HostDirectoryInterop.kt', 'idbGetHandlePromise'), {
+      db: { transaction() { return tx; } }, key: 'saved',
+    });
+    request.result = value;
+    request.onsuccess();
+    assert.equal(await promise, value);
+  }
+  const tx = { objectStore() { return { get() { return {}; } }; } };
+  const promise = vm.runInNewContext(inlineJs('platform/HostDirectoryInterop.kt', 'idbGetHandlePromise'), {
+    db: { transaction() { return tx; } }, key: 'saved',
+  });
+  const rejected = assert.rejects(promise, /aborted/);
+  tx.onabort();
+  await rejected;
+});
+
 test('startup stage markers bracket awaited work in normal and ephemeral boot paths', () => {
   const [normal, ephemeral] = source('browser/Main.kt').split('private suspend fun runEphemeralSession(');
   function bracket(text, before, call, after) {
@@ -205,7 +256,7 @@ test('startup stage markers bracket awaited work in normal and ephemeral boot pa
   bracket(normal, 'credential-migration', 'migrateLegacyGitCredential(graphId)', 'credential-migrated');
   bracket(normal, 'filesystem-loading', 'opfsFileSystem.preload(opfsGraphPath)', 'filesystem-ready');
   bracket(ephemeral, 'filesystem-loading', 'fileSystem.preload(graphPath)', 'filesystem-ready');
-  bracket(normal, 'host-reconnecting', 'val hostAccessState = opfsFileSystem.hostDirectorySync.reconnectHostDirectory(graphId)', 'host-reconnected');
+  assert.match(normal, /markBootStage\("host-reconnecting"\)\s*val hostAccessState = try \{\s*reconnectLinkedFolderAtBoot\(opfsFileSystem.hostDirectorySync, graphId\)[\s\S]*?return@launch\s*\}\s*markBootStage\("host-reconnected"\)/);
   bracket(normal, 'database-opening', 'driverFactory.createDriverAsync(graphId)', 'database-ready');
   bracket(ephemeral, 'database-opening', 'driverFactory.createEphemeralDriverAsync()', 'database-ready');
 });

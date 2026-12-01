@@ -12,6 +12,10 @@ function inline(file: string, name: string): string {
 }
 const readyJs = inline('db/SqliteWorkerInterop.kt', 'createWorkerReadyPromise');
 const renderJs = inline('browser/BootRefusal.kt', 'jsRenderBootRefusal');
+const stageJs = inline('browser/Main.kt', 'markBootStage');
+const html = readFileSync(join(root, '../../../../resources/index.html'), 'utf8');
+const stageReporter = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)]
+  .map(match => match[1]).find(script => script.includes('window.__stelekit_set_boot_stage ='))!;
 const server = createServer((_req, res) => res.end('<!doctype html><div id="loading">Loading</div>'));
 let url: string;
 test.beforeAll(async () => {
@@ -59,6 +63,26 @@ for (const [name, script, expected] of [
     expect(result.deadline).toBe(30000);
   });
 }
+
+test('linked-folder substages use the production stage bridge without exposing saved pointers', async ({ page }) => {
+  await page.goto(url);
+  await page.evaluate(reporter => {
+    document.getElementById('loading')!.innerHTML = '<p id="loading-status"></p>';
+    localStorage.setItem('graph_registry', 'saved-linked-graph');
+    localStorage.setItem('cached_graph_path', '/saved-linked-graph');
+    new Function(reporter)();
+  }, stageReporter);
+  for (const [stage, label] of [
+    ['host-saved-handle-lookup', 'Looking up saved linked folder'],
+    ['host-folder-permission-check', 'Checking linked folder permission'],
+  ]) {
+    await page.evaluate(({ js, stage }) => new Function('stage', js)(stage), { js: stageJs, stage });
+    await expect(page.locator('#loading-status')).toContainText(label);
+    await expect(page.locator('#loading-status')).not.toContainText('/saved-linked-graph');
+  }
+  expect(await page.evaluate(() => [localStorage.getItem('graph_registry'), localStorage.getItem('cached_graph_path')]))
+    .toEqual(['saved-linked-graph', '/saved-linked-graph']);
+});
 
 test('boot error DOM preserves saved graphs and reload retries without temporary mode', async ({ page }) => {
   await page.goto(url);

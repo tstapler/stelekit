@@ -21,6 +21,8 @@ import dev.stapler.stelekit.git.model.GitHostConfig
 import dev.stapler.stelekit.git.resolve
 import dev.stapler.stelekit.platform.FileSystem
 import dev.stapler.stelekit.platform.HostAccessState
+import dev.stapler.stelekit.platform.HostDirectorySync
+import dev.stapler.stelekit.platform.HostReconnectStage
 import dev.stapler.stelekit.platform.EphemeralSettingsMode
 import dev.stapler.stelekit.platform.PlatformFileSystem
 import dev.stapler.stelekit.platform.PlatformSettings
@@ -37,6 +39,8 @@ import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -148,6 +152,22 @@ private fun preventBrowserTabFocusTraversal(): Unit = js(
     """
 )
 
+internal suspend fun reconnectLinkedFolderAtBoot(
+    sync: HostDirectorySync,
+    graphId: String,
+    timeoutMs: Long = 30_000,
+    reportStage: (HostReconnectStage) -> Unit = { stage ->
+        markBootStage(
+            when (stage) {
+                HostReconnectStage.SavedHandleLookup -> "host-saved-handle-lookup"
+                HostReconnectStage.FolderPermissionCheck -> "host-folder-permission-check"
+            },
+        )
+    },
+): HostAccessState = withTimeout(timeoutMs) {
+    sync.reconnectHostDirectory(graphId, reportStage)
+}
+
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
     markBootStage("main-entered")
@@ -256,7 +276,13 @@ fun main() {
         // preload → driver → ..." step ordering. A no-op (resolves to NotApplicable) for the vast
         // majority of users who have never connected a host directory.
         markBootStage("host-reconnecting")
-        val hostAccessState = opfsFileSystem.hostDirectorySync.reconnectHostDirectory(graphId)
+        val hostAccessState = try {
+            reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)
+        } catch (e: TimeoutCancellationException) {
+            // Timeouts are cancellation, so the startup CoroutineExceptionHandler will not render them.
+            showBootError()
+            return@launch
+        }
         markBootStage("host-reconnected")
         // Diagnostic: opfsGraphPath printed alongside hostGraphOpfsPath (logged by
         // HostDirectorySync.setHostAccessState) so a persisted-envelope mismatch between the two is
