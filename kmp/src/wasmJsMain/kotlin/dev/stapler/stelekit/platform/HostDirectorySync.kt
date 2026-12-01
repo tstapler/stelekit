@@ -1042,15 +1042,24 @@ internal class HostDirectorySync(
 
     /**
      * [reconnectHostDirectory] for a graph switch. Boot stops on an unreadable link; here a throw
-     * would end the graph-registry collector, so it is logged and the state is left as it was.
+     * or a hang would stop the graph-registry collector, so both end in
+     * [HostAccessState.PromptNeeded]. That must be published: the UI's flow outlives this instance
+     * and still holds the previous graph's state.
      */
-    suspend fun reconnectAfterGraphSwitch(graphId: String): HostAccessState = try {
-        reconnectHostDirectory(graphId)
+    suspend fun reconnectAfterGraphSwitch(graphId: String, timeoutMs: Long = 30_000): HostAccessState = try {
+        withTimeout(timeoutMs) { reconnectHostDirectory(graphId) }
+    } catch (e: TimeoutCancellationException) {
+        promptAfterFailedReconnect(graphId, e)
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
-        logger.warn("Linked folder reconnect failed for graphId=$graphId: ${e.message}", e)
-        hostAccessStateFlow.value
+        promptAfterFailedReconnect(graphId, e)
+    }
+
+    private fun promptAfterFailedReconnect(graphId: String, cause: Throwable): HostAccessState {
+        logger.warn("Linked folder reconnect failed for graphId=$graphId: ${cause.message}", cause)
+        setHostAccessState(HostAccessState.PromptNeeded)
+        return HostAccessState.PromptNeeded
     }
 
     // ── Epic 2.2 (Story 2.2.2): requestHostDirectoryAccess — one-click resume path ────────────

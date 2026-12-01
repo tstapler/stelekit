@@ -17,6 +17,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertEquals
@@ -248,11 +249,35 @@ class HostDirectorySyncSessionResumeTest {
         assertNull(sync.hostDirHandle)
     }
 
+    // Goes through switchActiveGraph and a really unreadable IndexedDB entry. Dispatchers.Default
+    // keeps the reconnect timeout on the real clock, or virtual time would fire it instead.
     @Test
-    fun reconnectAfterGraphSwitch_survivesUnreadableLink() = runTest {
+    fun switchActiveGraph_replacesGrantedWithPrompt_whenNextLinkIsUnreadable() = runTest {
+        val graphA = "switch-granted-${Random.nextInt(0, Int.MAX_VALUE)}"
+        val graphB = "switch-unreadable-${Random.nextInt(0, Int.MAX_VALUE)}"
+        withContext(Dispatchers.Default) {
+            val fs = PlatformFileSystem()
+            fs.preload("/stelekit/$graphA")
+            val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
+            fs.hostDirectorySync.lookupPersistedHandle = { handle to "/stelekit/$graphA" }
+            fs.hostDirectorySync.reconnectHostDirectory(graphA)
+            assertEquals(HostAccessState.Granted, fs.hostAccessStateFlow.value)
+            val db = idbOpenHandleDb()
+            idbPutHandle(db, graphB, "not an envelope".toJsString())
+            idbPutHandle(db, "$graphB::handle", "stand-in".toJsString())
+
+            fs.switchActiveGraph("/stelekit/$graphB")
+
+            assertEquals(graphB, fs.currentGraphId())
+            assertEquals(HostAccessState.PromptNeeded, fs.hostAccessStateFlow.value)
+        }
+    }
+
+    @Test
+    fun reconnectAfterGraphSwitch_givesUpOnAHungLookup() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
-        sync.lookupPersistedHandle = { error("Saved link unreadable") }
-        assertEquals(HostAccessState.NotApplicable, sync.reconnectAfterGraphSwitch("g"))
+        sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
+        assertEquals(HostAccessState.PromptNeeded, sync.reconnectAfterGraphSwitch("g", timeoutMs = 100))
         assertNull(sync.hostDirHandle)
     }
 
