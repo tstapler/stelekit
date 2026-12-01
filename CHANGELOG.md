@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.127.3](https://github.com/tstapler/stelekit/compare/v0.127.2...v0.127.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **android:** run every Android unit test under Bazel; fix two bugs that exposed ([#786](https://github.com/tstapler/stelekit/issues/786)) ([c0bf1e9](https://github.com/tstapler/stelekit/commit/c0bf1e9ddc6a9d6366fa7ad27281dfb928e67349))
+* **sketch:** stop phone chrome overlapping itself, the title bar and a drawing ([#790](https://github.com/tstapler/stelekit/issues/790)) ([a29a326](https://github.com/tstapler/stelekit/commit/a29a3265c16e4c52ad466d68e5aed7767b20ba8f))
+* **table:** do not ignore an outside edit after a dropped undo emission ([#789](https://github.com/tstapler/stelekit/issues/789)) ([bed4317](https://github.com/tstapler/stelekit/commit/bed43170e1d0431aada89ceba8855d1a7e14853a))
+
 ## [0.127.2](https://github.com/tstapler/stelekit/compare/v0.127.1...v0.127.2) (2026-12-01)
 
 
