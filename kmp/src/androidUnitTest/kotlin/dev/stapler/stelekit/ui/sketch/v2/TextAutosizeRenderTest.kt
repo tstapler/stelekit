@@ -72,7 +72,7 @@ class TextAutosizeRenderTest {
     private val textId = ElementId("t1")
     private val family = SketchFontFamilies(FontFamily.Default, FontFamily.Default, FontFamily.Default)
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/textsize-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("textsize-$name.png")
 
     private fun mount(raw: String = "Door opening", size: Double = 20.0): SketchEditorSession {
         RuntimeEnvironment.setQualifiers(PHONE)

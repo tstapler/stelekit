@@ -71,7 +71,7 @@ class ResizeSnapHostTest {
         // A 200 x 120 shape on a phone shows corner handles: the south-east one is at (240, 320); the neighbour's left edge is at 360, the finger stops 6 units short.
         rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { down(screen(session, 240, 320)); moveTo(screen(session, 354, 320)) }
         rule.waitForIdle()
-        if (shot != null) rule.onRoot().captureRoboImage("build/outputs/roborazzi/resize-snap-$shot.png")
+        if (shot != null) rule.onRoot().captureRoboImage("resize-snap-$shot.png")
         rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { up() }
         rule.waitForIdle()
     }

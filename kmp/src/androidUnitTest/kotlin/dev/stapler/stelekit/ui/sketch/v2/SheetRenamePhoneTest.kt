@@ -82,20 +82,20 @@ class SheetRenamePhoneTest {
         rule.waitForIdle()
         // An unnamed sheet starts with an empty field (the sketch's name is only a placeholder), so Save cannot copy it.
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsNotEnabled()
-        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rename-0-empty.png")
+        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("rename-0-empty.png")
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextInput("   ")
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsNotEnabled()
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextClearance()
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextInput("x".repeat(c.doc.scene.limits.maxNameChars + 1))
         rule.onNodeWithTag(RenameSheetTags.ERROR).assertExists()
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsNotEnabled()
-        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rename-1-too-long.png")
+        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("rename-1-too-long.png")
         assertNull(c.sheetName)
 
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextClearance()
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextInput("  Upstairs bath ")
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsEnabled()
-        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rename-2-valid.png")
+        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("rename-2-valid.png")
         rule.onNodeWithTag(RenameSheetTags.SAVE).performClick()
         rule.waitForIdle()
         assertNull(c.overlay)
@@ -129,6 +129,6 @@ class SheetRenamePhoneTest {
         rule.waitForIdle()
         val name = rule.onNodeWithTag(TopBarTags.NAME).fetchSemanticsNode()
         assertEquals("Basement", name.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single())
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/rename-3-header.png")
+        rule.onRoot().captureRoboImage("rename-3-header.png")
     }
 }

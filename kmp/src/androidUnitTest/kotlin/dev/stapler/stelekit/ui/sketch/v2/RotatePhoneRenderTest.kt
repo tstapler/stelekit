@@ -71,7 +71,7 @@ class RotatePhoneRenderTest {
         rule.waitForIdle()
         session.controller.ui.selection = setOf("r", "l")
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/rotate-1-selected.png")
+        rule.onRoot().captureRoboImage("rotate-1-selected.png")
         rule.onNodeWithTag(RotateTags.CHIP).assertExists()
         assertTrue(RotateTags.CHIP in rotateChips(session.controller).map { it.tag })
         rule.onNodeWithTag(RotateTags.CHIP).performClick()
@@ -90,7 +90,7 @@ class RotatePhoneRenderTest {
         val command = assertNotNull(RotatePlan.command(session.controller.doc.scene, ids, 45.0, RotatePivot.Centre))
         session.controller.submit(command)
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/rotate-2-turned.png")
+        rule.onRoot().captureRoboImage("rotate-2-turned.png")
 
         val doc = session.controller.doc
         assertEquals(PI / 4.0, (doc.scene[ElementId("r")] as RectElement).angle, TOLERANCE)
@@ -113,7 +113,7 @@ class RotatePhoneRenderTest {
         rule.waitForIdle()
         rule.onNodeWithTag(RotateTags.ERROR).assertExists()
         assertEquals(EditorOverlay.Rotate, session.controller.overlay)
-        rule.onNodeWithTag(RotateTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rotate-3-dialog.png")
+        rule.onNodeWithTag(RotateTags.DIALOG).captureRoboImage("rotate-3-dialog.png")
         rule.onNodeWithTag(RotateTags.FIELD).performTextClearance()
         rule.onNodeWithTag(RotateTags.FIELD).performTextInput("30")
         rule.onNodeWithTag(RotateTags.pivot(RotatePivot.TopLeft)).performClick()

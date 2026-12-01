@@ -57,7 +57,7 @@ class PhoneBottomChromeTest {
     private fun assertApart(name: String) {
         val chips = bounds(ShellTags.CHIP_ROW)
         val cluster = bounds(ShellTags.VIEW_CLUSTER)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        rule.onRoot().captureRoboImage("$name.png")
         assertTrue(!chips.overlaps(cluster), "chip row $chips draws over the view cluster $cluster")
         val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
         assertTrue(chips.left >= root.left && chips.right <= root.right, "chip row $chips runs off the screen $root")

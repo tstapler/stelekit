@@ -122,7 +122,7 @@ class DimensionPillsHostTest {
         return ProjectBundle(project, listOf(SketchSheet(sheet, project.uuid, "plan", "top", "in", 16)), emptyList(), listOf(width))
     }
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/pills-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("pills-$name.png")
 
     private fun SketchEditorSession.rect(): RectElement = assertIs(controller.doc.scene[ElementId("r1")])
 

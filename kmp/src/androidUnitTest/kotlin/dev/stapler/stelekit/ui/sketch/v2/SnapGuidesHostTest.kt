@@ -113,7 +113,7 @@ class SnapGuidesHostTest {
         rule.onNodeWithTag(SnapGuideTags.OVERLAY).assertHasNoClickAction()
         val moved = handleCentreX("handle-SE") - before
         assertEquals(120f * session.controller.ui.viewport.zoom.toFloat(), moved, 1f, "the handle sits on the snapped corner (x 360), not under the finger (x 354) or at the old place")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/snap-guides-resize-mid-drag.png")
+        rule.onRoot().captureRoboImage("snap-guides-resize-mid-drag.png")
 
         release()
         assertEquals(320.0, width(session))
@@ -128,7 +128,7 @@ class SnapGuidesHostTest {
         rule.waitForIdle()
 
         assertEquals(1, guidesShown())
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/snap-guides-move-mid-drag.png")
+        rule.onRoot().captureRoboImage("snap-guides-move-mid-drag.png")
         release()
         assertEquals(160.0, (session.controller.doc.scene[ElementId("r1")] as RectElement).x.value, "right edge 357 snapped to 360: x 40 + 120")
     }
@@ -157,7 +157,7 @@ class SnapGuidesHostTest {
         resizeEastCorner(session, 354)
         assertEquals(0, guidesShown(), "no guide while the finger rests on Snap")
         rule.onNodeWithTag("sketch.snap").assertContentDescriptionEquals(SketchHostStrings.View.SNAP_PAUSED)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/snap-guides-paused.png")
+        rule.onRoot().captureRoboImage("snap-guides-paused.png")
         release()
         assertEquals(314.0, width(session), "the edge stays where the finger put it")
 
@@ -185,7 +185,7 @@ class SnapGuidesHostTest {
         assertTrue(row.top >= canvas.top + canvas.height / 2, "the toast is in the lower half; the top is left to the drag (row $row, canvas $canvas)")
         val chips = rule.onNodeWithTag(ShellTags.VIEW_CLUSTER).fetchSemanticsNode().boundsInRoot
         assertTrue(row.bottom <= chips.top + 1f, "and it stays clear of the view cluster")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/snap-guides-toast.png")
+        rule.onRoot().captureRoboImage("snap-guides-toast.png")
         assertEquals(1, session.controller.notifier.queue.visible(session.controller.notifier.now()).size)
     }
 

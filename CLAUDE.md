@@ -9,7 +9,7 @@ SteleKit is a Kotlin Multiplatform (KMP) migration of Logseq — a Markdown-base
 ## Bazel Build Commands
 
 **Bazel is the canonical build system.** Use Bazel for all JVM/Desktop, Android, and Web
-work. Gradle is kept only for iOS (no Bazel KMP support yet), screenshot tests
+work. Gradle is kept only for iOS (no Bazel KMP support yet), desktop screenshot tests
 (Roborazzi), and benchmarks until those are migrated (Epic 7).
 
 | Gradle (legacy) | Bazel (canonical) |
@@ -608,11 +608,15 @@ profiling, SLO alerts). Test source sets:
 Reading Compose code is not seeing it. For any change under `ui/` (the sketch editor especially), render it at phone size and **open the PNG** (`Read` shows images) before claiming the layout works, then check the web build. A phone-only bug that desktop never shows has already cost a release: touch targets were sized in screen pixels instead of dp.
 
 - **Phone render (headless, no display, no device).** A Robolectric + Roborazzi test in `androidUnitTest` mounts the real host at a phone size and captures PNGs. The reference is `ui/sketch/v2/PhoneMenuEntryTest.kt`:
-  `@RunWith(RobolectricTestRunner::class)`, `@GraphicsMode(GraphicsMode.Mode.NATIVE)`, `@Config(sdk = [29], qualifiers = "w360dp-h780dp-xxhdpi")`, then `rule.onRoot().captureRoboImage("build/outputs/roborazzi/<name>.png")` after each step (open the menu, switch the tab). **Without `GraphicsMode.NATIVE` the image is a semantic-tree debug dump, not pixels.**
+  `@RunWith(RobolectricTestRunner::class)`, `@GraphicsMode(GraphicsMode.Mode.NATIVE)`, `@Config(sdk = [29], qualifiers = "w360dp-h780dp-xxhdpi")`, then `rule.onRoot().captureRoboImage("<name>.png")` after each step (open the menu, switch the tab). **Without `GraphicsMode.NATIVE` the image is a semantic-tree debug dump, not pixels.**
   ```bash
   export ANDROID_HOME=$HOME/Android/Sdk   # worktrees have no local.properties
   ./gradlew :kmp:testDebugUnitTest --tests "dev.stapler.stelekit.ui.sketch.v2.PhoneMenuEntryTest" -Proborazzi.test.record=true
   # images: kmp/build/outputs/roborazzi/*.png
+  ```
+  **Every captured image is also a reference**, committed under `kmp/src/androidUnitTest/snapshots/images/` and compared on each `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests`. A mismatch leaves `<name>_compare.png` in the target's test outputs (the CI artifact `bazel-android-unit-test-logs`). After an intended UI change, or when adding a capture, run `scripts/screenshots.sh record`, open the changed PNGs and commit them. A capture must not depend on the clock, leftover logs or a running animation.
+  ```bash
+  scripts/screenshots.sh record
   ```
   Register a new class in `AllAndroidUnitTests.kt`. Gradle runs it either way; only Bazel needs the entry, and only the Bazel run of `AllAndroidUnitTestsCompletenessTest` catches a missing one.
 - **Touch behaviour needs the emulator.** The headless render shows layout, not hit areas or gestures. Use the `Pixel_Fold` AVD (see "Android debugging"). Tool code must size touch targets in dp: `ToolContext.pxPerDp` carries the density, and hit tolerances come from `ToolContext.hitTolerancePx(touch)`, never a bare pixel constant.

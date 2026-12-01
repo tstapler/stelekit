@@ -98,7 +98,7 @@ class PointSnapHostTest {
         dragToCrossing(session)
         assertEquals(1, markers())
         rule.onNodeWithText(SketchHostStrings.Snap.kindName(PointSnapKind.Intersection), useUnmergedTree = true).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/point-snap-intersection-grid.png")
+        rule.onRoot().captureRoboImage("point-snap-intersection-grid.png")
 
         rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { up() }
         rule.waitForIdle()
@@ -118,7 +118,7 @@ class PointSnapHostTest {
         PointSnapKind.entries.forEach { rule.onNodeWithTag(SnapMenuTags.kind(it)).assertExists() }
         rule.onNodeWithTag(SnapMenuTags.ALIGNMENT).assertExists()
         rule.onNodeWithTag(SnapMenuTags.GRID_STEP).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/point-snap-menu.png")
+        rule.onRoot().captureRoboImage("point-snap-menu.png")
 
         rule.onNodeWithTag(SnapMenuTags.GRID_STEP).performClick()
         rule.waitForIdle()
@@ -143,6 +143,6 @@ class PointSnapHostTest {
         }
         rule.waitForIdle()
         PointSnapKind.entries.forEach { rule.onNodeWithText(SketchHostStrings.Snap.kindName(it), useUnmergedTree = true).assertExists() }
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/point-snap-glyphs.png")
+        rule.onRoot().captureRoboImage("point-snap-glyphs.png")
     }
 }

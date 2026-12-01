@@ -185,20 +185,10 @@ jobs:
           path: ~/.m2/repository/org/robolectric
           key: robolectric-android-all-4.16-4.13
 
-      # Run tests, record screenshots, and assemble the APK in a single Gradle
-      # invocation so configuration, compilation, and daemon startup happen once.
-      # Goldens are intentionally not committed — rendering differs between machines.
-      # To enable regression detection: download artifacts from a baseline CI run,
-      # commit to kmp/src/androidUnitTest/snapshots/images/, then switch to verifyRoborazziDebug.
+      # One Gradle invocation so configuration, compilation and daemon startup happen once. Screenshots
+      # are compared by the Bazel Android unit test job, not here.
       - name: Run Android tests and build APK
-        run: ./gradlew :kmp:testDebugUnitTest :androidApp:testDebugUnitTest :kmp:recordRoborazziDebug :androidApp:assembleDebug --no-daemon --build-cache
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: roborazzi-screenshots
-          path: kmp/src/androidUnitTest/snapshots/
-          retention-days: 14
+        run: ./gradlew :kmp:testDebugUnitTest :androidApp:testDebugUnitTest :androidApp:assembleDebug --no-daemon --build-cache
 
       - name: Publish test report
         uses: mikepenz/action-junit-report@v4

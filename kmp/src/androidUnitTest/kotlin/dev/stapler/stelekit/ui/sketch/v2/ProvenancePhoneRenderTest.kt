@@ -73,7 +73,7 @@ class ProvenancePhoneRenderTest {
         rule.onNodeWithText("2 agent changes to review").assertExists()
         rule.onNodeWithTag(ProvenanceTags.badge(ElementId("island"))).assertExists()
         rule.onNodeWithTag(ProvenanceTags.badge(ElementId("pantry"))).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/provenance-1-badges.png")
+        rule.onRoot().captureRoboImage("provenance-1-badges.png")
 
         rule.onNodeWithTag(ProvenanceTags.ACCEPT_ALL).performClick()
         rule.waitForIdle()
@@ -81,7 +81,7 @@ class ProvenancePhoneRenderTest {
         assertTrue(assertNotNull(controller.doc.scene[ElementId("island")]).base.provenance!!.accepted, "the marker stays after accepting")
         rule.onNodeWithTag(ProvenanceTags.BAR).assertDoesNotExist()
         rule.onNodeWithTag(ProvenanceTags.badge(ElementId("island"))).assertDoesNotExist()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/provenance-2-accepted.png")
+        rule.onRoot().captureRoboImage("provenance-2-accepted.png")
 
         controller.undo()
         rule.waitForIdle()

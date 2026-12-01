@@ -38,7 +38,7 @@ runs:
           echo "No test logs under '$testlogs/$TARGETS_DIR' — nothing to collect."
           exit 0
         fi
-        (cd "$testlogs/$TARGETS_DIR" && find . \( -name test.xml -o -name test.log -o -name 'attempt_*.log' -o -name outputs.zip \) -print0 \
+        (cd "$testlogs/$TARGETS_DIR" && find . \( -name test.xml -o -name test.log -o -name 'attempt_*.log' -o -name outputs.zip -o -path '*/test.outputs/*' \) -type f -print0 \
           | xargs -0 -I{} cp --parents -L {} "$OUT_DIR/")
         {
           echo "### Failing test cases (${TARGETS_DIR})"

@@ -106,7 +106,7 @@ class WallPlanHostTest {
         assertEquals(4, session.controller.tools.wallVertexCount)
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().assertExists()
         rule.onNodeWithTag(PlanTags.CHIP_LENGTH).performScrollTo().assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/wall-plan-chain.png")
+        rule.onRoot().captureRoboImage("wall-plan-chain.png")
 
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().performClick()
         rule.waitForIdle()
@@ -166,13 +166,13 @@ class WallPlanHostTest {
         }
         val placedDoor = session.controller.doc.scene[ElementId("door")] as OpeningElement
         assertEquals(0.0, placedDoor.y.value + placedDoor.height.value / 2.0, 1e-6, "the door sits on the north wall")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/wall-plan-room.png")
+        rule.onRoot().captureRoboImage("wall-plan-room.png")
 
         rule.runOnUiThread { session.controller.submit(dev.stapler.stelekit.sketch.v2.commands.MoveElements(listOf(ElementId("room")), 96.0, 48.0)) }
         rule.waitForIdle()
         val movedDoor = session.controller.doc.scene[ElementId("door")] as OpeningElement
         assertEquals(placedDoor.x.value + 96.0, movedDoor.x.value, 1e-6, "the door moved with its wall")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/wall-plan-room-moved.png")
+        rule.onRoot().captureRoboImage("wall-plan-room-moved.png")
         session.close()
     }
 }

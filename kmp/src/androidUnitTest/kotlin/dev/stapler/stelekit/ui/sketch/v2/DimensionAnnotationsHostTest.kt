@@ -117,7 +117,7 @@ class DimensionAnnotationsHostTest {
         return session
     }
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/dims-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("dims-$name.png")
 
     private fun value(id: String, kind: PillKind) = rule.onNodeWithTag(DimensionAnnotationTags.value(id, kind))
 

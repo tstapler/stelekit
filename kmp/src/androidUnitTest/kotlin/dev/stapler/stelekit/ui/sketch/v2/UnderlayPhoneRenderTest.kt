@@ -101,7 +101,7 @@ class UnderlayPhoneRenderTest {
         assertTrue(placed.locked, "placed locked")
         assertEquals(PHOTO_W, placed.meta.widthPx)
         rule.onNodeWithTag(UnderlayTags.NOTE).assertTextEquals("Not calibrated")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/underlay-1-placed.png")
+        rule.onRoot().captureRoboImage("underlay-1-placed.png")
 
         rule.onNodeWithTag(UnderlayTags.CALIBRATE).performClick()
         rule.waitForIdle()
@@ -118,14 +118,14 @@ class UnderlayPhoneRenderTest {
         rule.onNodeWithTag(LengthKeyTags.ROW).assertExists()
         rule.onNodeWithTag(UnderlayTags.DISTANCE).performTextInput("3'")
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/underlay-2-length.png")
+        rule.onRoot().captureRoboImage("underlay-2-length.png")
 
         rule.onNodeWithTag(UnderlayTags.APPLY).performClick()
         rule.waitForIdle()
         assertEquals(CalibrationNote.Calibrated(576L, perspective = false), CalibrationNote.of(extras.underlay.state))
         rule.onNodeWithTag(UnderlayTags.NOTE).assertTextEquals("calibrated: 3' 0\" ref")
         rule.onNodeWithTag(UnderlayTags.REF_LABEL).assertTextEquals("3' 0\"")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/underlay-3-calibrated.png")
+        rule.onRoot().captureRoboImage("underlay-3-calibrated.png")
     }
 
     @Test

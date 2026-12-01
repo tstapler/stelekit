@@ -122,7 +122,7 @@ class MobileChromeRenderTest {
         return ProjectBundle(project, listOf(SketchSheet(sheet, project.uuid, "plan", "top", "in", 16)), emptyList(), listOf(width))
     }
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/$prefix-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("$prefix-$name.png")
 
     @Test
     fun phone_empty() {

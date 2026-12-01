@@ -52,6 +52,7 @@ kt_android_library(
         "@maven//:io_github_takahirom_roborazzi_roborazzi",
         "@maven//:io_github_takahirom_roborazzi_roborazzi_compose",
         "@maven//:io_github_takahirom_roborazzi_roborazzi_core_android",
+        "@maven//:io_github_takahirom_roborazzi_roborazzi_painter_jvm",
     ],
 )
 
@@ -71,6 +72,7 @@ android_local_test(
     # android_local_test can find the Android SDK JARs when running offline (-Drobolectric.offline=true).
     data = [
         "@rules_robolectric//bazel:android-all",
+        "//kmp/src/androidUnitTest/snapshots:images",
         "//kmp/src/commonTest/resources:excalidraw_fixtures",
     ],
     jvm_flags = [
@@ -78,6 +80,12 @@ android_local_test(
         "-XX:+ExitOnOutOfMemoryError",
         # One JVM runs every class under Robolectric; the default code cache runs out part way.
         "-XX:ReservedCodeCacheSize=512m",
+        # Every captureRoboImage is compared with its committed image; scripts/screenshots.sh overrides these to record.
+        "-Droborazzi.test.verify=true",
+        "-Droborazzi.record.filePathStrategy=relativePathFromRoborazziContextOutputDirectory",
+        "-Droborazzi.output.dir=kmp/src/androidUnitTest/snapshots/images",
+        # Where a mismatch leaves its side-by-side picture; Bazel keeps this directory after the run.
+        "-Droborazzi.compare.output.dir=$${TEST_UNDECLARED_OUTPUTS_DIR}",
     ],
     timeout = "long",
     deps = [

@@ -72,12 +72,12 @@ class ElbowPhoneRenderTest {
         val session = SketchEditorSession(opened.controller, opened.diagnostics, opened.title, null, opened.slug, sheet, HostServices())
         rule.setContent { SketchEditorV2Host(session, ModernPreviewEnvironment(metrics, PainterResources()), onBack = {}) }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/elbow-1-routed.png")
+        rule.onRoot().captureRoboImage("elbow-1-routed.png")
         assertTrue(orthogonal(session.controller.doc.scene[ElementId("e")] as ArrowElement))
 
         session.controller.submit(MoveElements(listOf(ElementId("b")), -150.0, 120.0))
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/elbow-2-after-move.png")
+        rule.onRoot().captureRoboImage("elbow-2-after-move.png")
         val after = session.controller.doc.scene[ElementId("e")] as ArrowElement
         val moved = session.controller.doc.scene[ElementId("b")] as RectElement
         assertTrue(orthogonal(after), "${after.points}")
