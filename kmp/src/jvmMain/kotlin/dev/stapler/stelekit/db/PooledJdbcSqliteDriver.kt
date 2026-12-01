@@ -1,12 +1,15 @@
 package dev.stapler.stelekit.db
 
 import app.cash.sqldelight.Query
+import app.cash.sqldelight.Transacter
+import app.cash.sqldelight.db.QueryResult
 import kotlinx.coroutines.CancellationException
 import app.cash.sqldelight.driver.jdbc.JdbcDriver
 import dev.stapler.stelekit.performance.PoolWaitMetrics
 import dev.stapler.stelekit.performance.PoolWaitSnapshot
 import java.sql.Connection
 import java.sql.DriverManager
+import java.sql.SQLException
 import java.util.Properties
 import java.util.concurrent.ArrayBlockingQueue
 import java.util.concurrent.ConcurrentHashMap
@@ -48,8 +51,10 @@ internal class PooledJdbcSqliteDriver(
     private val isMemory = url.contains(":memory:")
 
     private val pool = ArrayBlockingQueue<Connection>(poolSize).also { queue ->
-        repeat(poolSize) { queue.put(DriverManager.getConnection(url, properties)) }
+        repeat(poolSize) { queue.put(open()) }
     }
+
+    private fun open(): Connection = FailureTrackingConnection(DriverManager.getConnection(url, properties))
 
     // Thread-safe listener registry backing SQLDelight's reactive Flow invalidation.
     private val listeners = ConcurrentHashMap<String, CopyOnWriteArrayList<Query.Listener>>()
@@ -73,7 +78,7 @@ internal class PooledJdbcSqliteDriver(
         if (!isMemory) {
             // Non-blocking poll: returns a pooled connection immediately or null if all are
             // checked out. Fallback creates a temporary connection that is closed after use.
-            return pool.poll() ?: DriverManager.getConnection(url, properties)
+            return pool.poll() ?: open()
         }
         // In-memory path: block until the single pooled connection is available. Creating an
         // overflow connection would return a fresh schema-less database ("no such table").
@@ -94,10 +99,30 @@ internal class PooledJdbcSqliteDriver(
 
     // Called by JdbcDriver after every non-transactional statement and at transaction end.
     override fun closeConnection(connection: Connection) {
-        if (!pool.offer(connection)) {
+        if (!pool.offer(usable(connection))) {
             // Pool is full (temporary overflow connection) — close it rather than leak.
             connection.close()
         }
+    }
+
+    /**
+     * [connection], or a fresh one if a write failed on it (see [FailureTrackingConnection]). An in-memory database
+     * lives in its connection, so that one is always kept.
+     */
+    private fun usable(connection: Connection): Connection {
+        if (isMemory || closed.get() || (connection as? FailureTrackingConnection)?.failed != true) return connection
+        val replacement = try {
+            open()
+        } catch (e: SQLException) {
+            log.warning("Could not replace a connection after a failed write, reusing it: ${e.message}")
+            return connection
+        }
+        try {
+            connection.close()
+        } catch (e: SQLException) {
+            log.warning("Failed to close a replaced connection: ${e.message}")
+        }
+        return replacement
     }
 
     /**
@@ -143,6 +168,25 @@ internal class PooledJdbcSqliteDriver(
 
     // beginTransaction / endTransaction / rollbackTransaction manage autoCommit and are
     // provided by JdbcDriver via its ThreadLocal<ConnectionManager.Transaction>.
+
+    /**
+     * JdbcDriver records the thread's transaction before it runs `BEGIN`. If `BEGIN` throws (database busy), the
+     * record stays: later transactions on the thread then nest inside one that never started, so nothing commits
+     * atomically and listeners are never notified. Undo it.
+     */
+    override fun newTransaction(): QueryResult<Transacter.Transaction> {
+        val enclosing = transaction
+        var begun = false
+        try {
+            return super.newTransaction().also { begun = true }
+        } finally {
+            val recorded = transaction
+            if (!begun && recorded !== enclosing) {
+                transaction = enclosing
+                if (enclosing == null) recorded?.connection?.let(::closeConnection)
+            }
+        }
+    }
 
     // ── SqlDriver listener support ────────────────────────────────────────────
 

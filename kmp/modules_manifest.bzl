@@ -536,6 +536,7 @@ KMP_MODULES = {
    "jvmCommonMain/kotlin/dev/stapler/stelekit/sections/SectionManifestTomlDecoder.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/BackupFiles.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/DriverFactory.jvm.kt",
+   "jvmMain/kotlin/dev/stapler/stelekit/db/FailureTrackingConnection.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/LibsqlSupport.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/PlatformUtils.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/PooledJdbcSqliteDriver.kt",
