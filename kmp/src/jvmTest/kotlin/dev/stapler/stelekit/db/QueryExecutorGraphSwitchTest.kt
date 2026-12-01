@@ -15,7 +15,6 @@ import dev.stapler.stelekit.repository.RepositorySet
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -83,6 +82,7 @@ class QueryExecutorGraphSwitchTest {
     private suspend fun seed(repos: RepositorySet, blockUuid: String, content: String) {
         val now = Clock.System.now()
         repos.pageRepository.savePage(Page(uuid = PageUuid("page-$blockUuid"), name = "P-$blockUuid", createdAt = now, updatedAt = now))
+            .onLeft { error("savePage: $it") }
         repos.blockRepository.saveBlocks(
             listOf(
                 Block(
@@ -90,7 +90,7 @@ class QueryExecutorGraphSwitchTest {
                     position = "a0", createdAt = now, updatedAt = now,
                 )
             )
-        )
+        ).onLeft { error("saveBlocks: $it") }
     }
 
     @Test
@@ -123,15 +123,9 @@ class QueryExecutorGraphSwitchTest {
         }
 
         graphManager.switchGraph(graphBId)
-        val repoB = withTimeout(30_000) {
-            var current = graphManager.activeRepositorySet.value
-            while (current == null || current === repoA) {
-                delay(50)
-                current = graphManager.activeRepositorySet.value
-            }
-            current
-        }
-        assertNotNull(repoB)
+        // Not activeRepositorySet: it is published before the migrations run, and seeding them bypasses the write actor.
+        val repoB = assertNotNull(withTimeout(30_000) { graphManager.awaitPendingMigration() })
+        assertNotSame(repoA, repoB)
         assertNotSame(repoA.queryExecutor, repoB.queryExecutor, "each graph needs its own executor")
 
         seed(repoB, "b-block", "NOW task in graph B")
