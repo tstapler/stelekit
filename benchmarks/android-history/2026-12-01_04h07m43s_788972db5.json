@@ -1,0 +1,17 @@
+{
+  "timestamp": "2026-12-01 04:07:43 UTC",
+  "gitSha": "788972db5",
+  "branch": "main",
+  "phase1Ms": 30,
+  "phase3Ms": 3658,
+  "pageCount": 530,
+  "baselineP95Ms": 11,
+  "phase3P95Ms": 18,
+  "jankFactor": 1.64,
+  "writes": 17,
+  "safDirectMs": 1,
+  "safProviderMs": 5,
+  "safPerFileMs": 0.17,
+  "safDirectPerFileMs": 0.03,
+  "safOverhead": 5.0
+}
