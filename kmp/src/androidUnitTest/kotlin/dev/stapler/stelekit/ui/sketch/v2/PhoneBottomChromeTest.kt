@@ -35,7 +35,7 @@ class PhoneBottomChromeTest {
     val rule = createComposeRule()
 
     private fun mount(fontScale: Float = 1f): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(rig.deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session

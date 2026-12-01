@@ -93,10 +93,10 @@ class DimensionAnnotationsHostTest {
         panY: Double = 0.0,
         colors: ColorScheme = lightColorScheme(),
     ): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val sheet = assertNotNull(opened.sheet)
         val project = ProjectFactory.create("Plan", "proj-abc123", ProjectFactory.newUuid(), 1L)

@@ -57,7 +57,7 @@ class ElbowPhoneRenderTest {
 
     @Test
     fun elbowConnector_should_StayOrthogonalAndBound_WhenABoxMoves() {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         val arrow = ArrowElement(
             ElementBase(ElementId("e")), listOf(point(140, 70), point(200, 250)),
             startBinding = Binding(ElementId("a"), 1.0, 0.5), endBinding = Binding(ElementId("b"), 0.0, 0.5), elbowed = true,

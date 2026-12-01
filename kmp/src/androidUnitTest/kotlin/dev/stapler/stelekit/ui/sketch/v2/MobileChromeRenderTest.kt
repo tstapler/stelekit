@@ -96,11 +96,11 @@ class MobileChromeRenderTest {
     private fun mount(s: Scenario = Scenario()): SketchEditorSession {
         RuntimeEnvironment.setQualifiers(s.qualifiers)
         RuntimeEnvironment.setFontScale(s.fontScale)
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         // A phone has a touch screen: the Select tool then offers compact corner handles on small shapes.
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = s.touch)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = s.touch)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val sheet = assertNotNull(opened.sheet)
         val services = if (s.technical) HostServices(technical = FakeSource(bundleOf(sheet))) else HostServices()

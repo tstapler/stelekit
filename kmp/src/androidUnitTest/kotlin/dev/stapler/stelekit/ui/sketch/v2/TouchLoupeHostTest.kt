@@ -57,7 +57,7 @@ class TouchLoupeHostTest {
     )
 
     private fun mount(vararg shapes: RectElement): SketchEditorController {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         val scene = shapes.fold(SketchSceneV2.empty()) { s, e -> s.add(e).getOrNull()!! }
         runBlocking { rig.seed(SketchDocumentV2(scene = scene, sheetUuid = rig.sheet.value)) }
         val metrics = FixedAdvanceTextMetricsProvider()

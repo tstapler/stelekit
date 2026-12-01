@@ -53,7 +53,7 @@ class RotatePhoneRenderTest {
     private class Opened(val session: SketchEditorSession, val metrics: FixedAdvanceTextMetricsProvider)
 
     private fun open(): Opened {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         val rect = RectElement(ElementBase(ElementId("r")), unit(40), unit(60), unit(160), unit(100))
         val line = LineElement(ElementBase(ElementId("l")), listOf(ScenePoint(unit(40), unit(200)), ScenePoint(unit(240), unit(260))))
         val seeded = AddElements(listOf(rect, line)).apply(SketchDocumentV2(sheetUuid = rig.sheet.value)).getOrNull()!!.doc

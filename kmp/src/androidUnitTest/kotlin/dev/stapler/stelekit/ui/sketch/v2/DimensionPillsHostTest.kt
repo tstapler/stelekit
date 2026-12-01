@@ -93,10 +93,10 @@ class DimensionPillsHostTest {
     private fun view(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 3.0) = SketchViewport.of(zoom, panX, panY)
 
     private fun mount(elements: List<SceneElement>, select: List<String> = listOf("r1"), technical: Boolean = true, viewport: SketchViewport = view(), keyboardDp: Float? = null): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val sheet = assertNotNull(opened.sheet)
         val services = if (technical) HostServices(technical = FakeSource(bundleOf(sheet))) else HostServices()
