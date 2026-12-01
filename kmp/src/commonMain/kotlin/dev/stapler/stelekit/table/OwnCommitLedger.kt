@@ -179,9 +179,16 @@ class OwnCommitLedger(private val capacity: Int = DEFAULT_CAPACITY) {
         return LedgerVerdict.External
     }
 
-    /** The emission of the state at `ownFloor` arrived: nothing older can follow it on an ordered feed. */
+    /**
+     * The emission of the state at `ownFloor` arrived: nothing older can follow it on an ordered feed. That includes an
+     * older undo whose emission was conflated away; left in place, a later undo of the same content would consume it
+     * and never mark its own floor observed.
+     */
     private fun observed(seq: Long) {
-        if (seq == ownFloor && !floorAmbiguous) ownFloorObserved = true
+        if (seq == ownFloor && !floorAmbiguous) {
+            ownFloorObserved = true
+            expectations.removeAll { it.seq < seq }
+        }
     }
 
     private fun ack(e: Entry) {
