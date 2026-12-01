@@ -5,6 +5,7 @@ package dev.stapler.stelekit.platform
 
 import dev.stapler.stelekit.browser.reconnectLinkedFolderAtBoot
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.async
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
@@ -17,6 +18,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertFailsWith
 import kotlin.test.assertEquals
@@ -207,7 +209,7 @@ class HostDirectorySyncSessionResumeTest {
         assertTrue(timedOut)
         assertEquals(listOf(HostReconnectStage.SavedHandleLookup, HostReconnectStage.FolderPermissionCheck), stages)
         resolveLatePermission()
-        flushPromiseJobs().await()
+        flushPromiseJobs().await<JsAny?>()
         runCurrent()
         boot.join()
         assertNull(sync.hostDirHandle)
@@ -246,6 +248,67 @@ class HostDirectorySyncSessionResumeTest {
         sync.lookupPersistedHandle = { error("Saved link unreadable") }
         assertFailsWith<IllegalStateException> { reconnectLinkedFolderAtBoot(sync, "g") }
         assertNull(sync.hostDirHandle)
+    }
+
+    // Goes through switchActiveGraph and a really unreadable IndexedDB entry. Dispatchers.Default
+    // keeps the reconnect timeout on the real clock, or virtual time would fire it instead.
+    @Test
+    fun switchActiveGraph_replacesGrantedWithPrompt_whenNextLinkIsUnreadable() = runTest {
+        val graphA = "switch-granted-${Random.nextInt(0, Int.MAX_VALUE)}"
+        val graphB = "switch-unreadable-${Random.nextInt(0, Int.MAX_VALUE)}"
+        withContext(Dispatchers.Default) {
+            val fs = PlatformFileSystem()
+            fs.preload("/stelekit/$graphA")
+            val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
+            fs.hostDirectorySync.lookupPersistedHandle = { handle to "/stelekit/$graphA" }
+            fs.hostDirectorySync.reconnectHostDirectory(graphA)
+            assertEquals(HostAccessState.Granted, fs.hostAccessStateFlow.value)
+            val db = idbOpenHandleDb()
+            idbPutHandle(db, graphB, "not an envelope".toJsString())
+            idbPutHandle(db, "$graphB::handle", "stand-in".toJsString())
+
+            fs.switchActiveGraph("/stelekit/$graphB")
+
+            assertEquals(graphB, fs.currentGraphId())
+            assertEquals(HostAccessState.PromptNeeded, fs.hostAccessStateFlow.value)
+        }
+    }
+
+    @Test
+    fun reconnectAfterGraphSwitch_givesUpOnAHungLookup() = runTest {
+        val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
+        assertEquals(HostAccessState.PromptNeeded, sync.reconnectAfterGraphSwitch("g", timeoutMs = 100))
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
+        assertNull(sync.hostDirHandle)
+    }
+
+    // On the real clock: virtual time would fire the timeout while the manual connect is in flight.
+    @Test
+    fun reconnectAfterGraphSwitch_lateTimeoutKeepsAConnectionMadeMeanwhile() = runTest {
+        val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val sync = newSync("g", FakeCacheAccess(), testScope)
+        sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
+        withContext(Dispatchers.Default) {
+            val switching = async { sync.reconnectAfterGraphSwitch("g", timeoutMs = 2_000) }
+            delay(100)
+            val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
+            sync.lookupPersistedHandle = { handle to "/stelekit/g" }
+            assertEquals(HostAccessState.Granted, sync.requestHostDirectoryAccess("g"))
+            assertEquals(HostAccessState.Granted, switching.await())
+        }
+        assertEquals(HostAccessState.Granted, sync.hostAccessStateFlow.value)
+        testScope.cancel()
+    }
+
+    @Test
+    fun requestHostDirectoryAccess_keepsPromptState_whenLinkIsUnreadable() = runTest {
+        val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        sync.lookupPersistedHandle = { fakeHandleWithPermissionResult("prompt") to "/stelekit/g" }
+        sync.reconnectHostDirectory("g")
+        sync.lookupPersistedHandle = { error("Saved link unreadable") }
+        assertEquals(HostAccessState.PromptNeeded, sync.requestHostDirectoryAccess("g"))
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
     }
 
     private fun newSync(

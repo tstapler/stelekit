@@ -458,7 +458,7 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
         val newGraphId = graphPath.removePrefix("$homeDir/").substringBefore("/")
         if (newGraphId == currentGraphId()) return
         preload(graphPath)
-        hostDirectorySync.reconnectHostDirectory(newGraphId)
+        hostDirectorySync.reconnectAfterGraphSwitch(newGraphId)
     }
 
     private fun markerPath(): String = "$homeDir/${currentGraphId()}/.stele-dirty-set.json"
