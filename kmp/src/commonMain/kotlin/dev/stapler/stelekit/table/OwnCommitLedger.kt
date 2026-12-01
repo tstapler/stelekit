@@ -13,7 +13,8 @@ enum class LedgerVerdict { Echo, Stale, Defer, Adopt, External, ExternalWithDraf
  * observations never raise it) is `Stale` unless `expectAdopt` reserved it, but only until the emission of the
  * state at `ownFloor` itself has been observed: the feed is ordered, so no older echo can follow it and an emission
  * equal to an older Acked state is then a genuine external edit (`External`/`ExternalWithDraft`). Known limit: if
- * the feed conflates that newest emission away, a later external revert to an older state reads as `Stale`.
+ * the feed conflates that newest emission away, or the newest floor is ambiguous (its content recurs) and so can never
+ * count as observed, a later external revert to an older state, including an earlier undo's target, reads as `Stale`.
  * Unknown content while a commit is `InFlight` is `Defer`red and handed back by [takeDeferred].
  * Single-threaded: the host calls it from one coroutine.
  */
