@@ -6,6 +6,7 @@ package dev.stapler.stelekit.ui.screens
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -88,6 +89,10 @@ class ImportScreenTest {
     private fun typeContent(vm: ImportViewModel, text: String) {
         composeTestRule.onNodeWithText("Paste your content here").performTextInput(text)
         composeTestRule.waitUntil(5_000) { vm.state.value.rawText == text && !vm.state.value.isScanning }
+        // The screen can lag the view model, and a click on a still-disabled button is silently ignored.
+        composeTestRule.waitUntil(5_000) {
+            SemanticsProperties.Disabled !in composeTestRule.onNodeWithText("Next: Review links").fetchSemanticsNode().config
+        }
     }
 
     @Test
@@ -164,6 +169,7 @@ class ImportScreenTest {
         typeContent(vm, "I met alpha yesterday")
         composeTestRule.waitUntil(5_000) { vm.state.value.matchedPageNames.isNotEmpty() }
         composeTestRule.onNodeWithText("Next: Review links").performClick()
+        composeTestRule.onNodeWithText("Review links").assertExists()
         composeTestRule.onNodeWithText("Alpha").assertExists()
     }
 
