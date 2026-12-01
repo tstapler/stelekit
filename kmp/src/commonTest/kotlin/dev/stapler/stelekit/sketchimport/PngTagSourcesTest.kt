@@ -112,12 +112,12 @@ class PngTagSourcesTest {
         assertEquals(RasterTagging.MEASURED_PRECISION, measured.single().precision)
     }
 
+    /** Compares text, not parsed values: Kotlin/Wasm's `String.toDouble` can be one ulp off. */
     @Test
-    fun pixelsPerMeterText_should_ReadBackTheSameDouble() = runTest {
+    fun pixelsPerMeterText_should_ReadBackUnchanged() = runTest {
         checkAll(300, Arb.double(1e-3, 1e7).filter { it.isFinite() }) { d ->
-            assertEquals(d, d.toString().toDouble())
             val written = assertNotNull(PngTagSources.with(settings(), record.copy(pixelsPerMeter = d.toString())))
-            assertEquals(d, PngTagSources.of(written).single().pixelsPerMeter.toDouble())
+            assertEquals(d.toString(), PngTagSources.of(written).single().pixelsPerMeter)
         }
     }
 }
