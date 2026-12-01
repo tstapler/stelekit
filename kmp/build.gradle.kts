@@ -1838,6 +1838,12 @@ tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach
     exclude("dev/stapler/stelekit/AllAndroidUnitTests.class")
 }
 
+// Android captures use bare file names; this keeps them in build/outputs/roborazzi. Desktop tests pass full paths,
+// so the setting must not reach jvmTest. Only Bazel compares against the committed references.
+tasks.withType<Test>().matching { it.name.startsWith("test") && it.name.endsWith("UnitTest") }.configureEach {
+    systemProperty("roborazzi.record.filePathStrategy", "relativePathFromRoborazziContextOutputDirectory")
+}
+
 // Robolectric loads app classes through its own classloader; without these the JaCoCo agent
 // records nothing for them. Screens whose tests live in androidUnitTest are only measurable this way.
 tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {

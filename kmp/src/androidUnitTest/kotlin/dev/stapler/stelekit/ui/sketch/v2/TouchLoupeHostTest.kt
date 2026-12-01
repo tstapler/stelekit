@@ -57,7 +57,7 @@ class TouchLoupeHostTest {
     )
 
     private fun mount(vararg shapes: RectElement): SketchEditorController {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         val scene = shapes.fold(SketchSceneV2.empty()) { s, e -> s.add(e).getOrNull()!! }
         runBlocking { rig.seed(SketchDocumentV2(scene = scene, sheetUuid = rig.sheet.value)) }
         val metrics = FixedAdvanceTextMetricsProvider()
@@ -102,10 +102,10 @@ class TouchLoupeHostTest {
         holdDrag(Offset(370f, 465f), Offset(398f, 472f))
         assertTrue(controller.tools.loupe.state.visible)
         rule.onNodeWithTag(LoupeTags.BUBBLE).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-1-drag-close-shapes.png")
+        rule.onRoot().captureRoboImage("loupe-1-drag-close-shapes.png")
         release()
         assertFalse(controller.tools.loupe.state.visible, "release hides the bubble")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-2-after-release.png")
+        rule.onRoot().captureRoboImage("loupe-2-after-release.png")
     }
 
     @Test
@@ -142,7 +142,7 @@ class TouchLoupeHostTest {
         select(controller, "a")
         holdDrag(Offset(370f, 135f), Offset(398f, 120f))
         assertTrue(controller.tools.loupe.state.visible)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-3-top-edge-flip.png")
+        rule.onRoot().captureRoboImage("loupe-3-top-edge-flip.png")
         release()
     }
 
@@ -152,7 +152,7 @@ class TouchLoupeHostTest {
         select(controller, "a")
         holdDrag(Offset(120f, 540f), Offset(60f, 548f))
         assertTrue(controller.tools.loupe.state.visible)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-4-left-edge.png")
+        rule.onRoot().captureRoboImage("loupe-4-left-edge.png")
         release()
     }
 
@@ -162,7 +162,7 @@ class TouchLoupeHostTest {
         select(controller, "a")
         holdDrag(Offset(900f, 540f), Offset(1000f, 548f))
         assertTrue(controller.tools.loupe.state.visible)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-6-right-edge.png")
+        rule.onRoot().captureRoboImage("loupe-6-right-edge.png")
         release()
     }
 
@@ -175,7 +175,7 @@ class TouchLoupeHostTest {
         holdDrag(Offset(370f, 465f), Offset(398f, 472f))
         assertTrue(controller.tools.loupe.state.visible, "the gesture is tracked")
         rule.onNodeWithTag(LoupeTags.BUBBLE).assertDoesNotExist()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-5-setting-off.png")
+        rule.onRoot().captureRoboImage("loupe-5-setting-off.png")
         release()
     }
 
@@ -197,7 +197,7 @@ class TouchLoupeHostTest {
         rule.onNodeWithTag(ShellTags.OVERFLOW).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(LoupeTags.TOGGLE).assertExists().assertIsToggleable().assertHeightIsAtLeast(MIN_TARGET_DP.dp)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/loupe-7-overflow-switch.png")
+        rule.onRoot().captureRoboImage("loupe-7-overflow-switch.png")
         rule.onNodeWithTag(LoupeTags.TOGGLE).performClick()
         rule.waitForIdle()
         assertFalse(controller.ui.touchLoupe)

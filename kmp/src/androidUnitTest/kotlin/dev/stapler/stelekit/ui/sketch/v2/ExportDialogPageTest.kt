@@ -37,7 +37,7 @@ import kotlin.test.assertTrue
 
 /**
  * E7: the page section of the export dialog at phone width (360 dp wide; 1500 dp tall so the long dialog shows whole in one image). The tests assert the dialog's state (the fit check text, the
- * tiling choice, the remembered setup); the PNGs are written only when run with `-Proborazzi.test.record=true`, for looking at.
+ * tiling choice, the remembered setup); captures are compared with the references in snapshots/images under Bazel.
  * Robolectric. Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -81,7 +81,7 @@ class ExportDialogPageTest {
         val setup = assertNotNull(open(controller).request.sheet)
         assertEquals(ExportFormat.Pdf, open(controller).request.format)
         assertTrue(remembered.isEmpty(), "nothing is written to the sheet until an export is saved")
-        rule.onNodeWithTag(ExportTags.DIALOG).captureRoboImage("build/outputs/roborazzi/export-page-1-fits.png")
+        rule.onNodeWithTag(ExportTags.DIALOG).captureRoboImage("export-page-1-fits.png")
     }
 
     @Test
@@ -94,7 +94,7 @@ class ExportDialogPageTest {
         assertFalse(open(controller).request.tiled)
         tap(ExportPageTags.TILED)
         assertTrue(open(controller).request.tiled)
-        rule.onNodeWithTag(ExportTags.DIALOG).captureRoboImage("build/outputs/roborazzi/export-page-2-overflow-tiled.png")
+        rule.onNodeWithTag(ExportTags.DIALOG).captureRoboImage("export-page-2-overflow-tiled.png")
 
         tap(ExportPageTags.FIT_BUTTON)
         rule.onNodeWithTag(ExportPageTags.FIT).assertTextContains("Fits at", substring = true)
@@ -115,7 +115,7 @@ class ExportDialogPageTest {
         tap(ExportPageTags.NORTH)
         tap(ExportPageTags.north(90))
         assertEquals(90, open(controller).request.sheet!!.northDegrees)
-        rule.onNodeWithTag(ExportTags.DIALOG).captureRoboImage("build/outputs/roborazzi/export-page-3-svg-furniture.png")
+        rule.onNodeWithTag(ExportTags.DIALOG).captureRoboImage("export-page-3-svg-furniture.png")
         tap(ExportPageTags.PAGE_ON)
         assertEquals(null, open(controller).request.sheet)
     }

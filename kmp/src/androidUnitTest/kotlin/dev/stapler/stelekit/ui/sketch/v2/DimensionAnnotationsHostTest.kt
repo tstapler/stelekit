@@ -60,8 +60,8 @@ import kotlin.test.assertTrue
 
 /**
  * The always-on dimensions of a technical sheet at phone size (360x780 dp, xxhdpi): a small floor plan with neighbours, a
- * circle and a line, drawn like an elevation, with a selection, zoomed out and zoomed in. Images land in
- * `build/outputs/roborazzi/dims-*.png` (record with `-Proborazzi.test.record=true`). jvmTest-reason: pixels.
+ * circle and a line, drawn like an elevation, with a selection, zoomed out and zoomed in. Images are
+ * `dims-*.png`, compared with snapshots/images under Bazel. jvmTest-reason: pixels.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -93,10 +93,10 @@ class DimensionAnnotationsHostTest {
         panY: Double = 0.0,
         colors: ColorScheme = lightColorScheme(),
     ): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val sheet = assertNotNull(opened.sheet)
         val project = ProjectFactory.create("Plan", "proj-abc123", ProjectFactory.newUuid(), 1L)
@@ -117,7 +117,7 @@ class DimensionAnnotationsHostTest {
         return session
     }
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/dims-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("dims-$name.png")
 
     private fun value(id: String, kind: PillKind) = rule.onNodeWithTag(DimensionAnnotationTags.value(id, kind))
 

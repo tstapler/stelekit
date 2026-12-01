@@ -60,7 +60,7 @@ import kotlin.test.assertTrue
 /**
  * Text auto-size, corner scaling and the font-size controls on a 360 x 780 dp phone, measured with a real Compose text measurer
  * (the bundled fonts are not loaded under Robolectric, so the platform default family stands in for all three).
- * Images land in `build/outputs/roborazzi/textsize-<scenario>.png` (record with `-Proborazzi.test.record=true`).
+ * Images are `textsize-<scenario>.png`, compared with snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -72,15 +72,15 @@ class TextAutosizeRenderTest {
     private val textId = ElementId("t1")
     private val family = SketchFontFamilies(FontFamily.Default, FontFamily.Default, FontFamily.Default)
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/textsize-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("textsize-$name.png")
 
     private fun mount(raw: String = "Door opening", size: Double = 20.0): SketchEditorSession {
         RuntimeEnvironment.setQualifiers(PHONE)
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val measurer = TextMeasurer(createFontFamilyResolver(ApplicationProvider.getApplicationContext<android.content.Context>()), Density(1f, 1f), LayoutDirection.Ltr)
         val metrics = ComposeTextMetricsProvider(measurer, mutableStateOf(SketchFontState.Loaded(family)))
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val session = SketchEditorSession(opened.controller, opened.diagnostics, opened.title, null, opened.slug, assertNotNull(opened.sheet), HostServices())
         val fit = assertNotNull(TextAutoSize.fit(raw, TextStyle(1, size), TextElement.DEFAULT_LINE_HEIGHT, null, metrics))

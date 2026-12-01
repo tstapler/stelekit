@@ -42,7 +42,7 @@ class PhoneMenuEntryTest {
     }
 
     private fun mount(kind: SheetKind) {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(rig.deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
@@ -59,19 +59,19 @@ class PhoneMenuEntryTest {
     @Test
     fun menu_should_TurnADiagramIntoATechnicalSheet_And_OpenTheTechnicalTab() {
         mount(SheetKind.Diagram)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/phone-1-start.png")
+        rule.onRoot().captureRoboImage("phone-1-start.png")
 
         rule.onNodeWithTag(ShellTags.OVERFLOW).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(ShellTags.OVERFLOW_PANEL_STYLE).assertExists()
         rule.onNodeWithTag(ShellTags.OVERFLOW_MAKE_TECHNICAL).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/phone-2-menu.png")
+        rule.onRoot().captureRoboImage("phone-2-menu.png")
 
         rule.onNodeWithTag(ShellTags.OVERFLOW_MAKE_TECHNICAL).performClick()
         rule.waitForIdle()
         rule.onNodeWithTag(ShellTags.tab(PanelTab.Technical)).assertExists()
         rule.onNodeWithTag(TechnicalDataTags.PANEL).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/phone-3-technical.png")
+        rule.onRoot().captureRoboImage("phone-3-technical.png")
     }
 
     @Test

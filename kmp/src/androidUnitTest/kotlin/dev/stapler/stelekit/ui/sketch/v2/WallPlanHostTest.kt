@@ -45,8 +45,8 @@ import kotlin.test.assertTrue
 
 /**
  * A small floor plan on a phone (360 dp wide, 3 px per dp): the wall and opening chips of the Line tool, a drawn room with a
- * door and a window, and the wall lengths and the area label. State is asserted; the shots land in
- * `build/outputs/roborazzi/wall-plan-*.png` only in record mode.
+ * door and a window, and the wall lengths and the area label. The `wall-plan-*.png`
+ * captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -60,10 +60,10 @@ class WallPlanHostTest {
     private fun pt(x: Int, y: Int) = ScenePoint(u(x), u(y))
 
     private fun mount(): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val session = SketchEditorSession(opened.controller, opened.diagnostics, opened.title, null, opened.slug, assertNotNull(opened.sheet), HostServices())
         session.controller.setSheetKind(SheetKind.Technical)
@@ -106,7 +106,7 @@ class WallPlanHostTest {
         assertEquals(4, session.controller.tools.wallVertexCount)
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().assertExists()
         rule.onNodeWithTag(PlanTags.CHIP_LENGTH).performScrollTo().assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/wall-plan-chain.png")
+        rule.onRoot().captureRoboImage("wall-plan-chain.png")
 
         rule.onNodeWithTag(PlanTags.CHIP_CLOSE).performScrollTo().performClick()
         rule.waitForIdle()
@@ -166,13 +166,13 @@ class WallPlanHostTest {
         }
         val placedDoor = session.controller.doc.scene[ElementId("door")] as OpeningElement
         assertEquals(0.0, placedDoor.y.value + placedDoor.height.value / 2.0, 1e-6, "the door sits on the north wall")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/wall-plan-room.png")
+        rule.onRoot().captureRoboImage("wall-plan-room.png")
 
         rule.runOnUiThread { session.controller.submit(dev.stapler.stelekit.sketch.v2.commands.MoveElements(listOf(ElementId("room")), 96.0, 48.0)) }
         rule.waitForIdle()
         val movedDoor = session.controller.doc.scene[ElementId("door")] as OpeningElement
         assertEquals(placedDoor.x.value + 96.0, movedDoor.x.value, 1e-6, "the door moved with its wall")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/wall-plan-room-moved.png")
+        rule.onRoot().captureRoboImage("wall-plan-room-moved.png")
         session.close()
     }
 }

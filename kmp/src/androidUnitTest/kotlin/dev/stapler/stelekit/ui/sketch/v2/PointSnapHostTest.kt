@@ -60,10 +60,10 @@ class PointSnapHostTest {
         LineElement(ElementBase(ElementId(id)), listOf(ScenePoint(SceneUnit.ofInt(ax), SceneUnit.ofInt(ay)), ScenePoint(SceneUnit.ofInt(bx), SceneUnit.ofInt(by))))
 
     private fun mount(): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val session = SketchEditorSession(opened.controller, opened.diagnostics, opened.title, null, opened.slug, assertNotNull(opened.sheet), HostServices())
         session.controller.setSheetKind(SheetKind.Technical)
@@ -98,7 +98,7 @@ class PointSnapHostTest {
         dragToCrossing(session)
         assertEquals(1, markers())
         rule.onNodeWithText(SketchHostStrings.Snap.kindName(PointSnapKind.Intersection), useUnmergedTree = true).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/point-snap-intersection-grid.png")
+        rule.onRoot().captureRoboImage("point-snap-intersection-grid.png")
 
         rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { up() }
         rule.waitForIdle()
@@ -118,7 +118,7 @@ class PointSnapHostTest {
         PointSnapKind.entries.forEach { rule.onNodeWithTag(SnapMenuTags.kind(it)).assertExists() }
         rule.onNodeWithTag(SnapMenuTags.ALIGNMENT).assertExists()
         rule.onNodeWithTag(SnapMenuTags.GRID_STEP).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/point-snap-menu.png")
+        rule.onRoot().captureRoboImage("point-snap-menu.png")
 
         rule.onNodeWithTag(SnapMenuTags.GRID_STEP).performClick()
         rule.waitForIdle()
@@ -143,6 +143,6 @@ class PointSnapHostTest {
         }
         rule.waitForIdle()
         PointSnapKind.entries.forEach { rule.onNodeWithText(SketchHostStrings.Snap.kindName(it), useUnmergedTree = true).assertExists() }
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/point-snap-glyphs.png")
+        rule.onRoot().captureRoboImage("point-snap-glyphs.png")
     }
 }

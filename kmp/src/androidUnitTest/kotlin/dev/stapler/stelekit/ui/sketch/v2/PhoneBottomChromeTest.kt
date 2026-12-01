@@ -35,7 +35,7 @@ class PhoneBottomChromeTest {
     val rule = createComposeRule()
 
     private fun mount(fontScale: Float = 1f): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(rig.deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
@@ -57,7 +57,7 @@ class PhoneBottomChromeTest {
     private fun assertApart(name: String) {
         val chips = bounds(ShellTags.CHIP_ROW)
         val cluster = bounds(ShellTags.VIEW_CLUSTER)
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/$name.png")
+        rule.onRoot().captureRoboImage("$name.png")
         assertTrue(!chips.overlaps(cluster), "chip row $chips draws over the view cluster $cluster")
         val root = rule.onRoot().fetchSemanticsNode().boundsInRoot
         assertTrue(chips.left >= root.left && chips.right <= root.right, "chip row $chips runs off the screen $root")

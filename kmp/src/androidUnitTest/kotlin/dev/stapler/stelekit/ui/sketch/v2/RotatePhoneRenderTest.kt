@@ -39,7 +39,7 @@ import kotlin.test.assertTrue
 
 /**
  * Rotating a mixed selection on a phone: the Rotate chip opens the angle dialog, a typed angle turns a rectangle and a line as one
- * step. Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state, not on those files.
+ * step. Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -53,7 +53,7 @@ class RotatePhoneRenderTest {
     private class Opened(val session: SketchEditorSession, val metrics: FixedAdvanceTextMetricsProvider)
 
     private fun open(): Opened {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         val rect = RectElement(ElementBase(ElementId("r")), unit(40), unit(60), unit(160), unit(100))
         val line = LineElement(ElementBase(ElementId("l")), listOf(ScenePoint(unit(40), unit(200)), ScenePoint(unit(240), unit(260))))
         val seeded = AddElements(listOf(rect, line)).apply(SketchDocumentV2(sheetUuid = rig.sheet.value)).getOrNull()!!.doc
@@ -71,7 +71,7 @@ class RotatePhoneRenderTest {
         rule.waitForIdle()
         session.controller.ui.selection = setOf("r", "l")
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/rotate-1-selected.png")
+        rule.onRoot().captureRoboImage("rotate-1-selected.png")
         rule.onNodeWithTag(RotateTags.CHIP).assertExists()
         assertTrue(RotateTags.CHIP in rotateChips(session.controller).map { it.tag })
         rule.onNodeWithTag(RotateTags.CHIP).performClick()
@@ -90,7 +90,7 @@ class RotatePhoneRenderTest {
         val command = assertNotNull(RotatePlan.command(session.controller.doc.scene, ids, 45.0, RotatePivot.Centre))
         session.controller.submit(command)
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/rotate-2-turned.png")
+        rule.onRoot().captureRoboImage("rotate-2-turned.png")
 
         val doc = session.controller.doc
         assertEquals(PI / 4.0, (doc.scene[ElementId("r")] as RectElement).angle, TOLERANCE)
@@ -113,7 +113,7 @@ class RotatePhoneRenderTest {
         rule.waitForIdle()
         rule.onNodeWithTag(RotateTags.ERROR).assertExists()
         assertEquals(EditorOverlay.Rotate, session.controller.overlay)
-        rule.onNodeWithTag(RotateTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rotate-3-dialog.png")
+        rule.onNodeWithTag(RotateTags.DIALOG).captureRoboImage("rotate-3-dialog.png")
         rule.onNodeWithTag(RotateTags.FIELD).performTextClearance()
         rule.onNodeWithTag(RotateTags.FIELD).performTextInput("30")
         rule.onNodeWithTag(RotateTags.pivot(RotatePivot.TopLeft)).performClick()

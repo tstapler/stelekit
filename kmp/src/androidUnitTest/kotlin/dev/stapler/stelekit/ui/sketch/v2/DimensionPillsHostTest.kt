@@ -70,7 +70,7 @@ import kotlin.test.assertTrue
 /**
  * The dimension pills of a technical sheet in the real host, at phone size: they show for one selected shape, a tap opens the
  * inline field, Enter walks Width to Height and commits one undo step, a bad length says why and keeps the old size. Images
- * land in `build/outputs/roborazzi/pills-*.png` (record with `-Proborazzi.test.record=true`). jvmTest-reason: pixels.
+ * are `pills-*.png`, compared with snapshots/images under Bazel. jvmTest-reason: pixels.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -93,10 +93,10 @@ class DimensionPillsHostTest {
     private fun view(panX: Double = 0.0, panY: Double = 0.0, zoom: Double = 3.0) = SketchViewport.of(zoom, panX, panY)
 
     private fun mount(elements: List<SceneElement>, select: List<String> = listOf("r1"), technical: Boolean = true, viewport: SketchViewport = view(), keyboardDp: Float? = null): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val sheet = assertNotNull(opened.sheet)
         val services = if (technical) HostServices(technical = FakeSource(bundleOf(sheet))) else HostServices()
@@ -122,7 +122,7 @@ class DimensionPillsHostTest {
         return ProjectBundle(project, listOf(SketchSheet(sheet, project.uuid, "plan", "top", "in", 16)), emptyList(), listOf(width))
     }
 
-    private fun shot(name: String) = rule.onRoot().captureRoboImage("build/outputs/roborazzi/pills-$name.png")
+    private fun shot(name: String) = rule.onRoot().captureRoboImage("pills-$name.png")
 
     private fun SketchEditorSession.rect(): RectElement = assertIs(controller.doc.scene[ElementId("r1")])
 

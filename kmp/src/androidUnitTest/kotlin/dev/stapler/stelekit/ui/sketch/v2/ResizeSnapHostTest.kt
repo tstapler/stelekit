@@ -46,10 +46,10 @@ class ResizeSnapHostTest {
     private val neighbour = filledRectEl("r2", 360, 150, 160, 220)
 
     private fun mount(): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
-        val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
+        val deps = V2EditorDeps(saverConfig = rig.deps.saverConfig, repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
         val session = SketchEditorSession(opened.controller, opened.diagnostics, opened.title, null, opened.slug, assertNotNull(opened.sheet), HostServices())
         rule.runOnUiThread { listOf(subject, neighbour).forEach { session.controller.submit(AddElement(it)) } }
@@ -71,7 +71,7 @@ class ResizeSnapHostTest {
         // A 200 x 120 shape on a phone shows corner handles: the south-east one is at (240, 320); the neighbour's left edge is at 360, the finger stops 6 units short.
         rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { down(screen(session, 240, 320)); moveTo(screen(session, 354, 320)) }
         rule.waitForIdle()
-        if (shot != null) rule.onRoot().captureRoboImage("build/outputs/roborazzi/resize-snap-$shot.png")
+        if (shot != null) rule.onRoot().captureRoboImage("resize-snap-$shot.png")
         rule.onNodeWithTag(ShellTags.CANVAS).performTouchInput { up() }
         rule.waitForIdle()
     }

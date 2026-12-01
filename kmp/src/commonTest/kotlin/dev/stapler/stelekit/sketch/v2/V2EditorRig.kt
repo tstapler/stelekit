@@ -5,6 +5,7 @@
 // jvmTest-reason: n/a (commonTest fixture; no UI)
 package dev.stapler.stelekit.sketch.v2
 
+import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetSaverConfig
 import dev.stapler.stelekit.model.ProjectBundle
 import dev.stapler.stelekit.model.ProjectUuid
 import dev.stapler.stelekit.model.SheetPayload
@@ -45,6 +46,7 @@ class V2EditorRig(
     mode: V2Mode = V2Mode.On,
     settings: Settings = RigSettings(),
     leases: SheetLeaseRegistry? = null,
+    saverConfig: SheetSaverConfig = SheetSaverConfig(),
 ) {
     val sheet = SheetUuid("s2")
     val slug = "proj-0a1b2c"
@@ -56,6 +58,7 @@ class V2EditorRig(
         leases = leases,
         settings = ProjectBridgeSettings(settings).also { it.setV2Mode(GRAPH, mode) },
         graphId = { GRAPH },
+        saverConfig = saverConfig,
     )
 
     /** The project with one v2 sheet holding [doc], as the bridge stores it. */

@@ -46,7 +46,7 @@ import kotlin.test.assertTrue
 
 /**
  * The photo underlay on a phone: pick, place, calibrate with the keypad row, and a large photo shown within the display cap.
- * Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state, not on those files.
+ * Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -78,7 +78,7 @@ class UnderlayPhoneRenderTest {
     private fun point(x: Int, y: Int) = ScenePoint(SceneUnit.ofInt(x), SceneUnit.ofInt(y))
 
     private fun mount(photo: ByteArray): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(rig.deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
@@ -101,7 +101,7 @@ class UnderlayPhoneRenderTest {
         assertTrue(placed.locked, "placed locked")
         assertEquals(PHOTO_W, placed.meta.widthPx)
         rule.onNodeWithTag(UnderlayTags.NOTE).assertTextEquals("Not calibrated")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/underlay-1-placed.png")
+        rule.onRoot().captureRoboImage("underlay-1-placed.png")
 
         rule.onNodeWithTag(UnderlayTags.CALIBRATE).performClick()
         rule.waitForIdle()
@@ -118,14 +118,14 @@ class UnderlayPhoneRenderTest {
         rule.onNodeWithTag(LengthKeyTags.ROW).assertExists()
         rule.onNodeWithTag(UnderlayTags.DISTANCE).performTextInput("3'")
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/underlay-2-length.png")
+        rule.onRoot().captureRoboImage("underlay-2-length.png")
 
         rule.onNodeWithTag(UnderlayTags.APPLY).performClick()
         rule.waitForIdle()
         assertEquals(CalibrationNote.Calibrated(576L, perspective = false), CalibrationNote.of(extras.underlay.state))
         rule.onNodeWithTag(UnderlayTags.NOTE).assertTextEquals("calibrated: 3' 0\" ref")
         rule.onNodeWithTag(UnderlayTags.REF_LABEL).assertTextEquals("3' 0\"")
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/underlay-3-calibrated.png")
+        rule.onRoot().captureRoboImage("underlay-3-calibrated.png")
     }
 
     @Test
