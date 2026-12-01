@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.5](https://github.com/tstapler/stelekit/compare/v0.127.4...v0.127.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **db:** keep a failed statement from breaking later saves on desktop ([#796](https://github.com/tstapler/stelekit/issues/796)) ([60c59c2](https://github.com/tstapler/stelekit/commit/60c59c2097bd824f9484f8a1dd51c253f28d2945))
+
 ## [0.127.4](https://github.com/tstapler/stelekit/compare/v0.127.3...v0.127.4) (2026-12-01)
 
 
