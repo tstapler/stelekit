@@ -116,7 +116,7 @@ private fun queryPermissionPromise(handle: JsAny, mode: String): kotlin.js.Promi
 private fun requestPermissionPromise(handle: JsAny, mode: String): kotlin.js.Promise<JsAny> =
     js("handle.requestPermission({ mode: mode })")
 
-internal fun jsStringValue(v: JsAny): String = js("String(v)")
+private fun jsStringValue(v: JsAny): String = js("String(v)")
 
 /**
  * `internal` — Epic 2.2's `HostDirectorySync.reconnectHostDirectory`/`requestHostDirectoryAccess`

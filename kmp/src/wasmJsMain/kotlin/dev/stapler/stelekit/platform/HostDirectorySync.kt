@@ -1027,6 +1027,8 @@ internal class HostDirectorySync(
         hostGraphOpfsPath = null
         reportStage(HostReconnectStage.SavedHandleLookup)
         val found = lookupPersistedHandle(graphId)
+        currentCoroutineContext().ensureActive()
+        if (generation != reconnectGeneration) return hostAccessStateFlow.value
         if (found == null) {
             reconnectHandle = null
             setHostAccessState(HostAccessState.NotApplicable)
@@ -1103,24 +1105,34 @@ internal class HostDirectorySync(
      *   [requestHandlePermission] itself already normalizes to `"denied"`): resolves to
      *   [HostAccessState.Denied] — **no retry loop**; the user must click again to re-attempt.
      */
-    internal fun beginHostDirectoryAccessRequest(): Promise<JsString>? {
-        val handle = reconnectHandle?.first ?: return null
+    internal class HostAccessRequest internal constructor(
+        internal val owner: HostDirectorySync,
+        internal val handle: JsAny,
+        internal val path: String,
+        internal val generation: Int,
+        internal val permission: Promise<JsString>,
+    )
+
+    internal fun beginHostDirectoryAccessRequest(): HostAccessRequest? {
+        val (handle, path) = reconnectHandle ?: return null
+        val generation = ++reconnectGeneration
         // Invoke the browser API in the click stack, before any coroutine or IndexedDB await.
-        return beginHandlePermissionRequest(handle)
+        return HostAccessRequest(this, handle, path, generation, beginHandlePermissionRequest(handle))
     }
 
-    internal suspend fun completeHostDirectoryAccessRequest(permission: Promise<JsString>): HostAccessState {
-        val found = reconnectHandle ?: return HostAccessState.PromptNeeded
-        val generation = ++reconnectGeneration
-        val result = withTimeoutOrNull(30_000) { jsStringValue(permission.await<JsString>()) } ?: "prompt"
+    internal suspend fun completeHostDirectoryAccessRequest(request: HostAccessRequest): HostAccessState {
+        if (request.owner !== this || request.generation != reconnectGeneration) return HostAccessState.PromptNeeded
+        val result = withTimeoutOrNull(30_000) { jsAnyToUtf8String(request.permission.await<JsString>()) } ?: "prompt"
         currentCoroutineContext().ensureActive()
-        if (generation != reconnectGeneration) return HostAccessState.PromptNeeded
+        if (request.owner !== this || request.generation != reconnectGeneration) return HostAccessState.PromptNeeded
+        reconnectGeneration++
         if (result != "granted") {
             val state = mapPermissionResultToAccessState(result)
             setHostAccessState(state)
             return state
         }
-        val (handle, path) = found
+        val handle = request.handle
+        val path = request.path
         hostDirHandle = handle
         hostGraphOpfsPath = path
         setHostAccessState(HostAccessState.Granted)
