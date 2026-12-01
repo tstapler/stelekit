@@ -272,7 +272,7 @@ class HostDirectorySyncSessionResumeTest {
     @Test
     fun recoveryToken_cannotAuthorizeDifferentCachedFolder() = runTest {
         withContext(Dispatchers.Default) {
-            val sync = newSync("g", FakeCacheAccess(), this)
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
             val a = pendingRecoveryHandle()
             sync.lookupPersistedHandle = { a to "/a" }
             sync.reconnectHostDirectory("g")
@@ -313,7 +313,7 @@ class HostDirectorySyncSessionResumeTest {
     @Test
     fun recoveryGate_denialKeepsBootClosed_andGrantResumes() = runTest {
         withContext(Dispatchers.Default) {
-            val sync = newSync("g", FakeCacheAccess(), this)
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
             val handle = pendingRecoveryHandle()
             sync.lookupPersistedHandle = { handle to "/stelekit/g" }
             sync.reconnectHostDirectory("g")
