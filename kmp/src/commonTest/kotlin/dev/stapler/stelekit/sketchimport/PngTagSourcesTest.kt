@@ -10,6 +10,7 @@ import dev.stapler.stelekit.fusion.DimensionRegistry
 import dev.stapler.stelekit.fusion.RefTable
 import dev.stapler.stelekit.fusion.SourceKind
 import dev.stapler.stelekit.model.CalibrationBasis
+import dev.stapler.stelekit.sketch.v2.codec.CanonicalJson
 import dev.stapler.stelekit.units.Rational
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.double
@@ -112,12 +113,14 @@ class PngTagSourcesTest {
         assertEquals(RasterTagging.MEASURED_PRECISION, measured.single().precision)
     }
 
-    /** Compares text, not parsed values: Kotlin/Wasm's `String.toDouble` can be one ulp off. */
+    /** Parses with the repo's correctly rounded parser: Kotlin/Wasm's `String.toDouble` can be one ulp off. */
     @Test
     fun pixelsPerMeterText_should_ReadBackUnchanged() = runTest {
         checkAll(300, Arb.double(1e-3, 1e7).filter { it.isFinite() }) { d ->
             val written = assertNotNull(PngTagSources.with(settings(), record.copy(pixelsPerMeter = d.toString())))
-            assertEquals(d.toString(), PngTagSources.of(written).single().pixelsPerMeter)
+            val stored = PngTagSources.of(written).single().pixelsPerMeter
+            assertEquals(d.toString(), stored)
+            assertEquals(d, CanonicalJson.parseDouble(stored))
         }
     }
 }
