@@ -78,7 +78,7 @@ class TextAutosizeRenderTest {
         RuntimeEnvironment.setQualifiers(PHONE)
         val rig = V2EditorRig()
         runBlocking { rig.seed() }
-        val measurer = TextMeasurer(createFontFamilyResolver(ApplicationProvider.getApplicationContext()), Density(1f, 1f), LayoutDirection.Ltr)
+        val measurer = TextMeasurer(createFontFamilyResolver(ApplicationProvider.getApplicationContext<android.content.Context>()), Density(1f, 1f), LayoutDirection.Ltr)
         val metrics = ComposeTextMetricsProvider(measurer, mutableStateOf(SketchFontState.Loaded(family)))
         val deps = V2EditorDeps(repos = rig.repos, store = { rig.store }, leases = null, settings = rig.deps.settings, graphId = { V2EditorRig.GRAPH }, touchPresent = true)
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session

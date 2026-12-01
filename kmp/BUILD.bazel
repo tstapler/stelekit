@@ -26,6 +26,9 @@ android_library(
     custom_package = "dev.stapler.stelekit",
     manifest = "src/androidMain/AndroidManifest.xml",
     resource_files = glob(["src/androidMain/res/**"]),
+    # Mermaid's WebView page and script; without these the APK cannot render diagrams.
+    assets = glob(["src/androidMain/assets/**"]),
+    assets_dir = "src/androidMain/assets",
     visibility = ["//kmp/src/androidMain/kotlin:__pkg__"],
 )
 

@@ -472,6 +472,13 @@ maven.install(
         "androidx.test:core:1.6.1",
         "androidx.test.ext:junit:1.2.1",
 
+        # ── Screenshot tests (versions match kmp/build.gradle.kts) ────────────
+        "io.github.takahirom.roborazzi:roborazzi:1.59.0",
+        "io.github.takahirom.roborazzi:roborazzi-compose:1.59.0",
+        "io.github.takahirom.roborazzi:roborazzi-compose-desktop:1.59.0",
+        # roborazzi-core is multiplatform; Coursier picks no Android variant by itself.
+        "io.github.takahirom.roborazzi:roborazzi-core-android:1.59.0",
+
         # ── BlockHound ────────────────────────────────────────────────────────
         "io.projectreactor.tools:blockhound:1.0.9.RELEASE",
 

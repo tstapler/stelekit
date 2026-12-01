@@ -16,260 +16,19 @@ load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
 # Compile test sources into an Android library first
 kt_android_library(
     name = "android_unit_test_lib",
-    srcs = glob(
-        ["**/*.kt"],
-        exclude = [
-            # Roborazzi screenshot tests — no Bazel integration; kept in Gradle
-            "**/*Roborazzi*.kt",
-            "**/*Screenshot*.kt",
-            # Uses Roborazzi captureRoboImage (no Bazel integration; Gradle-only)
-            "**/AnnotationEditorInsetsLayoutTest.kt",
-            # Composes @Composable lambdas; this target has no Compose compiler plugin (Gradle-only)
-            "**/ArchiveUrlEntryPointTest.kt",
-            # Composes @Composable lambdas; no Compose compiler plugin in this target (Gradle-only)
-            "**/AnnotateImageEntryPointTest.kt",
-            # Composes @Composable lambdas; no Compose compiler plugin in this target (Gradle-only)
-            "**/CrossBlockDragSelectTest.kt",
-            "**/SharePreviewPaneTest.kt",
-            "**/EditorSettingsDragSelectTest.kt",
-            # Compose host tests for the flagged project list and settings panel (Gradle-only, R-AU)
-            "**/ProjectSettingsPanelTest.kt",
-            "**/ProjectListPhoneLayoutTest.kt",
-            "**/ProjectListDeleteTest.kt",
-            "**/TechnicalTabHostTest.kt",
-            "**/PhoneMenuEntryTest.kt",
-            "**/PhoneBottomChromeTest.kt",
-            "**/SheetRenamePhoneTest.kt",
-            "**/UnderlayPhoneRenderTest.kt",
-            "**/ElbowPhoneRenderTest.kt",
-            "**/RotatePhoneRenderTest.kt",
-            "**/BitmapOrienterAndroidTest.kt",
-            "**/ProvenancePhoneRenderTest.kt",
-            "**/TouchLoupeHostTest.kt",
-            "**/MobileChromeRenderTest.kt",
-            "**/TextAutosizeRenderTest.kt",
-            "**/ControlHelpPopupTest.kt",
-            "**/SnapToastHostTest.kt",
-            "**/CanvasPressHostTest.kt",
-            "**/ResizeSnapHostTest.kt",
-            "**/MeasurementUnitsHostTest.kt",
-            "**/MeasurementUnitsHostTest.kt",
-            "**/SnapGuidesHostTest.kt",
-            "**/PointSnapHostTest.kt",
-            "**/WallPlanHostTest.kt",
-            "**/ChromeTargetSizeTest.kt",
-            "**/StripIconsTest.kt",
-            "**/SketchEmbedUiTest.kt",
-            "**/ElementStatsHostTest.kt",
-            "**/DimensionPillsHostTest.kt",
-            "**/DimensionAnnotationsHostTest.kt",
-            "**/DimensionTourTest.kt",
-            "**/SourcePagePickerTest.kt",
-            "**/DrawingAttachUiTest.kt",
-            "**/RegistryEditorScreenTest.kt",
-            "**/RegistryEditorDialogsTest.kt",
-            # Compose gesture/host tests for the flagged Sketch screen (Gradle-only, R-AU)
-            "**/SketchCanvasGestureTest.kt",
-            # Compose host test for the sketch input spike (Gradle-only, no Compose plugin in this target)
-            "**/InputSpikeAndroidTest.kt",
-            # Compose host tests for the v2 pointer adapter and text overlay (Gradle-only, no Compose plugin in this target)
-            "**/PointerAdapterTest.kt",
-            "**/TextEditorTest.kt",
-            # Compose host test for the selection overlay and handle tiers (Gradle-only, no Compose plugin in this target)
-            "**/HandleLayoutTest.kt",
-            # Compose host tests for the v2 edge-pan strip and the diagnostics host (Gradle-only, no Compose plugin in this target)
-            "**/EdgePanStripTest.kt",
-            "**/DiagnosticsTest.kt",
-            # Compose host tests for the v2 touch help popup, non-drag transform panel, pan pad and sheet handle (Gradle-only, no Compose plugin in this target)
-            "**/TouchHelpTest.kt",
-            "**/NonDragTransformTest.kt",
-            # Compose host tests for the v2 discoverability, coach walkthrough and empty state (Gradle-only, no Compose plugin in this target)
-            "**/DiscoverabilityTest.kt",
-            "**/CoachWalkthroughTest.kt",
-            "**/EmptyStateTest.kt",
-            # Compose host test for the v2 solve progress indicator (Gradle-only, no Compose plugin in this target)
-            "**/SolveProgressIndicatorTest.kt",
-            # Compose host tests for the v2 go-to-element dialog, accessibility audit, walkthrough keyboard and loading states (Gradle-only, no Compose plugin in this target)
-            "**/GoToElementTest.kt",
-            "**/OutlineAccessibilityTest.kt",
-            "**/UxA11yAcceptanceTest.kt",
-            "**/WalkthroughKeyboardTest.kt",
-            "**/LoadingStatesTest.kt",
-            # Compose host tests for the v2 scene semantics and the technical-data panel (Gradle-only, no Compose plugin in this target)
-            "**/SceneSemanticsTest.kt",
-            "**/TechnicalDataPanelTest.kt",
-            # Compose host test for the v2 Help and search dialog (Gradle-only, no Compose plugin in this target)
-            "**/HelpSearchDialogTest.kt",
-            # Compose host tests for the v2 constraint panel, glyph overlay, auto-constrain toggle, target picker and dimension editor (Gradle-only, no Compose plugin in this target)
-            "**/ConstraintPanelTest.kt",
-            "**/UxConstraintsAcceptanceTest.kt",
-            "**/ConstraintTargetPickerTest.kt",
-            "**/DimensionEditTest.kt",
-            # Compose host tests for the v2 layers panel, style panel and shortcuts sheet (Gradle-only, no Compose plugin in this target)
-            "**/LayersPanelTest.kt",
-            "**/StylePanelTest.kt",
-            "**/ShortcutsSheetTest.kt",
-            "**/ElementsPanelTest.kt",
-            # Compose host tests and commonTest-fixture pixel test for the v2 strip, shell and painter (Gradle-only)
-            # Compose host tests for the v2 chrome budget, action chip row, toast lane, top bar and capacity messages (Gradle-only, no Compose plugin in this target)
-            "**/ChromeBudgetTest.kt",
-            "**/ActionChipRowTest.kt",
-            "**/TopBarTest.kt",
-            "**/CapacityUxTest.kt",
-            "**/ToolStripTest.kt",
-            "**/AdaptiveStateSurvivalTest.kt",
-            "**/PanelTabsA11yTest.kt",
-            "**/SketchCanvasRecompositionTest.kt",
-            "**/ScenePainterAndroidTest.kt",
-            # Task 6.2.4a: the architecture scenario needs the commonTest fixtures; the UX acceptance test also composes the strip (Gradle-only)
-            "**/ArchitectureScenarioAndroidTest.kt",
-            "**/UxAuthoringAcceptanceTest.kt",
-            "**/SketchScreenEntryPointTest.kt",
-            "**/HomeSketchFlowEntryPointTest.kt",
-            # Composes the root text-metrics provider (Gradle-only, no Compose plugin here)
-            "**/TextMetricsAndroidEntryPointTest.kt",
-            # Composes the root store provider and needs the commonTest FakeFileSystem (Gradle-only, no Compose plugin here)
-            "**/SketchStorageAndroidEntryPointTest.kt",
-            # Composes the root store provider and needs the commonTest FakeFileSystem (Gradle-only, no Compose plugin here)
-            "**/SketchPlatformInputAndroidEntryPointTest.kt",
-            # Mounts the v2 editor host over the root's project bridge and the commonTest rig (Gradle-only, no Compose plugin or commonTest here)
-            "**/SketchEditorHostTest.kt",
-            "**/SketchEditorHostExtrasTest.kt",
-            "**/WiringV2AndroidEntryPointTest.kt",
-            # Mounts the v2 route and the sketch settings section over the commonTest rig (Gradle-only, no Compose plugin or commonTest here)
-            "**/V2EntryRouteTest.kt",
-            "**/DimensionFieldTest.kt",
-            "**/SketchSheetPanelsTest.kt",
-            "**/SketchDeleteAndPreviewTest.kt",
-            "**/SketchA11yTest.kt",
-            # Compose host test for the Labs settings toggle (Gradle-only, R-AU)
-            "**/LabsFlagToggleTest.kt",
-            # Compose host test for the annotate non-drag placement UI (Gradle-only, no Compose plugin here)
-            "**/AnnotationNonDragModeTest.kt",
-            # Compose host test for the annotator Settings rows (Gradle-only, same reason)
-            "**/AnnotatorSettingsRowsTest.kt",
-            # Compose host test for table layout/alignment and the Tables settings rows (Gradle-only, no Compose plugin here)
-            "**/TableBlockLayoutTest.kt",
-            # Compose host tests for the table baseline render and the Tables settings flag rows (Gradle-only, same reason)
-            "**/TableBaselineRenderTest.kt",
-            "**/TablePhoneRenderTest.kt",
-            "**/SettingsTableRowsTest.kt",
-            # Compose host test for BlockItem table dispatch (flag-off equivalence) and the ClipboardManager-typed clipboard adapter test (Gradle-only, same reason)
-            "**/TableBlockFlagOffEquivalenceTest.kt",
-            "**/ComposeTableClipboardTest.kt",
-            # Compose host tests for the inline table gesture owner and in-cell editor (Gradle-only, same reason)
-            "**/TableGestureOwnerTest.kt",
-            "**/TableInlineEditTest.kt",
-            # Compose host tests for inline range selection, strip, back ladder, affordances, hints and a11y, plus their shared host (Gradle-only, same reason)
-            "**/TableInlineTestSupport.kt",
-            "**/TableInlineSelectionTest.kt",
-            "**/TableStripFlowTest.kt",
-            "**/TableInlineBackTest.kt",
-            "**/TableInlineAffordancesTest.kt",
-            "**/TableHintsTest.kt",
-            "**/TableInlineA11yTest.kt",
-            # Compose host tests for the maximized table sheet: host over a real manager, notice host, conflict banner, and their shared harness (Gradle-only)
-            "**/TableSheetTestSupport.kt",
-            "**/TableSheetHostTest.kt",
-            "**/TableNoticeHostTest.kt",
-            "**/TableConflictBannerTest.kt",
-            "**/TableInlineConflictTest.kt",
-            # Compose host tests for the sheet grid, keys, Back ladder, loading states and formula UX over the real sheet host, plus their fixture (Gradle-only)
-            "**/SheetTestSupport.kt",
-            "**/SheetGridTest.kt",
-            "**/SheetKeyboardTest.kt",
-            "**/SheetBackLadderTest.kt",
-            "**/SheetLoadingStateTest.kt",
-            "**/SheetFormulaUxTest.kt",
-            "**/SheetBodyWiringTest.kt",
-            # Compose host tests for sheet range selection, clipboard, status line, structure, view state, sort and undo controls (Gradle-only)
-            "**/SheetSelectionClipboardTest.kt",
-            "**/SheetStructureTest.kt",
-            "**/SheetViewStateTest.kt",
-            "**/SheetSortTest.kt",
-            "**/SheetUndoRedoControlsTest.kt",
-            # Compose host tests for sheet semantics, custom actions, Back ladder, forced colors, RTL and reflow (Gradle-only)
-            "**/SheetA11yTest.kt",
-            "**/SheetVisualPrefsTest.kt",
-            "**/SheetPasteEventTest.kt",
-            "**/SheetGridHeaderRowTest.kt",
-            # Compose host tests for the annotator status strip, pasteboard inset and gesture layer (Gradle-only)
-            "**/StatusStripTest.kt",
-            "**/PasteboardInsetTest.kt",
-            "**/AnnotationGestureLayerPlacementTest.kt",
-            "**/PlacementCountersLogTest.kt",
-            # Compose host tests for annotator layout/contrast/voice hint (Gradle-only)
-            "**/AnnotatorLayoutTest.kt",
-            "**/VoiceHintTest.kt",
-            "**/AnnotationToolbarSemanticsTest.kt",
-            "**/AnnotationA11yActionsTest.kt",
-            "**/OneShotToolFlowTest.kt",
-            "**/ToolDisarmTest.kt",
-            "**/PasteboardPlacementTest.kt",
-            # Compose host test for annotate zoom/pan (Gradle-only, no Compose plugin here)
-            "**/AnnotationZoomPanTest.kt",
-            # Compose host test for the plane reference panel (Gradle-only, no Compose plugin here)
-            "**/PlaneReferencePanelTest.kt",
-            # Compose host test for the height-offset dialog (Gradle-only, no Compose plugin here)
-            "**/HeightOffsetDialogTest.kt",
-            # Compose host test for the height-offset dialog (Gradle-only, no Compose plugin here)
-            "**/HeightOffsetDialogTest.kt",
-            # Compose host test for the measurement advice strip (Gradle-only, no Compose plugin here)
-            "**/MeasurementAdviceStripTest.kt",
-            # Compose host test for the ruler tick panel (Gradle-only, no Compose plugin here)
-            "**/RulerTickPanelTest.kt",
-            # Compose host test for the PNG calibration step (Gradle-only, no Compose plugin here)
-            "**/RasterTaggingPanelTest.kt",
-            # Spike 0.1.3e Robolectric pixel probe: needs commonTest DeterminismSpikeSupport (Gradle-only)
-            "**/AndroidPixelSpikeTest.kt",
-            # Compose host test for the leave-sketch prompt (Gradle-only, no Compose plugin in this target)
-            "**/LeaveSketchPromptTest.kt",
-            # Compose host test for the restore and delete-backups dialogs (Gradle-only, no Compose plugin in this target)
-            "**/RestoreBackupDialogTest.kt",
-            # Compose host test for the sketch v2 migration and enablement composables (Gradle-only, no Compose plugin in this target)
-            "**/MigrationUiTest.kt",
-            # Compose host test for the label dialog, sheet-style row and sketch copy flow (Gradle-only, no Compose plugin or commonTest in this target)
-            "**/EngineSurfacesUiTest.kt",
-            # Compose host test for the sketch copy result dialog (Gradle-only, no Compose plugin in this target)
-            "**/SketchCopyDialogTest.kt",
-            # Compose host test for the sketch embed dispatcher (Gradle-only, no Compose plugin or commonTest in this target)
-            "**/SketchRenderDispatcherTest.kt",
-            # Compose host test for the dimensioned sketch embed on a phone (Gradle-only, no Compose plugin or commonTest in this target)
-            "**/DimensionedEmbedPhoneRenderTest.kt",
-            # Compose host tests for the sketch import and export dialogs and their success toasts (Gradle-only, no Compose plugin or commonTest in this target)
-            "**/ImportFlowTest.kt",
-            "**/ExportDialogTest.kt",
-            "**/ExportDialogPageTest.kt",
-            "**/ExportPageFieldsTest.kt",
-            "**/SuccessFeedbackTest.kt",
-            # Mounts the v2 host over the commonTest rig for keyboard-only drawing and the Esc rows (Gradle-only, no Compose plugin or commonTest here)
-            "**/KeyboardAccessHostTest.kt",
-            # Tasks 6.2.4h/6.2.4f: mount the v2 host over the commonTest V2EditorRig (composeRule; not on this target's classpath) (Gradle-only)
-            "**/EscOrderIntegrationTest.kt",
-            "**/BracketPlateUxScenarioTest.kt",
-            # Compose host tests for the sync status sheet/badge (Gradle-only; Density inline fails the Bazel backend)
-            "**/SyncStatusSheetStatesTest.kt",
-            "**/SyncStatusBadgeTest.kt",
-            "**/SyncStatusTextScaleTest.kt",
-            # Compose host tests for the value editor, calibration pill, known-distances sheet and Screen hooks (Gradle-only, no Compose plugin here)
-            "**/MeasurementValueEditorTest.kt",
-            "**/MeasurementValueEditorErrorStatesTest.kt",
-            "**/ValueEditorTextScaleTest.kt",
-            "**/ValueEditorSheetTest.kt",
-            "**/CalibrationPillTest.kt",
-            "**/KnownDistancesSheetTest.kt",
-            "**/ValueEditorScopeTest.kt",
-            "**/AnnotationEditorValueHooksTest.kt",
-            # Compose host tests for the camera lens chips and dialog states (Gradle-only, no Compose plugin here)
-            "**/CameraLensChipsTest.kt",
-            "**/CameraDialogStatesTest.kt",
-            "**/CameraViewfinderDialogTest.kt",
-        ],
-    ),
+    srcs = glob(["**/*.kt"]),
     custom_package = "dev.stapler.stelekit",
     testonly = True,
     kotlinc_opts = "//:kmp_android_kotlinc_opts",
-    associates = ["//kmp/src/androidMain/kotlin:android_main"],
+    # The fixtures library declares internal helpers, so it is a friend too.
+    associates = [
+        "//kmp/src/androidMain/kotlin:android_main",
+        "//kmp/src/commonTest/kotlin:ui_testsupport_android",
+    ],
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
     deps = [
         "@maven//:junit_junit",
         "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
@@ -289,6 +48,9 @@ kt_android_library(
         "//kmp/src/commonTest/kotlin:observable_effect_android",
         "//kmp/src/commonTest/kotlin:scheduler_contract_fixtures_android",
         "//kmp/src/commonTest/kotlin:sketch_chrome_fixture_android",
+        "@maven//:io_github_takahirom_roborazzi_roborazzi",
+        "@maven//:io_github_takahirom_roborazzi_roborazzi_compose",
+        "@maven//:io_github_takahirom_roborazzi_roborazzi_core_android",
     ],
 )
 
@@ -298,7 +60,17 @@ android_local_test(
     test_class = "dev.stapler.stelekit.AllAndroidUnitTests",
     # android-all provides robolectric-deps.properties in the test's runfiles so that
     # android_local_test can find the Android SDK JARs when running offline (-Drobolectric.offline=true).
-    data = ["@rules_robolectric//bazel:android-all"],
+    data = [
+        "@rules_robolectric//bazel:android-all",
+        "//kmp/src/commonTest/resources:excalidraw_fixtures",
+    ],
+    jvm_flags = [
+        "-Xmx4g",
+        "-XX:+ExitOnOutOfMemoryError",
+        # One JVM runs every class under Robolectric; the default code cache runs out part way.
+        "-XX:ReservedCodeCacheSize=512m",
+    ],
+    timeout = "long",
     deps = [
         ":android_unit_test_lib",
         "@maven//:org_robolectric_robolectric",
