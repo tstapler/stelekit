@@ -1040,6 +1040,19 @@ internal class HostDirectorySync(
         return result
     }
 
+    /**
+     * [reconnectHostDirectory] for a graph switch. Boot stops on an unreadable link; here a throw
+     * would end the graph-registry collector, so it is logged and the state is left as it was.
+     */
+    suspend fun reconnectAfterGraphSwitch(graphId: String): HostAccessState = try {
+        reconnectHostDirectory(graphId)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Throwable) {
+        logger.warn("Linked folder reconnect failed for graphId=$graphId: ${e.message}", e)
+        hostAccessStateFlow.value
+    }
+
     // ── Epic 2.2 (Story 2.2.2): requestHostDirectoryAccess — one-click resume path ────────────
     /**
      * Task 2.2.2a: one-click resume, called from a real UI click handler only —
@@ -1059,7 +1072,15 @@ internal class HostDirectorySync(
      *   [HostAccessState.Denied] — **no retry loop**; the user must click again to re-attempt.
      */
     suspend fun requestHostDirectoryAccess(graphId: String): HostAccessState {
-        val found = lookupPersistedHandle(graphId)
+        val found = try {
+            lookupPersistedHandle(graphId)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Throwable) {
+            // Unreadable is not "unlinked": keep the state so the button stays for another try.
+            logger.warn("Linked folder lookup failed for graphId=$graphId: ${e.message}", e)
+            return hostAccessStateFlow.value
+        }
         if (found == null) {
             setHostAccessState(HostAccessState.NotApplicable)
             return HostAccessState.NotApplicable

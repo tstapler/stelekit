@@ -207,7 +207,7 @@ class HostDirectorySyncSessionResumeTest {
         assertTrue(timedOut)
         assertEquals(listOf(HostReconnectStage.SavedHandleLookup, HostReconnectStage.FolderPermissionCheck), stages)
         resolveLatePermission()
-        flushPromiseJobs().await()
+        flushPromiseJobs().await<JsAny?>()
         runCurrent()
         boot.join()
         assertNull(sync.hostDirHandle)
@@ -246,6 +246,24 @@ class HostDirectorySyncSessionResumeTest {
         sync.lookupPersistedHandle = { error("Saved link unreadable") }
         assertFailsWith<IllegalStateException> { reconnectLinkedFolderAtBoot(sync, "g") }
         assertNull(sync.hostDirHandle)
+    }
+
+    @Test
+    fun reconnectAfterGraphSwitch_survivesUnreadableLink() = runTest {
+        val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        sync.lookupPersistedHandle = { error("Saved link unreadable") }
+        assertEquals(HostAccessState.NotApplicable, sync.reconnectAfterGraphSwitch("g"))
+        assertNull(sync.hostDirHandle)
+    }
+
+    @Test
+    fun requestHostDirectoryAccess_keepsPromptState_whenLinkIsUnreadable() = runTest {
+        val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        sync.lookupPersistedHandle = { fakeHandleWithPermissionResult("prompt") to "/stelekit/g" }
+        sync.reconnectHostDirectory("g")
+        sync.lookupPersistedHandle = { error("Saved link unreadable") }
+        assertEquals(HostAccessState.PromptNeeded, sync.requestHostDirectoryAccess("g"))
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
     }
 
     private fun newSync(
