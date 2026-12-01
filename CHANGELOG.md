@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.4](https://github.com/tstapler/stelekit/compare/v0.127.3...v0.127.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **db:** stop saves failing after a rejected FTS statement poisons a connection ([#793](https://github.com/tstapler/stelekit/issues/793)) ([a5e9c51](https://github.com/tstapler/stelekit/commit/a5e9c51b3efb881fd0abcaee24294fbdf212cae4))
+
 ## [0.127.3](https://github.com/tstapler/stelekit/compare/v0.127.2...v0.127.3) (2026-12-01)
 
 
