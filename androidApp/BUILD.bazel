@@ -12,19 +12,131 @@ behavior.
 Developer command: bazel build //androidApp:android_app
 """
 
-load("@rules_android//rules:rules.bzl", "android_binary")
+load("@rules_android//rules:rules.bzl", "android_binary", "android_local_test")
+load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
 
 exports_files([
     "BazelAndroidManifest.xml",
     "src/main/AndroidManifest.xml",
 ])
 
+# Gradle's resValue("string", "git_commit_hash", ...); --define=git_commit=<sha> in release builds (.bazelrc: "dev").
+genrule(
+    name = "build_info_res",
+    outs = ["generated_res/values/build_info.xml"],
+    cmd = "printf '<resources><string name=\"git_commit_hash\" translatable=\"false\">%s</string></resources>\n' '$(git_commit)' > $@",
+)
+
+# Gradle namespace (R package) is dev.stapler.stelekit.app, applicationId dev.stapler.stelekit; Bazel needs package= in the manifest.
+genrule(
+    name = "library_manifest",
+    srcs = ["src/main/AndroidManifest.xml"],
+    outs = ["generated/library/AndroidManifest.xml"],
+    cmd = "sed 's|<manifest |<manifest package=\"dev.stapler.stelekit.app\" |' $< > $@",
+)
+
+# versionCode = major*1_000_000 + minor*1_000 + patch, at least 2 (androidApp/build.gradle.kts).
+genrule(
+    name = "app_manifest",
+    srcs = [
+        "src/main/AndroidManifest.xml",
+        "//:version.txt",
+    ],
+    outs = ["generated/app/AndroidManifest.xml"],
+    cmd = """
+v=$$(tr -d 'v\n ' < $(location //:version.txt))
+IFS=. read major minor patch <<EOF
+$$v
+EOF
+code=$$((major * 1000000 + minor * 1000 + patch))
+[ "$$code" -ge 2 ] || code=2
+sed -e 's#<manifest #<manifest package="dev.stapler.stelekit" android:versionCode="'$$code'" android:versionName="'$$v'" #' -e '0,/<uses-permission/s##<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />\\n    <uses-permission#' $(location src/main/AndroidManifest.xml) > $@
+""",
+)
+
+kt_android_library(
+    name = "android_app_lib",
+    srcs = glob(["src/main/kotlin/**/*.kt"]),
+    manifest = ":library_manifest",
+    custom_package = "dev.stapler.stelekit.app",
+    resource_files = glob(["src/main/res/**"]) + [":build_info_res"],
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = ["//:compose_compiler_plugin"],
+    deps = [
+        "//kmp/src/androidMain/kotlin:android_main",
+        "@maven//:androidx_activity_activity_compose",
+        "@maven//:androidx_car_app_app",
+        "@maven//:androidx_compose_material3_material3",
+        "@maven//:androidx_compose_material_material_icons_extended",
+        "@maven//:androidx_compose_ui_ui",
+        "@maven//:androidx_core_core_ktx",
+        "@maven//:androidx_glance_glance_appwidget",
+        "@maven//:androidx_glance_glance_material3",
+        "@maven//:io_arrow_kt_arrow_core_jvm",
+        "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_runtime_compose",
+        "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_android",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+    ],
+    visibility = ["//visibility:public"],
+)
+
 android_binary(
     name = "android_app",
-    manifest = "BazelAndroidManifest.xml",
-    custom_package = "dev.stapler.stelekit.android",
-    deps = ["//kmp/src/androidMain/kotlin:android_main"],
+    manifest = ":app_manifest",
+    custom_package = "dev.stapler.stelekit.app",
+    deps = [":android_app_lib"],
     visibility = ["//visibility:public"],
+)
+
+kt_android_library(
+    name = "android_app_test_lib",
+    testonly = True,
+    srcs = glob(["src/test/kotlin/**/*.kt"]),
+    manifest = ":library_manifest",
+    custom_package = "dev.stapler.stelekit.app",
+    associates = [":android_app_lib"],
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = ["//:compose_compiler_plugin"],
+    deps = [
+        "//kmp/src/androidMain/kotlin:android_main",
+        "@maven//:androidx_car_app_app",
+        "@maven//:androidx_car_app_app_testing",
+        "@maven//:androidx_compose_material3_material3",
+        "@maven//:androidx_compose_ui_ui",
+        "@maven//:androidx_compose_ui_ui_test_junit4",
+        "@maven//:androidx_compose_ui_ui_test_manifest",
+        "@maven//:androidx_test_core",
+        "@maven//:androidx_test_ext_junit",
+        "@maven//:io_arrow_kt_arrow_core_jvm",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven//:org_robolectric_robolectric",
+    ],
+)
+
+# Tests that read the manifest or resources find them under androidApp/src/main in the runfiles.
+android_local_test(
+    name = "android_app_unit_tests",
+    manifest = ":app_manifest",
+    test_class = "dev.stapler.stelekit.AllAndroidAppUnitTests",
+    data = [
+        "@rules_robolectric//bazel:android-all",
+    ] + glob(["src/main/AndroidManifest.xml", "src/main/res/**"]),
+    jvm_flags = [
+        "-Xmx3g",
+        "-XX:+ExitOnOutOfMemoryError",
+    ],
+    timeout = "long",
+    deps = [
+        ":android_app_lib",
+        ":android_app_test_lib",
+        "//kmp/src/androidUnitTest/kotlin:robolectric_config",
+        "@maven//:org_robolectric_robolectric",
+    ],
 )
 
 # Sources bundled as classpath resources by //kmp/src/businessTest/kotlin:wiring_androidapp_sources_as_resources

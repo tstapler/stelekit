@@ -428,6 +428,8 @@ maven.install(
         "androidx.work:work-testing:2.9.1",
         "androidx.arch.core:core-testing:2.2.0",
         "androidx.glance:glance-appwidget-testing:1.1.1",
+        "androidx.car.app:app:1.7.0",
+        "androidx.car.app:app-testing:1.7.0",
 
         # ── Jetpack Compose (Android) ─────────────────────────────────────────
         # Pinned at 1.10.5 to match the AndroidX Compose version that JetBrains
