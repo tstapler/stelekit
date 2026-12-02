@@ -46,8 +46,9 @@ genrule(
     cmd = """
 v=$$(tr -d 'v\n ' < $(location //:version.txt))
 IFS=. read major minor patch <<EOF
-$$v
+$${v%%-*}
 EOF
+minor=$${minor:-0}; patch=$${patch:-0}
 code=$$((major * 1000000 + minor * 1000 + patch))
 [ "$$code" -ge 2 ] || code=2
 sed -e 's#<manifest #<manifest package="dev.stapler.stelekit" android:versionCode="'$$code'" android:versionName="'$$v'" #' -e '0,/<uses-permission/s##<uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />\\n    <uses-permission#' $(location src/main/AndroidManifest.xml) > $@

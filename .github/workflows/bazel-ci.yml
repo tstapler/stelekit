@@ -276,7 +276,6 @@ jobs:
             mem-sampler --out ci-mem-head/metrics.json --label android-build -- \
               bash -c 'set -o pipefail; bazel build //kmp:android_app --config=android --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-build.log"'
 
-      # Main saves its numbers; PRs diff against the latest main run. Advisory only.
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -284,6 +283,7 @@ jobs:
           path: bazel-bin/androidApp/android_app.apk
           retention-days: 7
 
+      # Main saves its numbers; PRs diff against the latest main run. Advisory only.
       - name: Report CI memory
         if: always()
         uses: tstapler/gha-actions/mem-sampler/report@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
