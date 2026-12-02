@@ -226,46 +226,56 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          packages: "platform-tools"
+
+      - name: Install host tools required by aar_import
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
 
       - name: Decode keystore
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
           if [ -n "$ANDROID_KEYSTORE" ]; then
-            echo "$ANDROID_KEYSTORE" | base64 --decode > /tmp/release.keystore
-            echo "ANDROID_KEYSTORE_PATH=/tmp/release.keystore" >> $GITHUB_ENV
+            echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
           fi
 
-      - name: Build and sign release APK
+      - name: Build release APK
         env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: |
+          bazel build //androidApp:android_app --config=android -c opt \
+            --define=app_version="${VERSION#v}" --define=git_commit="$GITHUB_SHA"
+
+      - name: Sign and rename APK
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          # lintVitalAnalyzeRelease and D8 desugar exhaust the 512m default Metaspace.
-          # Override gradle.properties jvmargs: reduce heap pre-alloc (no warm daemon),
-          # double Metaspace to 1g to prevent intermittent OOM on CI runners.
-          GRADLE_OPTS: >-
-            -Xms2g -Xmx4g
-            -XX:MaxMetaspaceSize=1g
-            -XX:ReservedCodeCacheSize=512m
-            -Dfile.encoding=UTF-8
         run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :androidApp:assembleRelease --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
-
-      - name: Rename APK with version
-        run: |
-          APK=$(find androidApp/build/outputs/apk/release -name "*.apk" | head -1)
-          mv "$APK" "androidApp/build/outputs/apk/release/SteleKit-${{ needs.resolve-version.outputs.version }}-android.apk"
+          mkdir -p release-apk
+          scripts/ci/sign-android-release.sh bazel-bin/androidApp/android_app.apk \
+            "release-apk/SteleKit-${VERSION}-android.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: androidApp/build/outputs/apk/release/SteleKit-*.apk
+          path: release-apk/SteleKit-*.apk
           retention-days: 30
 
   # ── Desktop: Linux ─────────────────────────────────────────────────────────

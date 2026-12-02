@@ -35,6 +35,7 @@ genrule(
     cmd = "sed 's|<manifest |<manifest package=\"dev.stapler.stelekit.app\" |' $< > $@",
 )
 
+# --define=app_version=X.Y.Z overrides version.txt (release builds from a tag or workflow_dispatch input).
 # versionCode = major*1_000_000 + minor*1_000 + patch, at least 2 (androidApp/build.gradle.kts).
 genrule(
     name = "app_manifest",
@@ -44,7 +45,9 @@ genrule(
     ],
     outs = ["generated/app/AndroidManifest.xml"],
     cmd = """
-v=$$(tr -d 'v\n ' < $(location //:version.txt))
+v='$(app_version)'
+[ -n "$$v" ] || v=$$(tr -d 'v\n ' < $(location //:version.txt))
+v=$${v#v}
 IFS=. read major minor patch <<EOF
 $${v%%-*}
 EOF

@@ -153,9 +153,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # ── Gradle Android release path ───────────────────────────────────────────
-  # release.yml still ships the APK from Gradle; Bazel builds and tests the app (bazel-ci.yml) but
-  # cannot catch a break in androidApp/build.gradle.kts. Delete when the release APK is built by Bazel.
+  # ── Gradle Android build ──────────────────────────────────────────────────
+  # release.yml builds the APK with Bazel now; android-smoke (connectedDebugAndroidTest) and the
+  # benchmark variant still need androidApp/build.gradle.kts. Delete when the smoke tests move to Bazel.
   android:
     name: Android (Gradle build)
     needs: changes
