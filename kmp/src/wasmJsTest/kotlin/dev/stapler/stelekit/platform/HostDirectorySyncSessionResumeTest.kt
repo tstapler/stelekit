@@ -352,6 +352,23 @@ class HostDirectorySyncSessionResumeTest {
     }
 
     @Test
+    fun mountedReconnect_rejectsWrongGraphBeforeBrowserRequest() = runTest {
+        withContext(Dispatchers.Default) {
+            val sync = newSync("current", FakeCacheAccess(), this)
+            val handle = deniedRecoveryHandle()
+            sync.lookupPersistedHandle = { handle to "/current" }
+            sync.reconnectHostDirectory("current")
+            assertNull(sync.beginHostDirectoryAccessRequest("previous"))
+            assertFalse(recoveryRequestInvoked())
+            val request = assertNotNull(sync.beginHostDirectoryAccessRequest("current"))
+            assertTrue(recoveryRequestInvoked())
+            assertEquals(HostAccessState.Denied, sync.completeHostDirectoryAccessRequest(request))
+            assertNull(sync.hostDirHandle)
+            sync.close()
+        }
+    }
+
+    @Test
     fun recoveryRequest_callsBrowserSynchronously_andRequiresConfirmedGrant() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         val handle = deniedRecoveryHandle()

@@ -16,6 +16,18 @@ function inlineJs(file, name) {
   assert.ok(single, `Missing inline JS in ${name}`);
   return JSON.parse(single[1]);
 }
+test('mounted folder reconnect starts the graph-bound native request before launching completion', () => {
+  const main = source('browser/Main.kt');
+  const callback = main.split('onReconnectHostDirectory = {')[1]?.split('onContinueWithoutHostDirectory =')[0];
+  assert.ok(callback);
+  const begin = callback.indexOf('beginHostDirectoryAccessRequest(opfsFileSystem.currentGraphId())');
+  const launch = callback.indexOf('scope.launch');
+  assert.ok(begin >= 0 && launch > begin);
+  assert.ok(callback.includes('completeHostDirectoryAccessRequest(request)'));
+  assert.ok(callback.includes('showReconnectUnavailable()'));
+  assert.ok(!callback.includes('requestHostDirectoryAccess('));
+});
+
 function harness(postError) {
   const listeners = new Map();
   const timers = new Set();
