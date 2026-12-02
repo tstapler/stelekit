@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.6](https://github.com/tstapler/stelekit/compare/v0.127.5...v0.127.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** warn instead of blocking boot when the linked folder can't be read ([#799](https://github.com/tstapler/stelekit/issues/799)) ([9cfd318](https://github.com/tstapler/stelekit/commit/9cfd318761ca91d404c2601b4a1d0f069a52cf4d))
+
 ## [0.127.5](https://github.com/tstapler/stelekit/compare/v0.127.4...v0.127.5) (2026-12-01)
 
 
