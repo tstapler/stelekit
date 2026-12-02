@@ -276,6 +276,13 @@ jobs:
             mem-sampler --out ci-mem-head/metrics.json --label android-build -- \
               bash -c 'set -o pipefail; bazel build //kmp:android_app --config=android --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-build.log"'
 
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: debug-apk
+          path: bazel-bin/androidApp/android_app.apk
+          retention-days: 7
+
       # Main saves its numbers; PRs diff against the latest main run. Advisory only.
       - name: Report CI memory
         if: always()
@@ -354,14 +361,14 @@ jobs:
           command: |
             set -o pipefail
             status=0
-            bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests \
+            bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests //androidApp:android_app_unit_tests \
               --config=android \
               --config=remote-cache \
               --test_output=errors \
               --experimental_ui_max_stdouterr_bytes=4194304 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-tests.log" || status=$?
             # The output can exceed the print limit and a retry overwrites test.log, so name the failures now.
             if [ "$status" -ne 0 ]; then
-              grep -aE '^[0-9]+\) ' bazel-testlogs/kmp/src/androidUnitTest/kotlin/android_unit_tests/test.log || true
+              grep -aE '^[0-9]+\) ' bazel-testlogs/kmp/src/androidUnitTest/kotlin/android_unit_tests/test.log bazel-testlogs/androidApp/android_app_unit_tests/test.log || true
             fi
             exit "$status"
 
@@ -371,6 +378,14 @@ jobs:
         with:
           name: bazel-android-unit-test-logs
           targets-dir: kmp
+          bazel-flags: --config=android
+
+      - name: Collect androidApp unit test logs
+        if: always()
+        uses: ./.github/actions/bazel-test-artifacts
+        with:
+          name: bazel-android-app-unit-test-logs
+          targets-dir: androidApp
           bazel-flags: --config=android
 
       - name: CI job report

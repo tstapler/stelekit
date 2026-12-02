@@ -21,6 +21,8 @@ are migrated (Epic 7).
 | `./gradlew installAndroid` | `bazel mobile-install //kmp:android_app --config=android` |
 | `./gradlew packageDistributionForCurrentOS` | _(Gradle only — see Future Epic D)_ |
 | `./gradlew testDebugUnitTest` | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |
+| `./gradlew :androidApp:testDebugUnitTest` | `bazel test //androidApp:android_app_unit_tests --config=android` |
+| `./gradlew :androidApp:assembleDebug` | `bazel build //androidApp:android_app --config=android` (the real app: `androidApp/src/main`, version from `version.txt`, `--define=git_commit=<sha>`) |
 | `./gradlew wasmJsBrowserDistribution` | `bazel build //kmp:web_app` |
 
 ```bash
@@ -58,7 +60,7 @@ scripts/jvm-display-check.sh -- bazel test //kmp:jvm_tests \
 # Treat any bare (non-wrapped) `bazel test //kmp:jvm_tests` UI-test failure as unverified rather
 # than a regression until the script confirms a real display was used.
 
-# Build Android APK (requires ANDROID_HOME to be set)
+# Build Android APK (requires ANDROID_HOME to be set); a new androidApp test class goes in AllAndroidAppUnitTests
 bazel build //kmp:android_app --config=android
 
 # Build web (WASM/JS) bundle — output: bazel-bin/kmp/web_dist.tar.gz
