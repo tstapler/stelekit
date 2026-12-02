@@ -39,8 +39,6 @@ import kotlinx.browser.window
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.MainScope
-import kotlinx.coroutines.TimeoutCancellationException
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.launch
 
@@ -164,9 +162,7 @@ internal suspend fun reconnectLinkedFolderAtBoot(
             },
         )
     },
-): HostAccessState = withTimeout(timeoutMs) {
-    sync.reconnectHostDirectory(graphId, reportStage)
-}
+): HostAccessState = sync.reconnectOrPrompt(graphId, timeoutMs, reportStage)
 
 @OptIn(ExperimentalComposeUiApi::class)
 fun main() {
@@ -276,13 +272,8 @@ fun main() {
         // preload → driver → ..." step ordering. A no-op (resolves to NotApplicable) for the vast
         // majority of users who have never connected a host directory.
         markBootStage("host-reconnecting")
-        val hostAccessState = try {
-            reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)
-        } catch (e: TimeoutCancellationException) {
-            // Timeouts are cancellation, so the startup CoroutineExceptionHandler will not render them.
-            showBootError()
-            return@launch
-        }
+        // An unreadable link or a timeout boots the graph with a "Reconnect folder" prompt; the saved link stays.
+        val hostAccessState = reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)
         markBootStage("host-reconnected")
         // Diagnostic: opfsGraphPath printed alongside hostGraphOpfsPath (logged by
         // HostDirectorySync.setHostAccessState) so a persisted-envelope mismatch between the two is

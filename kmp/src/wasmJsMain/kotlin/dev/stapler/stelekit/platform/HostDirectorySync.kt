@@ -1041,13 +1041,18 @@ internal class HostDirectorySync(
     }
 
     /**
-     * [reconnectHostDirectory] for a graph switch. Boot stops on an unreadable link; here a throw
-     * or a hang would stop the graph-registry collector, so both end in
-     * [HostAccessState.PromptNeeded]. That must be published: the UI's flow outlives this instance
-     * and still holds the previous graph's state.
+     * [reconnectHostDirectory] that never blocks the caller. An unreadable link or a hang past
+     * [timeoutMs] ends in [HostAccessState.PromptNeeded] (the "Reconnect folder" badge) and leaves the
+     * saved link untouched; at boot a throw would stop startup, and on a graph switch it would stop the
+     * graph-registry collector. The state is published because the UI's flow outlives this instance
+     * and may still hold the previous graph's state.
      */
-    suspend fun reconnectAfterGraphSwitch(graphId: String, timeoutMs: Long = 30_000): HostAccessState = try {
-        withTimeout(timeoutMs) { reconnectHostDirectory(graphId) }
+    suspend fun reconnectOrPrompt(
+        graphId: String,
+        timeoutMs: Long = 30_000,
+        reportStage: (HostReconnectStage) -> Unit = {},
+    ): HostAccessState = try {
+        withTimeout(timeoutMs) { reconnectHostDirectory(graphId, reportStage) }
     } catch (e: TimeoutCancellationException) {
         promptAfterFailedReconnect(graphId, e)
     } catch (e: CancellationException) {
