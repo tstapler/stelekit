@@ -195,17 +195,20 @@ test('stage rendering rejects unknown values and never overwrites safe boot refu
   assert.doesNotThrow(() => h.stage('filesystem-ready'));
 });
 
-test('linked-folder boot deadline propagates failure instead of opening a graph without its link', () => {
+test('linked-folder boot deadline degrades to a reconnect prompt instead of refusing to boot', () => {
   const main = source('browser/Main.kt');
   const boundary = main.split('internal suspend fun reconnectLinkedFolderAtBoot(')[1]?.split('@OptIn')[0];
   assert.ok(boundary, 'boot reconnect must have its own bounded boundary');
-  assert.match(boundary, /withTimeout\(timeoutMs\)/);
-  assert.match(boundary, /sync\.reconnectHostDirectory\(graphId, reportStage\)/);
-  assert.doesNotMatch(boundary, /runCatching|catch\s*\(/);
+  assert.match(boundary, /sync\.reconnectOrPrompt\(graphId, timeoutMs, reportStage\)/);
   assert.match(boundary, /HostReconnectStage\.SavedHandleLookup -> "host-saved-handle-lookup"/);
   assert.match(boundary, /HostReconnectStage\.FolderPermissionCheck -> "host-folder-permission-check"/);
-  // CancellationException (including timeout) does not reach CoroutineExceptionHandler.
-  assert.match(main, /catch \(e: TimeoutCancellationException\)\s*\{\s*(?:\/\/[^\n]*\n\s*)?showBootError\(\)\s*return@launch/);
+  const boot = main.split('markBootStage("host-reconnecting")')[1].split('markBootStage("host-reconnected")')[0];
+  assert.doesNotMatch(boot, /showBootError|return@launch/);
+  const sync = source('platform/HostDirectorySync.kt');
+  const prompt = sync.split('suspend fun reconnectOrPrompt(')[1].split('private fun promptAfterFailedReconnect')[0];
+  assert.match(prompt, /withTimeout\(timeoutMs\)/);
+  assert.match(prompt, /catch \(e: TimeoutCancellationException\)\s*\{\s*promptAfterFailedReconnect/);
+  assert.match(prompt, /catch \(e: Throwable\)\s*\{\s*promptAfterFailedReconnect/);
   const lookup = source('platform/HostDirectorySync.kt').split('private suspend fun defaultLookupPersistedHandle')[1].split('internal var lookupPersistedHandle')[0];
   assert.doesNotMatch(lookup, /catch \(e: Throwable\)[\s\S]*?\n\s*null/);
 });
@@ -256,7 +259,7 @@ test('startup stage markers bracket awaited work in normal and ephemeral boot pa
   bracket(normal, 'credential-migration', 'migrateLegacyGitCredential(graphId)', 'credential-migrated');
   bracket(normal, 'filesystem-loading', 'opfsFileSystem.preload(opfsGraphPath)', 'filesystem-ready');
   bracket(ephemeral, 'filesystem-loading', 'fileSystem.preload(graphPath)', 'filesystem-ready');
-  assert.match(normal, /markBootStage\("host-reconnecting"\)\s*val hostAccessState = try \{\s*reconnectLinkedFolderAtBoot\(opfsFileSystem.hostDirectorySync, graphId\)[\s\S]*?return@launch\s*\}\s*markBootStage\("host-reconnected"\)/);
+  assert.match(normal, /markBootStage\("host-reconnecting"\)\s*(?:\/\/[^\n]*\n\s*)*val hostAccessState = reconnectLinkedFolderAtBoot\(opfsFileSystem.hostDirectorySync, graphId\)\s*markBootStage\("host-reconnected"\)/);
   bracket(normal, 'database-opening', 'driverFactory.createDriverAsync(graphId)', 'database-ready');
   bracket(ephemeral, 'database-opening', 'driverFactory.createEphemeralDriverAsync()', 'database-ready');
 });

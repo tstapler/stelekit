@@ -6,7 +6,6 @@ package dev.stapler.stelekit.platform
 import dev.stapler.stelekit.browser.reconnectLinkedFolderAtBoot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -20,7 +19,6 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.test.Test
-import kotlin.test.assertFailsWith
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -173,22 +171,16 @@ class HostDirectorySyncSessionResumeTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         val pending = CompletableDeferred<Pair<JsAny, String>?>()
         sync.lookupPersistedHandle = { pending.await() }
-        var timedOut = false
-        val boot = launch {
-            try {
-                reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100)
-            } catch (_: TimeoutCancellationException) {
-                timedOut = true
-            }
-        }
+        var result: HostAccessState? = null
+        val boot = launch { result = reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100) }
         advanceUntilIdle()
-        assertTrue(timedOut)
+        assertEquals(HostAccessState.PromptNeeded, result)
         pending.complete(fakeHandleWithPermissionResult("granted") to "/stelekit/g")
         runCurrent()
         boot.join()
         assertNull(sync.hostDirHandle)
         assertNull(sync.hostGraphOpfsPath)
-        assertEquals(HostAccessState.NotApplicable, sync.hostAccessStateFlow.value)
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
     }
 
     @Test
@@ -197,16 +189,10 @@ class HostDirectorySyncSessionResumeTest {
         val handle = pendingPermissionHandle()
         sync.lookupPersistedHandle = { handle to "/stelekit/g" }
         val stages = mutableListOf<HostReconnectStage>()
-        var timedOut = false
-        val boot = launch {
-            try {
-                reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100, reportStage = { stages.add(it) })
-            } catch (_: TimeoutCancellationException) {
-                timedOut = true
-            }
-        }
+        var result: HostAccessState? = null
+        val boot = launch { result = reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100, reportStage = { stages.add(it) }) }
         advanceUntilIdle()
-        assertTrue(timedOut)
+        assertEquals(HostAccessState.PromptNeeded, result)
         assertEquals(listOf(HostReconnectStage.SavedHandleLookup, HostReconnectStage.FolderPermissionCheck), stages)
         resolveLatePermission()
         flushPromiseJobs().await<JsAny?>()
@@ -214,7 +200,7 @@ class HostDirectorySyncSessionResumeTest {
         boot.join()
         assertNull(sync.hostDirHandle)
         assertNull(sync.hostGraphOpfsPath)
-        assertEquals(HostAccessState.NotApplicable, sync.hostAccessStateFlow.value)
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
     }
 
     @Test
@@ -243,10 +229,11 @@ class HostDirectorySyncSessionResumeTest {
     }
 
     @Test
-    fun bootReconnect_propagatesLookupFailure_withoutDetachingSavedLink() = runTest {
+    fun bootReconnect_promptsInsteadOfFailing_whenSavedLinkUnreadable() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         sync.lookupPersistedHandle = { error("Saved link unreadable") }
-        assertFailsWith<IllegalStateException> { reconnectLinkedFolderAtBoot(sync, "g") }
+        assertEquals(HostAccessState.PromptNeeded, reconnectLinkedFolderAtBoot(sync, "g"))
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
         assertNull(sync.hostDirHandle)
     }
 
@@ -275,22 +262,22 @@ class HostDirectorySyncSessionResumeTest {
     }
 
     @Test
-    fun reconnectAfterGraphSwitch_givesUpOnAHungLookup() = runTest {
+    fun reconnectOrPrompt_givesUpOnAHungLookup() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
-        assertEquals(HostAccessState.PromptNeeded, sync.reconnectAfterGraphSwitch("g", timeoutMs = 100))
+        assertEquals(HostAccessState.PromptNeeded, sync.reconnectOrPrompt("g", timeoutMs = 100))
         assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
         assertNull(sync.hostDirHandle)
     }
 
     // On the real clock: virtual time would fire the timeout while the manual connect is in flight.
     @Test
-    fun reconnectAfterGraphSwitch_lateTimeoutKeepsAConnectionMadeMeanwhile() = runTest {
+    fun reconnectOrPrompt_lateTimeoutKeepsAConnectionMadeMeanwhile() = runTest {
         val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val sync = newSync("g", FakeCacheAccess(), testScope)
         sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
         withContext(Dispatchers.Default) {
-            val switching = async { sync.reconnectAfterGraphSwitch("g", timeoutMs = 2_000) }
+            val switching = async { sync.reconnectOrPrompt("g", timeoutMs = 2_000) }
             delay(100)
             val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
             sync.lookupPersistedHandle = { handle to "/stelekit/g" }
