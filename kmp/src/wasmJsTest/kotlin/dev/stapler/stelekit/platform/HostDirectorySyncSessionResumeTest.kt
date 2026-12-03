@@ -358,7 +358,7 @@ class HostDirectorySyncSessionResumeTest {
             val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
             val previous = stubSessionResumePicker(handle)
             try {
-                assertNotNull(sync.connectHostDirectory("connected", "/stelekit/connected"))
+                assertEquals(HostAccessState.Granted, sync.connectHostDirectory("/stelekit/connected"))
                 assertNull(sync.beginHostDirectoryAccessRequest("other"))
                 val request = assertNotNull(sync.beginHostDirectoryAccessRequest("connected"))
                 assertTrue(request.handle === handle)
