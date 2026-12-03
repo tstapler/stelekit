@@ -597,6 +597,9 @@ register_toolchains("//:detekt_toolchain")
 # the rules_android default so it wins toolchain resolution for aar_import).
 register_toolchains("//:stelekit_android_toolchain")
 
+# Placeholder cc toolchains for android/arm64, armv7 and x86_64 (see toolchains/android_abi_stub/BUILD.bazel).
+register_toolchains("//toolchains/android_abi_stub:arm64_toolchain", "//toolchains/android_abi_stub:armv7_toolchain", "//toolchains/android_abi_stub:x86_64_toolchain")
+
 ###############################################################################
 # Rust (native libsql JNI driver)
 ###############################################################################

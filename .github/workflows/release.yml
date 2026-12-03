@@ -52,12 +52,14 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
     steps:
       - id: ver
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          if [ -n "${{ needs.release-please.outputs.tag_name }}" ]; then
-            echo "version=${{ needs.release-please.outputs.tag_name }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
-          fi
+          # Via env, not spliced into the script (template injection).
+          version=${TAG_NAME:-$INPUT_VERSION}
+          [[ "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Unexpected version '$version'"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # ── CI proof check ─────────────────────────────────────────────────────────
   # Decides whether the safety gate below may be skipped. Skips only when a
@@ -215,6 +217,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [resolve-version]
     if: always() && needs.resolve-version.result == 'success'
+    timeout-minutes: 125
     permissions:
       contents: read
 
@@ -226,46 +229,72 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          packages: "platform-tools"
+
+      - name: Install host tools required by aar_import
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
 
       - name: Decode keystore
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE" ]; then
-            echo "$ANDROID_KEYSTORE" | base64 --decode > /tmp/release.keystore
-            echo "ANDROID_KEYSTORE_PATH=/tmp/release.keystore" >> $GITHUB_ENV
-          fi
+          # Fail before the long build: a release without the keystore would be debug-signed.
+          [ -n "$ANDROID_KEYSTORE" ] || { echo "::error::ANDROID_KEYSTORE secret is empty"; exit 1; }
+          echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          [ -s "$RUNNER_TEMP/release.keystore" ] || { echo "::error::ANDROID_KEYSTORE did not decode"; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
-      - name: Build and sign release APK
+      - name: Build release APK
+        # Retry absorbs transient external-repository fetch failures (see bazel-ci.yml's bazel-android job).
+        # All three ABIs (stub cc toolchains: toolchains/android_abi_stub); a plain build packages only the host CPU's x86_64 libraries.
+        uses: nick-fields/retry@v3
         env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        with:
+          timeout_minutes: 55
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            bazel build //androidApp:android_app --config=android \
+              --android_platforms=@rules_android//:arm64-v8a,@rules_android//:armeabi-v7a,@rules_android//:x86_64 \
+              --define=app_version="${VERSION#v}" --define=git_commit="$GITHUB_SHA"
+
+      - name: Check native libraries
+        run: |
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            unzip -l bazel-bin/androidApp/android_app.apk | grep -q "lib/$abi/.*\.so" \
+              || { echo "::error::APK has no $abi native libraries"; exit 1; }
+          done
+
+      - name: Sign and rename APK
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          # lintVitalAnalyzeRelease and D8 desugar exhaust the 512m default Metaspace.
-          # Override gradle.properties jvmargs: reduce heap pre-alloc (no warm daemon),
-          # double Metaspace to 1g to prevent intermittent OOM on CI runners.
-          GRADLE_OPTS: >-
-            -Xms2g -Xmx4g
-            -XX:MaxMetaspaceSize=1g
-            -XX:ReservedCodeCacheSize=512m
-            -Dfile.encoding=UTF-8
         run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :androidApp:assembleRelease --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
-
-      - name: Rename APK with version
-        run: |
-          APK=$(find androidApp/build/outputs/apk/release -name "*.apk" | head -1)
-          mv "$APK" "androidApp/build/outputs/apk/release/SteleKit-${{ needs.resolve-version.outputs.version }}-android.apk"
+          mkdir -p release-apk
+          scripts/ci/sign-android-release.sh bazel-bin/androidApp/android_app.apk \
+            "release-apk/SteleKit-${VERSION}-android.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: androidApp/build/outputs/apk/release/SteleKit-*.apk
+          path: release-apk/SteleKit-*.apk
           retention-days: 30
 
   # ── Desktop: Linux ─────────────────────────────────────────────────────────
