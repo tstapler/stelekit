@@ -5,6 +5,7 @@ package dev.stapler.stelekit.jobs.schedule
 
 import android.content.Context
 import androidx.work.Configuration
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
@@ -259,8 +260,23 @@ class WorkManagerTaskSchedulerPauseResumeTest {
         assertEquals(WorkInfo.State.CANCELLED, h.infos(name).single().state)
     }
 
-    private suspend fun enqueueModelDownload(): String {
+    @Test
+    fun cancelAll_should_cancelUntaggedPreUpgradeDownload_When_ScopeIsAppWide() = runTest {
+        registerModelDownload()
+        val name = ModelDownloadTask.KEY.workName()
+        val untagged = OneTimeWorkRequestBuilder<GitSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+            .build()
+        h.wm.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.KEEP, untagged).result.get()
+        scheduler.cancelAll(ModelDownloadTask.KEY.scope)
+        assertEquals(WorkInfo.State.CANCELLED, h.infos(name).single().state)
+    }
+
+    private fun registerModelDownload() =
         registry.register(ModelDownloadTask.KIND, ModelDownloadTask.spec) { _, _ -> TaskRunResult.Success }
+
+    private suspend fun enqueueModelDownload(): String {
+        registerModelDownload()
         // The default network constraint is unmet under the test driver, so the work stays queued.
         scheduler.runOnce(ModelDownloadTask.KEY, ModelDownloadTask.spec.defaultConfig.constraints, OneShotConflict.Keep)
         val name = ModelDownloadTask.KEY.workName()

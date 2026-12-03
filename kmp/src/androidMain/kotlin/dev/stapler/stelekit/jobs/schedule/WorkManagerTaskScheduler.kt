@@ -235,13 +235,14 @@ class WorkManagerTaskScheduler(
     }
 
     /**
-     * Untagged pre-upgrade git work and every registered periodic kind: keys that may exist without a tag.
-     * One-shot kinds are excluded because `model-download`'s work name ignores the scope, so guessing its key
-     * for a graph would cancel the app-wide download; tagged and paused keys are still found by [keysInScope].
+     * Keys that may exist without a tag: git work, periodic kinds, and for the app-wide scope every kind.
+     * A graph scope skips one-shot kinds because `model-download`'s work name ignores the scope, so guessing
+     * its key would cancel the shared download.
      */
-    private fun defaultKeys(scope: TaskScope): List<TaskKey> =
-        (registry.kinds().filter { registry.specFor(it)?.shape is TaskShape.Periodic } + GIT_SYNC)
-            .map { TaskKey(it, scope) }
+    private fun defaultKeys(scope: TaskScope): List<TaskKey> {
+        val kinds = registry.kinds().filter { scope.value.isEmpty() || registry.specFor(it)?.shape is TaskShape.Periodic }
+        return (kinds + GIT_SYNC).map { TaskKey(it, scope) }
+    }
 
     private fun cancelUnique(key: TaskKey) {
         workManagerOrNull(context)?.cancelUniqueWork(key.workName())
