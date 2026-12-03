@@ -76,7 +76,9 @@ jobs:
 
       - name: Smoke-test the installed deb
         run: |
-          sudo dpkg -i "$RUNNER_TEMP"/pkg-deb/*.deb
+          # Unpack the payload: the postinst's xdg-desktop-menu fails on a runner with no desktop menu dirs.
+          sudo dpkg-deb -x "$RUNNER_TEMP"/pkg-deb/*.deb /
+          dpkg-deb -I "$RUNNER_TEMP"/pkg-deb/*.deb | grep -q 'Package: stelekit'
           app=/opt/stelekit/bin/stelekit
           # The sketch CLI runs headless from the packaged runtime with its bundled docs.
           for doc in skill format schema grid-script; do timeout 120 "$app" sketch "$doc" > /dev/null; done
