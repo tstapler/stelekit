@@ -71,14 +71,15 @@ jobs:
           command: |
             for type in deb rpm app-image; do
               rm -rf "$RUNNER_TEMP/pkg-$type"
-              bazel run --config=remote-cache //kmp:package_desktop -- --type "$type" --version 0.0.1 --out "$RUNNER_TEMP/pkg-$type"
+              bazel run --config=remote-cache //kmp:package_desktop -- --type "$type" --version 0.0.1 --commit "$(git rev-parse --short=8 HEAD)" --out "$RUNNER_TEMP/pkg-$type"
             done
 
       - name: Smoke-test the installed deb
         run: |
           # Unpack the payload: the postinst's xdg-desktop-menu fails on a runner with no desktop menu dirs.
           sudo dpkg-deb -x "$RUNNER_TEMP"/pkg-deb/*.deb /
-          dpkg-deb -I "$RUNNER_TEMP"/pkg-deb/*.deb | grep -q 'Package: stelekit'
+          dpkg-deb -I "$RUNNER_TEMP"/pkg-deb/*.deb > "$RUNNER_TEMP/deb-info.txt"
+          grep -q 'Package: stelekit' "$RUNNER_TEMP/deb-info.txt"
           app=/opt/stelekit/bin/stelekit
           # The sketch CLI runs headless from the packaged runtime with its bundled docs.
           for doc in skill format schema grid-script; do timeout 120 "$app" sketch "$doc" > /dev/null; done
@@ -100,7 +101,8 @@ jobs:
 
       - name: Check the rpm contents
         run: |
-          rpm -qpi "$RUNNER_TEMP"/pkg-rpm/*.rpm | grep -q '^Name *: *stelekit'
+          rpm -qpi "$RUNNER_TEMP"/pkg-rpm/*.rpm > "$RUNNER_TEMP/rpm-info.txt"
+          grep -q '^Name *: *stelekit' "$RUNNER_TEMP/rpm-info.txt"
           mkdir "$RUNNER_TEMP/rpm-x" && cd "$RUNNER_TEMP/rpm-x"
           rpm2cpio "$RUNNER_TEMP"/pkg-rpm/*.rpm | cpio -idm --quiet
           test -x opt/stelekit/bin/stelekit

@@ -40,8 +40,10 @@ cp "$jar" "$work/input/stelekit.jar"
 
 # Runtime image modules: what the fat jar needs (jdeps warns about split packages on stdout, so keep only the
 # last line and drop JDK-internal modules jlink cannot resolve), plus the ones found only by reflection/ServiceLoader.
-mods=$("$jdeps" --multi-release 21 --ignore-missing-deps --print-module-deps "$work/input/stelekit.jar" 2>/dev/null | tail -1 \
-  | tr ',' '\n' | grep -v '^jdk\.internal\.' | paste -sd, -)
+detected=$("$jdeps" --multi-release 21 --ignore-missing-deps --print-module-deps "$work/input/stelekit.jar" 2>"$work/jdeps.err" | tail -1) \
+  || { cat "$work/jdeps.err" >&2; echo "jdeps failed (needs a JDK 21+)" >&2; exit 1; }
+mods=$(printf '%s' "$detected" | tr ',' '\n' | grep -v '^jdk\.internal\.' | paste -sd, -)
+[ -n "$mods" ] || { echo "jdeps found no modules" >&2; exit 1; }
 mods="$mods,java.sql,java.logging,java.management,java.net.http,java.xml,jdk.unsupported,jdk.crypto.ec,jdk.zipfs"
 
 args=(
