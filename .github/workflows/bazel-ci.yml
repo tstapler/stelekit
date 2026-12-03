@@ -39,7 +39,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -65,13 +65,13 @@ jobs:
       - name: Build deb, rpm and app image
         uses: nick-fields/retry@v3
         with:
-          timeout_minutes: 55
+          timeout_minutes: 40
           max_attempts: 2
           retry_wait_seconds: 30
           command: |
-            set -o pipefail
             for type in deb rpm app-image; do
-              bazel run //kmp:package_desktop -- --type "$type" --version 0.0.1 --out "$RUNNER_TEMP/pkg-$type"
+              rm -rf "$RUNNER_TEMP/pkg-$type"
+              bazel run --config=remote-cache //kmp:package_desktop -- --type "$type" --version 0.0.1 --out "$RUNNER_TEMP/pkg-$type"
             done
 
       - name: Smoke-test the installed deb
@@ -87,17 +87,30 @@ jobs:
           test -s "$RUNNER_TEMP/s.png"
           # One classpath entry: jpackage's launcher overflows its argv buffer with ~130 jars.
           test "$(grep -c '^app\.classpath=' /opt/stelekit/lib/app/stelekit.cfg)" -eq 1
-          # The window opens and stays up.
-          Xvfb :99 -screen 0 1280x720x24 &
-          sleep 2
-          DISPLAY=:99 "$app" > "$RUNNER_TEMP/gui.log" 2>&1 &
-          pid=$!
-          sleep 20
-          kill -0 "$pid" || { cat "$RUNNER_TEMP/gui.log"; echo "::error::app exited within 20s"; exit 1; }
-          kill "$pid"
+          # The window opens, stays up, and logs no class-loading failure (a missing runtime module shows up here).
+          # shellcheck disable=SC2016  # the inner shell expands these
+          xvfb-run --auto-servernum bash -c '
+            "$0" > "$RUNNER_TEMP/gui.log" 2>&1 & pid=$!
+            sleep 20
+            kill -0 "$pid" || { cat "$RUNNER_TEMP/gui.log"; echo "::error::app exited within 20s"; exit 1; }
+            kill "$pid"
+            if grep -E "NoClassDefFoundError|ClassNotFoundException|UnsatisfiedLinkError|Exception in thread" "$RUNNER_TEMP/gui.log"; then
+              echo "::error::app logged a startup failure"; exit 1
+            fi' "$app"
 
       - name: Check the rpm contents
-        run: rpm -qpl "$RUNNER_TEMP"/pkg-rpm/*.rpm | grep -q 'bin/stelekit$'
+        run: |
+          rpm -qpi "$RUNNER_TEMP"/pkg-rpm/*.rpm | grep -q '^Name *: *stelekit'
+          mkdir "$RUNNER_TEMP/rpm-x" && cd "$RUNNER_TEMP/rpm-x"
+          rpm2cpio "$RUNNER_TEMP"/pkg-rpm/*.rpm | cpio -idm --quiet
+          test -x opt/stelekit/bin/stelekit
+          test -s opt/stelekit/lib/app/stelekit.cfg
+          test -x opt/stelekit/lib/runtime/bin/java
+
+      - name: Check the app image
+        run: |
+          test -x "$RUNNER_TEMP/pkg-app-image/stelekit/bin/stelekit"
+          test -s "$RUNNER_TEMP/pkg-app-image/stelekit/lib/app/stelekit.cfg"
 
   # ── JVM / Desktop tests ────────────────────────────────────────────────────
   bazel-jvm:

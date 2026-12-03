@@ -59,4 +59,4 @@ case "$type" in
   msi) args+=(--win-menu --win-shortcut --win-dir-chooser) ;;
 esac
 
-exec "$jpackage" "${args[@]}"
+"$jpackage" "${args[@]}"
