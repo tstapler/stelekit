@@ -52,12 +52,14 @@ jobs:
       version: ${{ steps.ver.outputs.version }}
     steps:
       - id: ver
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
+          INPUT_VERSION: ${{ github.event.inputs.version }}
         run: |
-          if [ -n "${{ needs.release-please.outputs.tag_name }}" ]; then
-            echo "version=${{ needs.release-please.outputs.tag_name }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "version=${{ github.event.inputs.version }}" >> "$GITHUB_OUTPUT"
-          fi
+          # Via env, not spliced into the script (template injection).
+          version=${TAG_NAME:-$INPUT_VERSION}
+          [[ "$version" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Unexpected version '$version'"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   # ── CI proof check ─────────────────────────────────────────────────────────
   # Decides whether the safety gate below may be skipped. Skips only when a
@@ -250,17 +252,11 @@ jobs:
         env:
           ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE" ]; then
-            echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
-          fi
-
-      - name: Validate version
-        env:
-          VERSION: ${{ needs.resolve-version.outputs.version }}
-        run: |
-          # The version reaches a genrule shell command; refuse anything that is not a plain semver tag.
-          [[ "$VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::Unexpected version '$VERSION'"; exit 1; }
+          # Fail before the long build: a release without the keystore would be debug-signed.
+          [ -n "$ANDROID_KEYSTORE" ] || { echo "::error::ANDROID_KEYSTORE secret is empty"; exit 1; }
+          echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
+          [ -s "$RUNNER_TEMP/release.keystore" ] || { echo "::error::ANDROID_KEYSTORE did not decode"; exit 1; }
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
 
       - name: Build release APK
         # Retry absorbs transient external-repository fetch failures (see bazel-ci.yml's bazel-android job).
