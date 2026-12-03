@@ -23,6 +23,7 @@ startup --max_idle_secs=1800
 
 # Commit shown in the web build's Settings; release builds override it.
 build --define=git_commit=dev
+build --define=app_version=
 
 # ── JVM toolchain ─────────────────────────────────────────────────────────────
 build --java_runtime_version=21
