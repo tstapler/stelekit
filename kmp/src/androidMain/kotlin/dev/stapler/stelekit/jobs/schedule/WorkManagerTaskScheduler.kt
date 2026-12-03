@@ -234,9 +234,14 @@ class WorkManagerTaskScheduler(
         return (tagged + defaultKeys(scope) + pausedKeys.filter { it.scope == scope }).toSet()
     }
 
-    /** Untagged pre-upgrade git work and every registered kind: keys that may exist without a tag. */
+    /**
+     * Untagged pre-upgrade git work and every registered periodic kind: keys that may exist without a tag.
+     * One-shot kinds are excluded because `model-download`'s work name ignores the scope, so guessing its key
+     * for a graph would cancel the app-wide download; tagged and paused keys are still found by [keysInScope].
+     */
     private fun defaultKeys(scope: TaskScope): List<TaskKey> =
-        (registry.kinds() + GIT_SYNC).map { TaskKey(it, scope) }
+        (registry.kinds().filter { registry.specFor(it)?.shape is TaskShape.Periodic } + GIT_SYNC)
+            .map { TaskKey(it, scope) }
 
     private fun cancelUnique(key: TaskKey) {
         workManagerOrNull(context)?.cancelUniqueWork(key.workName())
