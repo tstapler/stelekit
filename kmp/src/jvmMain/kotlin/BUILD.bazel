@@ -7,6 +7,7 @@ resolution under Bazel. Gradle does the same by combining all three source sets
 into one kotlinc invocation when targeting JVM.
 """
 
+load("@rules_java//java:defs.bzl", "java_binary")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library")
 load("//kmp:modules.bzl", "kmp_umbrella_library")
 
@@ -93,6 +94,15 @@ kt_jvm_binary(
     ],
     main_class = "dev.stapler.stelekit.desktop.MainKt",
     visibility = ["//visibility:public"],
+    runtime_deps = [":jvm_main_lib"],
+)
+
+# Same entry point as desktop_app, as a java_binary so `desktop_app_fat_deploy.jar` (the single fat jar jpackage
+# packages; one classpath entry also avoids the launcher's classpath-buffer overflow) is a declared output.
+java_binary(
+    name = "desktop_app_fat",
+    main_class = "dev.stapler.stelekit.desktop.MainKt",
+    visibility = ["//kmp:__pkg__"],
     runtime_deps = [":jvm_main_lib"],
 )
 

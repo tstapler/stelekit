@@ -33,6 +33,70 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci/changed-paths.py --base "$BASE_SHA"
 
+  # ── Desktop installers (jpackage, kmp/package-desktop.sh) ──────────────────
+  bazel-desktop-package:
+    name: Bazel desktop installers
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build deb, rpm and app image
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 55
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            set -o pipefail
+            for type in deb rpm app-image; do
+              bazel run //kmp:package_desktop -- --type "$type" --version 0.0.1 --out "$RUNNER_TEMP/pkg-$type"
+            done
+
+      - name: Smoke-test the installed deb
+        run: |
+          sudo dpkg -i "$RUNNER_TEMP"/pkg-deb/*.deb
+          app=/opt/stelekit/bin/stelekit
+          # The sketch CLI runs headless from the packaged runtime with its bundled docs.
+          for doc in skill format schema grid-script; do timeout 120 "$app" sketch "$doc" > /dev/null; done
+          timeout 120 "$app" sketch build docs/reference/sketch-examples/room.spec.json \
+            --out "$RUNNER_TEMP/s.v2.json" --render "$RUNNER_TEMP/s.png"
+          test -s "$RUNNER_TEMP/s.png"
+          # One classpath entry: jpackage's launcher overflows its argv buffer with ~130 jars.
+          test "$(grep -c '^app\.classpath=' /opt/stelekit/lib/app/stelekit.cfg)" -eq 1
+          # The window opens and stays up.
+          Xvfb :99 -screen 0 1280x720x24 &
+          sleep 2
+          DISPLAY=:99 "$app" > "$RUNNER_TEMP/gui.log" 2>&1 &
+          pid=$!
+          sleep 20
+          kill -0 "$pid" || { cat "$RUNNER_TEMP/gui.log"; echo "::error::app exited within 20s"; exit 1; }
+          kill "$pid"
+
+      - name: Check the rpm contents
+        run: rpm -qpl "$RUNNER_TEMP"/pkg-rpm/*.rpm | grep -q 'bin/stelekit$'
+
   # ── JVM / Desktop tests ────────────────────────────────────────────────────
   bazel-jvm:
     name: Bazel JVM tests

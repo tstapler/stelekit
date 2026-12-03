@@ -1,6 +1,8 @@
 load("@rules_java//java:defs.bzl", "java_library")
 
 # icon.png as a classpath resource so painterResource("icons/icon.png") resolves at runtime.
+exports_files(["icon.png"], visibility = ["//kmp:__pkg__"])
+
 java_library(
     name = "icon_resource",
     resources = ["icon.png"],
