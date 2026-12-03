@@ -134,7 +134,7 @@ internal fun renderBootRefusal(retryAvailable: Boolean) {
 internal fun showBootError() {
     jsRenderBootRefusal(
         heading = "SteleKit couldn’t start",
-        message = "Browser storage or a linked folder could not be opened. Your saved graphs and folder links have not been removed. Reload to try again. If this continues, check browser storage settings and linked-folder access.",
+        message = "Browser storage could not be opened. Your saved graphs have not been removed. Reload to try again. If this continues, check your connection and browser storage settings.",
         waiting = "",
         action = "Reload",
         actionName = "Reload SteleKit to retry startup",

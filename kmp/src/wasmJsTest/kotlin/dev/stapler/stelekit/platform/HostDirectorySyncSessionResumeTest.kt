@@ -6,7 +6,6 @@ package dev.stapler.stelekit.platform
 import dev.stapler.stelekit.browser.reconnectLinkedFolderAtBoot
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
-import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.await
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -167,6 +166,13 @@ private fun flushPromiseJobs(): kotlin.js.Promise<JsAny?> = js("Promise.resolve(
  * `idbGetHandle`/`idbPutHandle`/`persistHostHandle` round-trip coverage itself lives in
  * `HostDirectorySyncHandleRetentionTest.kt`/`HostDirectoryInteropTest.kt`.
  */
+private fun stubSessionResumePicker(handle: JsAny): JsAny? = js("""(() => {
+    const previous = window.showDirectoryPicker;
+    window.showDirectoryPicker = () => Promise.resolve(handle);
+    return previous || null;
+})()""")
+private fun restoreSessionResumePicker(previous: JsAny?): Unit = js("window.showDirectoryPicker = previous")
+
 private fun pendingRecoveryHandle(): JsAny = js("""(() => {
     globalThis.__stelekitRecoveryResolve = null;
     return {queryPermission: () => Promise.resolve('prompt'),
@@ -190,22 +196,16 @@ class HostDirectorySyncSessionResumeTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         val pending = CompletableDeferred<Pair<JsAny, String>?>()
         sync.lookupPersistedHandle = { pending.await() }
-        var timedOut = false
-        val boot = launch {
-            try {
-                reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100)
-            } catch (_: TimeoutCancellationException) {
-                timedOut = true
-            }
-        }
+        var result: HostAccessState? = null
+        val boot = launch { result = reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100) }
         advanceUntilIdle()
-        assertTrue(timedOut)
+        assertEquals(HostAccessState.PromptNeeded, result)
         pending.complete(fakeHandleWithPermissionResult("granted") to "/stelekit/g")
         runCurrent()
         boot.join()
         assertNull(sync.hostDirHandle)
         assertNull(sync.hostGraphOpfsPath)
-        assertEquals(HostAccessState.NotApplicable, sync.hostAccessStateFlow.value)
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
     }
 
     private fun useVirtualPermissionTimeouts(sync: HostDirectorySync) {
@@ -352,9 +352,29 @@ class HostDirectorySyncSessionResumeTest {
     }
 
     @Test
+    fun connectHostDirectory_seedsCurrentGraphRecoveryRequest() = runTest {
+        withContext(Dispatchers.Default) {
+            val sync = newSync("connected", FakeCacheAccess(), backgroundScope)
+            val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
+            val previous = stubSessionResumePicker(handle)
+            try {
+                assertNotNull(sync.connectHostDirectory("connected", "/stelekit/connected"))
+                assertNull(sync.beginHostDirectoryAccessRequest("other"))
+                val request = assertNotNull(sync.beginHostDirectoryAccessRequest("connected"))
+                assertTrue(request.handle === handle)
+                assertEquals("/stelekit/connected", request.path)
+                assertEquals(HostAccessState.Granted, sync.completeHostDirectoryAccessRequest(request))
+            } finally {
+                restoreSessionResumePicker(previous)
+                sync.close()
+            }
+        }
+    }
+
+    @Test
     fun mountedReconnect_rejectsWrongGraphBeforeBrowserRequest() = runTest {
         withContext(Dispatchers.Default) {
-            val sync = newSync("current", FakeCacheAccess(), this)
+            val sync = newSync("current", FakeCacheAccess(), backgroundScope)
             val handle = deniedRecoveryHandle()
             sync.lookupPersistedHandle = { handle to "/current" }
             sync.reconnectHostDirectory("current")
@@ -427,10 +447,11 @@ class HostDirectorySyncSessionResumeTest {
     }
 
     @Test
-    fun bootReconnect_propagatesLookupFailure_withoutDetachingSavedLink() = runTest {
+    fun bootReconnect_promptsInsteadOfFailing_whenSavedLinkUnreadable() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         sync.lookupPersistedHandle = { error("Saved link unreadable") }
-        assertFailsWith<IllegalStateException> { reconnectLinkedFolderAtBoot(sync, "g") }
+        assertEquals(HostAccessState.PromptNeeded, reconnectLinkedFolderAtBoot(sync, "g"))
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
         assertNull(sync.hostDirHandle)
     }
 
@@ -459,22 +480,22 @@ class HostDirectorySyncSessionResumeTest {
     }
 
     @Test
-    fun reconnectAfterGraphSwitch_givesUpOnAHungLookup() = runTest {
+    fun reconnectOrPrompt_givesUpOnAHungLookup() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
         sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
-        assertEquals(HostAccessState.PromptNeeded, sync.reconnectAfterGraphSwitch("g", timeoutMs = 100))
+        assertEquals(HostAccessState.PromptNeeded, sync.reconnectOrPrompt("g", timeoutMs = 100))
         assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
         assertNull(sync.hostDirHandle)
     }
 
     // On the real clock: virtual time would fire the timeout while the manual connect is in flight.
     @Test
-    fun reconnectAfterGraphSwitch_lateTimeoutKeepsAConnectionMadeMeanwhile() = runTest {
+    fun reconnectOrPrompt_lateTimeoutKeepsAConnectionMadeMeanwhile() = runTest {
         val testScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         val sync = newSync("g", FakeCacheAccess(), testScope)
         sync.lookupPersistedHandle = { CompletableDeferred<Pair<JsAny, String>?>().await() }
         withContext(Dispatchers.Default) {
-            val switching = async { sync.reconnectAfterGraphSwitch("g", timeoutMs = 2_000) }
+            val switching = async { sync.reconnectOrPrompt("g", timeoutMs = 2_000) }
             delay(100)
             val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
             sync.lookupPersistedHandle = { handle to "/stelekit/g" }

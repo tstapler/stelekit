@@ -62,6 +62,7 @@ java_library(
     resources = ["//kmp/src/androidUnitTest/resources:robolectric_config"],
     resource_strip_prefix = "kmp/src/androidUnitTest/resources",
     testonly = True,
+    visibility = ["//androidApp:__pkg__"],
 )
 
 android_local_test(

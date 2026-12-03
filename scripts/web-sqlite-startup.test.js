@@ -107,7 +107,7 @@ test('boot failure wiring preserves stored graph pointers and offers retry, not 
   assert.doesNotMatch(failure, /GraphBackend.IN_MEMORY|DemoFileSystem\(\)/);
   assert.match(main, /Fatal startup error:[\s\S]*?showBootError\(\)/);
   assert.match(source('browser/BootRefusal.kt'), /fun showBootError\(/);
-  assert.match(source('browser/BootRefusal.kt'), /Browser storage or a linked folder/);
+  assert.match(source('browser/BootRefusal.kt'), /Browser storage could not be opened/);
 });
 test('held graph lock can be released and reacquired after failed initialization', async () => {
   let held = false;
@@ -207,17 +207,20 @@ test('stage rendering rejects unknown values and never overwrites safe boot refu
   assert.doesNotThrow(() => h.stage('filesystem-ready'));
 });
 
-test('linked-folder boot deadline propagates failure instead of opening a graph without its link', () => {
+test('linked-folder boot deadline degrades to a reconnect prompt instead of refusing to boot', () => {
   const main = source('browser/Main.kt');
   const boundary = main.split('internal suspend fun reconnectLinkedFolderAtBoot(')[1]?.split('@OptIn')[0];
   assert.ok(boundary, 'boot reconnect must have its own bounded boundary');
-  assert.match(boundary, /withTimeout\(timeoutMs\)/);
-  assert.match(boundary, /sync\.reconnectHostDirectory\(graphId, reportStage\)/);
-  assert.doesNotMatch(boundary, /runCatching|catch\s*\(/);
+  assert.match(boundary, /sync\.reconnectOrPrompt\(graphId, timeoutMs, reportStage\)/);
   assert.match(boundary, /HostReconnectStage\.SavedHandleLookup -> "host-saved-handle-lookup"/);
   assert.match(boundary, /HostReconnectStage\.FolderPermissionCheck -> "host-folder-permission-check"/);
-  // CancellationException (including timeout) does not reach CoroutineExceptionHandler.
-  assert.match(main, /catch \(e: TimeoutCancellationException\)\s*\{\s*(?:\/\/[^\n]*\n\s*)?showBootError\(\)\s*return@launch/);
+  const boot = main.split('markBootStage("host-reconnecting")')[1].split('markBootStage("host-reconnected")')[0];
+  assert.doesNotMatch(boot, /showBootError|return@launch/);
+  const sync = source('platform/HostDirectorySync.kt');
+  const prompt = sync.split('suspend fun reconnectOrPrompt(')[1].split('private fun promptAfterFailedReconnect')[0];
+  assert.match(prompt, /withTimeout\(timeoutMs\)/);
+  assert.match(prompt, /catch \(e: TimeoutCancellationException\)\s*\{\s*promptAfterFailedReconnect/);
+  assert.match(prompt, /catch \(e: Throwable\)\s*\{\s*promptAfterFailedReconnect/);
   const lookup = source('platform/HostDirectorySync.kt').split('private suspend fun defaultLookupPersistedHandle')[1].split('internal var lookupPersistedHandle')[0];
   assert.doesNotMatch(lookup, /catch \(e: Throwable\)[\s\S]*?\n\s*null/);
 });

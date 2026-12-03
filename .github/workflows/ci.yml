@@ -153,9 +153,11 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # ── Android unit tests + debug APK ────────────────────────────────────────
+  # ── Gradle Android release path ───────────────────────────────────────────
+  # release.yml still ships the APK from Gradle; Bazel builds and tests the app (bazel-ci.yml) but
+  # cannot catch a break in androidApp/build.gradle.kts. Delete when the release APK is built by Bazel.
   android:
-    name: Android
+    name: Android (Gradle build)
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -173,44 +175,10 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          # Exclude Kotlin IC state — stale metadata across branches causes spurious
-          # expect/actual mismatch errors (e.g. PlatformSettings supertype mismatch).
           gradle-home-cache-excludes: caches/kotlin-build-*
 
-      # Robolectric fetches android-all jars at test time with no 429 backoff; kmp/build.gradle.kts points it at a
-      # high-limit Central mirror, and this cache avoids the download. Keyed on the Robolectric versions in use
-      # (kmp 4.16, androidApp 4.13) so unrelated build-file edits don't save another ~680 MB entry; bump with them.
-      - uses: actions/cache@v4
-        with:
-          path: ~/.m2/repository/org/robolectric
-          key: robolectric-android-all-4.16-4.13
-
-      # One Gradle invocation so configuration, compilation and daemon startup happen once. Screenshots
-      # are compared by the Bazel Android unit test job, not here.
-      - name: Run Android tests and build APK
-        run: ./gradlew :kmp:testDebugUnitTest :androidApp:testDebugUnitTest :androidApp:assembleDebug --no-daemon --build-cache
-
-      - name: Publish test report
-        uses: mikepenz/action-junit-report@v4
-        if: always()
-        with:
-          report_paths: '**/build/test-results/testDebugUnitTest/**/TEST-*.xml'
-          fail_on_failure: true
-          check_name: Android Test Results
-
-      - uses: actions/upload-artifact@v4
-        if: success()
-        with:
-          name: debug-apk
-          path: androidApp/build/outputs/apk/debug/*.apk
-          retention-days: 7
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: android-test-results
-          path: '**/build/test-results/testDebugUnitTest/**/*.xml'
-          retention-days: 7
+      - name: Build debug APK
+        run: ./gradlew :androidApp:assembleDebug --no-daemon --build-cache
 
   # ── SQLDelight generated sources staleness check ─────────────────────────
   sqldelight-sync:
