@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.8](https://github.com/tstapler/stelekit/compare/v0.127.7...v0.127.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **release:** build the Android release APK with Gradle again ([#807](https://github.com/tstapler/stelekit/issues/807)) ([fe6af42](https://github.com/tstapler/stelekit/commit/fe6af422b78402fbb67de4aac6cc3cdd004a2558))
+
 ## [0.127.7](https://github.com/tstapler/stelekit/compare/v0.127.6...v0.127.7) (2026-12-04)
 
 
