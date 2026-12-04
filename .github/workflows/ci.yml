@@ -154,8 +154,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   # ── Gradle Android build ──────────────────────────────────────────────────
-  # release.yml builds the APK with Bazel now; android-smoke (connectedDebugAndroidTest) and the
-  # benchmark variant still need androidApp/build.gradle.kts. Delete when the smoke tests move to Bazel.
+  # release.yml ships the APK from Gradle (the Bazel APK does not merge library manifests yet), and
+  # android-smoke and the benchmark variant need androidApp/build.gradle.kts too.
   android:
     name: Android (Gradle build)
     needs: changes
