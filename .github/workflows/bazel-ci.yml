@@ -94,6 +94,13 @@ jobs:
       - name: Smoke-test the AppImage
         run: scripts/ci/smoke-linux-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
 
+      # Download these to compare a packaging change with the last release's files.
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-release-candidate
+          path: ${{ runner.temp }}/release-linux/SteleKit-*
+          retention-days: 7
+
       - name: Check the rpm contents
         run: |
           rpm -qpi "$RUNNER_TEMP"/release-linux/*.rpm > "$RUNNER_TEMP/rpm-info.txt"
