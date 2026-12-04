@@ -21,8 +21,7 @@ KMP_PREBUILT_MODULES = {
     "stats": "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats",
 }
 
-# Files that exist only for Gradle (JMH benchmarks, the real Compose-resources SketchFontResources.kt that
-# //kmp/src/commonMain/bazel_stubs replaces); listed in the manifest so the partition check sees them, never compiled here.
+# Files that exist only for Gradle (JMH benchmarks); listed in the manifest so the partition check sees them, never compiled here.
 KMP_GRADLE_ONLY_MODULE = "gradle_only"
 
 # The umbrella's own sources: the application layer nothing else depends on (desktop entry point, CLI, MCP server).
@@ -127,6 +126,12 @@ KMP_JVM_EXTERNAL_DEPS = [
     "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
 ]
 
+# Classpath resources a module's code reads at runtime, so its own test targets and the umbrella both get them.
+KMP_JVM_MODULE_RESOURCES = {
+    "persist": ["//kmp/src/jvmMain/resources/native:native_libs"],
+    "ui_sketch": ["//kmp:jvm_compose_resources"],
+}
+
 def _src_label(path):
     # "commonMain/kotlin/dev/..." -> "//kmp/src/commonMain/kotlin:dev/..."; full labels (bazel_stubs filegroup) pass through.
     if path.startswith("//"):
@@ -178,7 +183,7 @@ def kmp_jvm_modules():
                 "//:serialization_compiler_plugin",
             ],
             associates = friends,
-            deps = deps + KMP_JVM_EXTERNAL_DEPS,
+            deps = deps + KMP_JVM_EXTERNAL_DEPS + KMP_JVM_MODULE_RESOURCES.get(name, []),
             visibility = ["//kmp:__subpackages__"],
         )
 

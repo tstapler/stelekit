@@ -9,6 +9,22 @@ filegroup(
     visibility = ["//kmp:__pkg__"],
 )
 
+# The `Res` class and font accessors for the Bazel JVM build. The resource collectors are left out: nothing
+# enumerates resources, and compiling their `expect` would need a generated JVM actual.
+filegroup(
+    name = "font_srcs",
+    srcs = glob(
+        [
+            "commonMain/commonResClass/**/*.kt",
+            "commonMain/commonMainResourceAccessors/**/*.kt",
+        ],
+        allow_empty = False,
+    ),
+    visibility = [
+        "//kmp:__subpackages__",
+    ],
+)
+
 filegroup(
     name = "wasm_srcs",
     srcs = glob(["wasmJsMain/**/*.kt"], allow_empty = False),

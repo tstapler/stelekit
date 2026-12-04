@@ -1,0 +1,15 @@
+load("@rules_java//java:defs.bzl", "java_library")
+
+java_library(
+    name = "native_libs",
+    resources = glob(
+        [
+            "**/*.so",
+            "**/*.dylib",
+            "**/*.dll",
+        ],
+        allow_empty = False,
+    ),
+    resource_strip_prefix = "kmp/src/jvmMain/resources",
+    visibility = ["//kmp:__subpackages__"],
+)

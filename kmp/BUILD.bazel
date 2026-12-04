@@ -15,6 +15,7 @@ See CLAUDE.md for the full Gradle → Bazel command equivalence table.
 load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_test")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_android//rules:rules.bzl", "android_library")
+load("@rules_java//java:defs.bzl", "java_import")
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_BUSINESS_TESTS", "KMP_MODULE_JVM_TESTS")
 load("//third_party/rules_kotlin_wasm:defs.bzl", "kt_wasm_binary", "kt_wasm_klib", "kt_wasm_opt")
 load("//third_party/web_bundler:defs.bzl", "kt_wasm_web_bundle")
@@ -34,6 +35,27 @@ android_library(
 )
 
 # ── JVM / Desktop ─────────────────────────────────────────────────────────────
+
+# commonMain/composeResources laid out where the generated `Res` reads them, as a classpath jar.
+genrule(
+    name = "jvm_compose_resources_jar",
+    srcs = glob(["src/commonMain/composeResources/**"], allow_empty = False),
+    outs = ["jvm_compose_resources.jar"],
+    cmd = """
+        args=""
+        for f in $(SRCS); do
+          args="$$args composeResources/stelekit.kmp.generated.resources/$${f#*src/commonMain/composeResources/}=$$f"
+        done
+        $(execpath @bazel_tools//tools/zip:zipper) c $@ $$args
+    """,
+    tools = ["@bazel_tools//tools/zip:zipper"],
+)
+
+java_import(
+    name = "jvm_compose_resources",
+    jars = [":jvm_compose_resources_jar"],
+    visibility = ["//kmp:__subpackages__"],
+)
 
 alias(
     name = "desktop_app",

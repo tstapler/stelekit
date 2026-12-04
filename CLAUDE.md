@@ -20,7 +20,7 @@ are migrated (Epic 7).
 | `./gradlew ciCheck` | `bazel test //... --config=ci` |
 | `./gradlew :androidApp:assembleRelease` | _(Gradle only; release.yml uses it. The Bazel APK does not merge library manifests, assets or jniLibs yet, so it must not ship)_ |
 | `./gradlew installAndroid` | `bazel mobile-install //kmp:android_app --config=android` |
-| `./gradlew packageDistributionForCurrentOS` | _(Gradle only — see Future Epic D)_ |
+| `./gradlew packageDistributionForCurrentOS` | Linux: `bazel run //kmp:package_desktop -- --type deb\|rpm\|app-image --version X.Y.Z --out /abs/dir` (release.yml uses `scripts/ci/package-linux-release.sh`); macOS and Windows are still Gradle |
 | `./gradlew testDebugUnitTest` | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |
 | `./gradlew :androidApp:testDebugUnitTest` | `bazel test //androidApp:android_app_unit_tests --config=android` |
 | `./gradlew :androidApp:assembleDebug` | `bazel build //androidApp:android_app --config=android` (the real app: `androidApp/src/main`, version from `version.txt`, `--define=git_commit=<sha>`) |

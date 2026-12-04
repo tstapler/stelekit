@@ -1,6 +1,7 @@
 package dev.stapler.stelekit.modules
 
 import dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest
+import dev.stapler.stelekit.ui.sketch.v2.ComposeTextMetricsProviderTest
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
 
@@ -8,5 +9,6 @@ import org.junit.runners.Suite
 @RunWith(Suite::class)
 @Suite.SuiteClasses(
     DisabledTintContrastTest::class,
+    ComposeTextMetricsProviderTest::class,
 )
 class AllUiSketchModuleJvmTests
