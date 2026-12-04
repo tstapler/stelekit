@@ -17,7 +17,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "kmp", "modules_manifest.bzl")
 SOURCE_SETS = ("commonMain", "jvmCommonMain", "jvmMain")
 HEADER = "KMP_MODULES = "
-# Own Bazel package (stats) or Gradle-only files (benchmarks, the real SketchFontResources): listed, never auto-assigned.
+# Own Bazel package (stats) or Gradle-only files (benchmarks): listed, never auto-assigned.
 STATS_DIR = "commonMain/kotlin/dev/stapler/stelekit/stats/"
 
 

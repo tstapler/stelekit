@@ -2436,14 +2436,17 @@ KMP_MODULE_JVM_TESTS = {
  },
  "ui_sketch": {
   "classes": [
-   "dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest"
+   "dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest",
+   "dev.stapler.stelekit.ui.sketch.v2.ComposeTextMetricsProviderTest"
   ],
   "srcs": [
-   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt"
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt"
   ],
   "suite": "AllUiSketchModuleJvmTests",
   "tests": [
-   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt"
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt"
   ]
  }
 }
