@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.127.7](https://github.com/tstapler/stelekit/compare/v0.127.6...v0.127.7) (2026-12-04)
+
+
+### Bug Fixes
+
+* **android:** keep the model download when a graph's tasks are paused or removed ([#803](https://github.com/tstapler/stelekit/issues/803)) ([ceb838a](https://github.com/tstapler/stelekit/commit/ceb838ad8c303ac6f5d2a943922617398919cabb))
+* **web:** preserve user activation for mounted folder reconnect ([98ed2dd](https://github.com/tstapler/stelekit/commit/98ed2dd20368b441478faff038e1f77b0175b94a))
+
 ## [0.127.6](https://github.com/tstapler/stelekit/compare/v0.127.5...v0.127.6) (2026-12-02)
 
 
