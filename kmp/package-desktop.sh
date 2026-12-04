@@ -61,5 +61,7 @@ args=(
 case "$type" in
   deb|rpm) args+=(--linux-app-category office --description "Markdown-based outliner and note-taking app") ;;
 esac
+# jpackage derives deb Depends from the unpacked image; Skia's native library stays inside the jar.
+[ "$type" != deb ] || args+=(--linux-package-deps "libgl1, libfontconfig1, libstdc++6")
 
 "$jpackage" "${args[@]}"

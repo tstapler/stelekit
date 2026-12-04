@@ -22,6 +22,11 @@ for type in deb rpm app-image; do
 done
 
 mv "$work"/deb/*.deb "$out/SteleKit-${version}-linux.deb"
+# A runner already has these libraries, so a smoke test cannot notice a deb that stopped declaring them.
+depends=$(dpkg-deb -f "$out/SteleKit-${version}-linux.deb" Depends)
+for lib in libgl1 libfontconfig1 'libstdc++6'; do
+  case ", $depends," in *", $lib,"* | *", $lib "*) ;; *) echo "deb does not depend on $lib: $depends" >&2; exit 1 ;; esac
+done
 mv "$work"/rpm/*.rpm "$out/SteleKit-${version}-linux.rpm"
 
 appdir=$work/AppDir
