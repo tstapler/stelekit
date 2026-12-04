@@ -303,6 +303,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: [resolve-version]
     if: always() && needs.resolve-version.result == 'success'
+    timeout-minutes: 90
     permissions:
       contents: read
 
@@ -311,33 +312,22 @@ jobs:
 
       - uses: actions/setup-java@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          java-version: "21"
+          distribution: "temurin"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb xauth unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.0
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Install RPM toolchain
-        run: sudo apt-get update -qq && sudo apt-get install -y rpm
-
-      # KNOWN GAP: the .deb/.rpm builds below invoke jpackage independently of
-      # the AppImage build and hit the same classpath-buffer-overflow bug
-      # patched (only in the AppImage's staged .cfg) further down in this job.
-      # Not fixed here — .deb/.rpm installs still crash until this is addressed separately.
-      - name: Build DEB, RPM, and distributable
-        run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :kmp:packageDeb :kmp:packageRpm :kmp:createDistributable \
-            --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
-
-      - name: Rename DEB and RPM with version
-        run: |
-          DEB=$(find kmp/build/compose/binaries/main/deb -name "*.deb" | head -1)
-          RPM=$(find kmp/build/compose/binaries/main/rpm -name "*.rpm" | head -1)
-          mv "$DEB" "kmp/build/compose/binaries/main/deb/SteleKit-${{ needs.resolve-version.outputs.version }}-linux.deb"
-          mv "$RPM" "kmp/build/compose/binaries/main/rpm/SteleKit-${{ needs.resolve-version.outputs.version }}-linux.rpm"
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
 
       - name: Cache appimagetool
         id: cache-appimagetool
@@ -350,129 +340,38 @@ jobs:
         if: steps.cache-appimagetool.outputs.cache-hit != 'true'
         run: |
           mkdir -p ~/.local/bin
-          wget -q "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" \
+          wget -q --tries=3 "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" \
             -O ~/.local/bin/appimagetool
           chmod +x ~/.local/bin/appimagetool
 
-      - name: Build AppImage
+      - name: Package deb, rpm and AppImage
+        uses: nick-fields/retry@v3
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        with:
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            set -euo pipefail  # the action runs this with plain `bash -c`
+            APPIMAGETOOL="$HOME/.local/bin/appimagetool" BAZEL_FLAGS=--config=remote-cache \
+              scripts/ci/package-linux-release.sh "$VERSION" "$RUNNER_TEMP/release-linux"
+
+      - name: Smoke-test the installed deb
         run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          APPIMAGE_TOOL=~/.local/bin/appimagetool
+          # The postinst registers a menu entry; the runner image lacks the directories any desktop install has.
+          sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories /usr/share/applications
+          sudo apt-get install -y "$RUNNER_TEMP"/release-linux/*.deb  # also checks Depends and the maintainer scripts
+          scripts/ci/smoke-linux-app.sh /opt/stelekit/bin/stelekit
 
-          APPDIR="$(pwd)/AppDir"
-          mkdir -p "$APPDIR/usr"
-          cp -r kmp/build/compose/binaries/main/app/stelekit/* "$APPDIR/usr/"
-
-          # jpackage lists every dependency jar as its own `app.classpath=` line in
-          # the launcher .cfg file. With ~130 jars in this app's classpath, the
-          # native launcher's fixed-size arg buffer overflows while building the
-          # JLI_Launch argv, silently truncating it and corrupting adjacent memory
-          # (including the env-var table) — the launcher then segfaults inside
-          # glibc's setenv(). Collapsing to one wildcard entry avoids the overflow;
-          # `$APPDIR/*` is expanded by the JVM's own classpath wildcard handling.
-          CFG="$APPDIR/usr/lib/app/stelekit.cfg"
-          awk '
-            /^app\.classpath=/ && !done { print "app.classpath=$APPDIR/*"; done=1; next }
-            /^app\.classpath=/ { next }
-            { print }
-          ' "$CFG" > "$CFG.tmp" && mv "$CFG.tmp" "$CFG"
-
-          # Deterministic regression guard: this must always collapse to exactly one
-          # entry. Relying only on the runtime smoke test below is not enough — the
-          # launcher's buffer-overflow corruption is heap-layout dependent, so it can
-          # silently pass on one glibc/allocator and still segfault on another.
-          CLASSPATH_LINES=$(grep -c '^app\.classpath=' "$CFG")
-          if [ "$CLASSPATH_LINES" -ne 1 ]; then
-            echo "::error::Expected exactly 1 app.classpath= line in $CFG after collapsing to a wildcard, found $CLASSPATH_LINES"
-            exit 1
-          fi
-
-          mkdir -p "$APPDIR/usr/share/icons/hicolor/256x256/apps"
-          mkdir -p "$APPDIR/usr/share/applications"
-          cp kmp/src/jvmMain/resources/icons/icon.png "$APPDIR/stelekit.png"
-          cp kmp/src/jvmMain/resources/icons/icon.png "$APPDIR/usr/share/icons/hicolor/256x256/apps/stelekit.png"
-
-          printf '%s\n' \
-            '[Desktop Entry]' \
-            'Name=SteleKit' \
-            'Exec=stelekit' \
-            'Icon=stelekit' \
-            'Type=Application' \
-            'Categories=Office;' \
-            'Comment=Markdown-based outliner and note-taking app' \
-            > "$APPDIR/stelekit.desktop"
-          cp "$APPDIR/stelekit.desktop" "$APPDIR/usr/share/applications/stelekit.desktop"
-
-          printf '%s\n' \
-            '#!/bin/bash' \
-            'SELF=$(readlink -f "$0")' \
-            'HERE="${SELF%/*}"' \
-            'exec "$HERE/usr/bin/stelekit" "$@"' \
-            > "$APPDIR/AppRun"
-          chmod +x "$APPDIR/AppRun"
-
-          ARCH=$(uname -m)
-          APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$ARCH" "$APPIMAGE_TOOL" "$APPDIR" \
-            "kmp/build/compose/binaries/main/SteleKit-${APP_VERSION}-linux.AppImage"
-
-      - name: Smoke-test AppImage startup
-        run: |
-          sudo apt-get update -qq && sudo apt-get install -y xvfb
-
-          APPIMAGE=$(find kmp/build/compose/binaries/main -name "*.AppImage" | head -1)
-          chmod +x "$APPIMAGE"
-
-          # `stelekit sketch` must run headless from the packaged runtime, with its bundled docs.
-          for doc in skill format schema grid-script; do
-            APPIMAGE_EXTRACT_AND_RUN=1 timeout 120 "$APPIMAGE" sketch "$doc" > /dev/null
-          done
-          APPIMAGE_EXTRACT_AND_RUN=1 timeout 120 "$APPIMAGE" sketch build docs/reference/sketch-examples/room.spec.json \
-            --out /tmp/sketch-smoke.v2.json --render /tmp/sketch-smoke.png
-          test -s /tmp/sketch-smoke.png
-
-          Xvfb :99 -screen 0 1280x720x24 &
-          XVFB_PID=$!
-          sleep 2
-
-          APPIMAGE_EXTRACT_AND_RUN=1 DISPLAY=:99 "$APPIMAGE" >/tmp/stelekit-smoke.log 2>&1 &
-          APP_PID=$!
-
-          sleep 2
-          TIMEOUT=30
-          ELAPSED=2
-          PASSED=false
-          while [ $ELAPSED -lt $TIMEOUT ]; do
-            if kill -0 $APP_PID 2>/dev/null; then
-              PASSED=true
-              break
-            fi
-            sleep 2
-            ELAPSED=$((ELAPSED + 2))
-          done
-
-          if [ "$PASSED" = "true" ]; then
-            echo "Smoke test passed — app still running after ${ELAPSED}s"
-            kill $APP_PID 2>/dev/null || true
-          else
-            wait $APP_PID; EXIT_CODE=$?
-            if [ "$EXIT_CODE" -eq 139 ] || [ "$EXIT_CODE" -eq 127 ]; then
-              echo "::error::Smoke test FAILED — exit $EXIT_CODE within ${TIMEOUT}s. This matches the jpackage classpath-buffer-overflow bug (JvmLauncherLib.c corrupts its argv/env buffer building a huge -classpath; depending on heap layout it either segfaults in setenv (139) or fails an internal re-exec with ENOENT (127)) — check that the app.classpath wildcard collapse above actually applied."
-            else
-              echo "Smoke test FAILED — app exited within ${TIMEOUT}s (code $EXIT_CODE)"
-            fi
-            cat /tmp/stelekit-smoke.log || true
-            kill $XVFB_PID 2>/dev/null || true
-            exit 1
-          fi
-          kill $XVFB_PID 2>/dev/null || true
+      - name: Smoke-test the AppImage
+        run: scripts/ci/smoke-linux-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
 
       - uses: actions/upload-artifact@v4
         with:
           name: desktop-linux
-          path: |
-            kmp/build/compose/binaries/main/deb/SteleKit-*.deb
-            kmp/build/compose/binaries/main/rpm/SteleKit-*.rpm
-            kmp/build/compose/binaries/main/SteleKit-*-linux.AppImage
+          path: ${{ runner.temp }}/release-linux/SteleKit-*
+          if-no-files-found: error
           retention-days: 30
 
   # ── Desktop: macOS ─────────────────────────────────────────────────────────
