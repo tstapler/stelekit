@@ -85,6 +85,14 @@ class ReachabilityScanTest(unittest.TestCase):
             self.assertEqual(code, 0)
             self.assertIn("baseline can shrink: RTCManager", out)
 
+    def test_reachabilityScan_should_TreatServiceLoaderRegistrationAsUse(self):
+        with tempfile.TemporaryDirectory() as root:
+            write(root, "kmp/src/jvmMain/kotlin/p/Registered.kt", "package p\nclass Registered\n")
+            write(root, "kmp/src/jvmMain/kotlin/p/Orphan.kt", "package p\nclass Orphan\n")
+            write(root, "kmp/src/jvmMain/resources/META-INF/services/some.spi.Factory", "p.Registered\n")
+            names = {n for n, _ in scan_mod.scan(root)[0]}
+        self.assertEqual(names, {"Orphan"})
+
     def test_reachabilityScan_should_NotListTypeUsedByLiveSiblingOrTopLevelFunction(self):
         with tempfile.TemporaryDirectory() as root:
             write(root, "kmp/src/commonMain/kotlin/a/Pair.kt",

@@ -110,7 +110,7 @@ def production_files(root):
                     continue
                 if fn.endswith(SOURCE_SUFFIXES):
                     sources.append(rel)
-                elif fn.endswith(RESOURCE_SUFFIXES):
+                elif fn.endswith(RESOURCE_SUFFIXES) or "/META-INF/services/" in rel:
                     resources.append(rel)
     return sorted(sources), sorted(resources)
 
