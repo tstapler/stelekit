@@ -2050,6 +2050,7 @@ KMP_MODULES = {
    "jvmMain/kotlin/dev/stapler/stelekit/cli/SyncOutput.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/cli/SyncResult.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/desktop/CaptureCliArgs.kt",
+   "jvmMain/kotlin/dev/stapler/stelekit/desktop/DesktopMainDispatcherFactory.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/desktop/DesktopTaskScheduling.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/desktop/Main.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/desktop/ui/App.kt",

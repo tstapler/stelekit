@@ -1,9 +1,8 @@
 #!/usr/bin/env bash
-# Package the Bazel-built desktop fat jar with jpackage (replaces Gradle's :kmp:package{Deb,Rpm,Dmg,Msi}
-# and :kmp:createDistributable). Run through Bazel so the jar is built first:
+# Package the Bazel-built desktop fat jar with jpackage (Linux; macOS and Windows still use Gradle). Run through Bazel so the jar is built first:
 #   bazel run //kmp:package_desktop -- --type deb --version 0.127.6 --out /abs/dir
-# --type: app-image | deb | rpm | dmg | msi. Needs a JDK 21+ with jpackage on PATH or JAVA_HOME, plus the
-# native tools jpackage itself needs (dpkg-deb/fakeroot, rpmbuild, WiX on Windows, Xcode tools on macOS).
+# --type: app-image | deb | rpm. Needs a JDK 21+ with jpackage on PATH or JAVA_HOME, plus the native tools
+# jpackage itself needs (dpkg-deb/fakeroot, rpmbuild).
 set -euo pipefail
 
 type="" version="" out="" commit="${GIT_COMMIT:-dev}" jar="${DESKTOP_DEPLOY_JAR:-}" icon="${DESKTOP_ICON:-}"
@@ -22,6 +21,9 @@ done
   echo "usage: package-desktop.sh --type T --version X.Y.Z --out DIR [--commit SHA] (jar/icon come from bazel run)" >&2
   exit 2
 }
+# The Bazel graph only has the Linux Skia natives and a PNG icon, so other targets would package a broken app.
+case "$type" in app-image|deb|rpm) ;; *) echo "unsupported --type: $type (app-image, deb or rpm)" >&2; exit 2 ;; esac
+[ "$(uname -s)" = Linux ] || { echo "package-desktop.sh only packages on Linux" >&2; exit 2; }
 case "$out" in /*) ;; *) echo "--out must be absolute (bazel run changes directory)" >&2; exit 2 ;; esac
 
 version=${version#v}
@@ -54,11 +56,10 @@ args=(
   --java-options "-Dapp.gitCommit=$commit"
   --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED"
   --java-options "-Dfile.encoding=UTF-8"
+  --java-options "-Dcompose.application.configure.swing.globals=true"  # as the Gradle launcher does
 )
 case "$type" in
-  deb|rpm) args+=(--linux-shortcut --linux-app-category office --description "Markdown-based outliner and note-taking app") ;;
-  dmg) args+=(--mac-package-identifier dev.stapler.stelekit --mac-package-name SteleKit) ;;
-  msi) args+=(--win-menu --win-shortcut --win-dir-chooser) ;;
+  deb|rpm) args+=(--linux-app-category office --description "Markdown-based outliner and note-taking app") ;;
 esac
 
 "$jpackage" "${args[@]}"

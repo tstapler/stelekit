@@ -41,7 +41,7 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Installers: bazel run //kmp:package_desktop -- --type deb|rpm|dmg|msi|app-image --version X.Y.Z --out /abs/dir
+# Installers: bazel run //kmp:package_desktop -- --type deb|rpm|app-image --version X.Y.Z --out /abs/dir
 # jpackage runs on the host (needs a JDK 21+ and the native tools for the format); see kmp/package-desktop.sh.
 sh_binary(
     name = "package_desktop",

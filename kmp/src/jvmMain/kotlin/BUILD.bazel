@@ -78,6 +78,8 @@ kmp_umbrella_library(
         "//kmp/src/commonMain/resources:common_resources",
         # Desktop icon from jvmMain/resources/icons
         "//kmp/src/jvmMain/resources/icons:icon_resource",
+        # Desktop Dispatchers.Main (DesktopMainDispatcherFactory)
+        "//kmp/src/jvmMain/resources/META-INF:service_resources",
         # Docs printed by `stelekit sketch skill|format|schema|grid-script`
         "//:sketch_cli_docs",
     ],

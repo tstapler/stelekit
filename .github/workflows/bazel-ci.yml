@@ -69,6 +69,7 @@ jobs:
           max_attempts: 2
           retry_wait_seconds: 30
           command: |
+            set -euo pipefail  # the action runs this with plain `bash -c`
             for type in deb rpm app-image; do
               rm -rf "$RUNNER_TEMP/pkg-$type"
               bazel run --config=remote-cache //kmp:package_desktop -- --type "$type" --version 0.0.1 --commit "$(git rev-parse --short=8 HEAD)" --out "$RUNNER_TEMP/pkg-$type"
@@ -76,10 +77,7 @@ jobs:
 
       - name: Smoke-test the installed deb
         run: |
-          # Unpack the payload: the postinst's xdg-desktop-menu fails on a runner with no desktop menu dirs.
-          sudo dpkg-deb -x "$RUNNER_TEMP"/pkg-deb/*.deb /
-          dpkg-deb -I "$RUNNER_TEMP"/pkg-deb/*.deb > "$RUNNER_TEMP/deb-info.txt"
-          grep -q 'Package: stelekit' "$RUNNER_TEMP/deb-info.txt"
+          sudo apt-get install -y "$RUNNER_TEMP"/pkg-deb/*.deb  # also checks Depends and the maintainer scripts
           app=/opt/stelekit/bin/stelekit
           # The sketch CLI runs headless from the packaged runtime with its bundled docs.
           for doc in skill format schema grid-script; do timeout 120 "$app" sketch "$doc" > /dev/null; done
