@@ -122,6 +122,7 @@ import dev.stapler.stelekit.merge.RoundTripGuardPassRateSpikeTest
 import dev.stapler.stelekit.merge.RoundTripGuardRealGraphTest
 import dev.stapler.stelekit.performance.InstrumentedPageRepositoryTest
 import dev.stapler.stelekit.platform.DesktopFileSystemTest
+import dev.stapler.stelekit.desktop.DesktopMainDispatcherTest
 import dev.stapler.stelekit.platform.sensor.DesktopFilePickerTest
 import dev.stapler.stelekit.service.AttachmentFileNamingTest
 import dev.stapler.stelekit.service.JvmMediaAttachmentServiceTest
@@ -342,6 +343,7 @@ import org.junit.runners.Suite
     RoundTripGuardRealGraphTest::class,
     InstrumentedPageRepositoryTest::class,
     DesktopFileSystemTest::class,
+    DesktopMainDispatcherTest::class,
     DesktopFilePickerTest::class,
     AttachmentFileNamingTest::class,
     JvmMediaAttachmentServiceTest::class,

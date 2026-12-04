@@ -13,6 +13,7 @@ See CLAUDE.md for the full Gradle → Bazel command equivalence table.
 """
 
 load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_test")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 load("@rules_android//rules:rules.bzl", "android_library")
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_BUSINESS_TESTS", "KMP_MODULE_JVM_TESTS")
 load("//third_party/rules_kotlin_wasm:defs.bzl", "kt_wasm_binary", "kt_wasm_klib", "kt_wasm_opt")
@@ -38,6 +39,23 @@ alias(
     name = "desktop_app",
     actual = "//kmp/src/jvmMain/kotlin:desktop_app",
     visibility = ["//visibility:public"],
+)
+
+# Installers: bazel run //kmp:package_desktop -- --type deb|rpm|app-image --version X.Y.Z --out /abs/dir
+# jpackage runs on the host (needs a JDK 21+ and the native tools for the format); see kmp/package-desktop.sh.
+sh_binary(
+    name = "package_desktop",
+    srcs = ["package-desktop.sh"],
+    args = [
+        "--jar",
+        "$(rootpath //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar)",
+        "--icon",
+        "$(rootpath //kmp/src/jvmMain/resources/icons:icon.png)",
+    ],
+    data = [
+        "//kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar",
+        "//kmp/src/jvmMain/resources/icons:icon.png",
+    ],
 )
 
 alias(

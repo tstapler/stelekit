@@ -67,7 +67,10 @@ class MainCliCaptureIntegrationTest {
             // to writing a pending-capture file.
             val listener = newBoundListener(boundSocketPath)
             try {
-                val delivered = runHeadlessCapture("Delivered via socket", boundSocketPath, pendingDir.toString())
+                // This asserts delivery, not latency: a cold, instrumented CI JVM can miss the 200 ms default.
+                val delivered = runHeadlessCapture(
+                    "Delivered via socket", boundSocketPath, pendingDir.toString(), timeoutMs = 10_000,
+                )
                 assertTrue(delivered.delivered, "expected the bound listener to accept the payload")
                 assertTrue(
                     pendingDir.listDirectoryEntries().isEmpty(),

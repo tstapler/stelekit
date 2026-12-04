@@ -33,6 +33,87 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci/changed-paths.py --base "$BASE_SHA"
 
+  # ── Desktop installers (jpackage, kmp/package-desktop.sh) ──────────────────
+  bazel-desktop-package:
+    name: Bazel desktop installers
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build deb, rpm and app image
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            set -euo pipefail  # the action runs this with plain `bash -c`
+            for type in deb rpm app-image; do
+              rm -rf "$RUNNER_TEMP/pkg-$type"
+              bazel run --config=remote-cache //kmp:package_desktop -- --type "$type" --version 0.0.1 --commit "$(git rev-parse --short=8 HEAD)" --out "$RUNNER_TEMP/pkg-$type"
+            done
+
+      - name: Smoke-test the installed deb
+        run: |
+          # The postinst registers a menu entry; the runner image lacks the directories any desktop install has.
+          sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories /usr/share/applications
+          sudo apt-get install -y "$RUNNER_TEMP"/pkg-deb/*.deb  # also checks Depends and the maintainer scripts
+          app=/opt/stelekit/bin/stelekit
+          # The sketch CLI runs headless from the packaged runtime with its bundled docs.
+          for doc in skill format schema grid-script; do timeout 120 "$app" sketch "$doc" > /dev/null; done
+          timeout 120 "$app" sketch build docs/reference/sketch-examples/room.spec.json \
+            --out "$RUNNER_TEMP/s.v2.json" --render "$RUNNER_TEMP/s.png"
+          test -s "$RUNNER_TEMP/s.png"
+          # One classpath entry: jpackage's launcher overflows its argv buffer with ~130 jars.
+          test "$(grep -c '^app\.classpath=' /opt/stelekit/lib/app/stelekit.cfg)" -eq 1
+          # The window opens, stays up, and logs no class-loading failure (a missing runtime module shows up here).
+          # shellcheck disable=SC2016  # the inner shell expands these
+          xvfb-run --auto-servernum bash -c '
+            "$0" > "$RUNNER_TEMP/gui.log" 2>&1 & pid=$!
+            sleep 20
+            kill -0 "$pid" || { cat "$RUNNER_TEMP/gui.log"; echo "::error::app exited within 20s"; exit 1; }
+            kill "$pid"
+            if grep -E "NoClassDefFoundError|ClassNotFoundException|UnsatisfiedLinkError|Exception in thread" "$RUNNER_TEMP/gui.log"; then
+              echo "::error::app logged a startup failure"; exit 1
+            fi' "$app"
+
+      - name: Check the rpm contents
+        run: |
+          rpm -qpi "$RUNNER_TEMP"/pkg-rpm/*.rpm > "$RUNNER_TEMP/rpm-info.txt"
+          grep -q '^Name *: *stelekit' "$RUNNER_TEMP/rpm-info.txt"
+          mkdir "$RUNNER_TEMP/rpm-x" && cd "$RUNNER_TEMP/rpm-x"
+          rpm2cpio "$RUNNER_TEMP"/pkg-rpm/*.rpm | cpio -idm --quiet
+          test -x opt/stelekit/bin/stelekit
+          test -s opt/stelekit/lib/app/stelekit.cfg
+          test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
+
+      - name: Check the app image
+        run: |
+          test -x "$RUNNER_TEMP/pkg-app-image/stelekit/bin/stelekit"
+          test -s "$RUNNER_TEMP/pkg-app-image/stelekit/lib/app/stelekit.cfg"
+
   # ── JVM / Desktop tests ────────────────────────────────────────────────────
   bazel-jvm:
     name: Bazel JVM tests
