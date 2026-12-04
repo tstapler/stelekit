@@ -63,19 +63,13 @@ jobs:
           cache-save: ${{ github.event_name != 'pull_request' }}
 
       - name: Cache appimagetool
-        id: cache-appimagetool
         uses: actions/cache@v4
         with:
           path: ~/.local/bin/appimagetool
-          key: appimagetool-continuous-x86_64
+          key: appimagetool-${{ hashFiles('scripts/ci/fetch-appimagetool.sh') }}
 
-      - name: Download appimagetool
-        if: steps.cache-appimagetool.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.local/bin
-          wget -q --tries=3 "https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage" \
-            -O ~/.local/bin/appimagetool
-          chmod +x ~/.local/bin/appimagetool
+      - name: Fetch appimagetool
+        run: scripts/ci/fetch-appimagetool.sh "$HOME/.local/bin/appimagetool"
 
       - name: Package deb, rpm and AppImage
         uses: nick-fields/retry@v3

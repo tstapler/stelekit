@@ -17,10 +17,11 @@ test -s "$work/s.png"
 
 # shellcheck disable=SC2016  # the inner shell expands these
 xvfb-run --auto-servernum bash -c '
-  "$0" > "$1" 2>&1 & pid=$!
+  # Its own process group: an AppImage runtime does not forward signals to the app it forks.
+  setsid "$0" > "$1" 2>&1 & pid=$!
   sleep 20
   kill -0 "$pid" || { cat "$1"; echo "::error::app exited within 20s"; exit 1; }
-  kill "$pid"
-  if grep -E "NoClassDefFoundError|ClassNotFoundException|UnsatisfiedLinkError|Exception in thread" "$1"; then
+  kill -- "-$pid"; wait "$pid" || true
+  if grep -E "NoClassDefFoundError|ClassNotFoundException|NoSuchMethodError|ExceptionInInitializerError|UnsatisfiedLinkError|Exception in thread" "$1"; then
     echo "::error::app logged a startup failure"; exit 1
   fi' "$app" "$work/gui.log"
