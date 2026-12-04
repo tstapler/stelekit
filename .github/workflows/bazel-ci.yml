@@ -107,7 +107,7 @@ jobs:
           rpm2cpio "$RUNNER_TEMP"/pkg-rpm/*.rpm | cpio -idm --quiet
           test -x opt/stelekit/bin/stelekit
           test -s opt/stelekit/lib/app/stelekit.cfg
-          test -x opt/stelekit/lib/runtime/bin/java
+          test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
 
       - name: Check the app image
         run: |
