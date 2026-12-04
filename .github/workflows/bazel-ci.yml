@@ -77,6 +77,8 @@ jobs:
 
       - name: Smoke-test the installed deb
         run: |
+          # The postinst registers a menu entry; the runner image lacks the directories any desktop install has.
+          sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories /usr/share/applications
           sudo apt-get install -y "$RUNNER_TEMP"/pkg-deb/*.deb  # also checks Depends and the maintainer scripts
           app=/opt/stelekit/bin/stelekit
           # The sketch CLI runs headless from the packaged runtime with its bundled docs.
