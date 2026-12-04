@@ -18,7 +18,7 @@ are migrated (Epic 7).
 | `./gradlew jvmTest` | `bazel test //kmp:jvm_tests` |
 | `./gradlew allTests` | `bazel test //...` |
 | `./gradlew ciCheck` | `bazel test //... --config=ci` |
-| `./gradlew :androidApp:assembleRelease` | `bazel build //androidApp:android_app --config=android -c opt --define=app_version=X.Y.Z`, then `scripts/ci/sign-android-release.sh <in> <out>` with `ANDROID_KEYSTORE_PATH` etc. (release.yml) |
+| `./gradlew :androidApp:assembleRelease` | _(Gradle only; release.yml uses it. The Bazel APK does not merge library manifests, assets or jniLibs yet, so it must not ship)_ |
 | `./gradlew installAndroid` | `bazel mobile-install //kmp:android_app --config=android` |
 | `./gradlew packageDistributionForCurrentOS` | _(Gradle only — see Future Epic D)_ |
 | `./gradlew testDebugUnitTest` | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |

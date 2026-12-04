@@ -154,8 +154,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
 
   # ── Gradle Android build ──────────────────────────────────────────────────
-  # release.yml builds the APK with Bazel now; android-smoke (connectedDebugAndroidTest) and the
-  # benchmark variant still need androidApp/build.gradle.kts. Delete when the smoke tests move to Bazel.
+  # release.yml ships the APK from Gradle (the Bazel APK does not merge library manifests yet), and
+  # android-smoke and the benchmark variant need androidApp/build.gradle.kts too.
   android:
     name: Android (Gradle build)
     needs: changes
@@ -177,8 +177,9 @@ jobs:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
           gradle-home-cache-excludes: caches/kotlin-build-*
 
-      - name: Build debug APK
-        run: ./gradlew :androidApp:assembleDebug --no-daemon --build-cache
+      # The release safety gate runs these under Gradle; compile them on every pull request.
+      - name: Build debug APK and run the app's unit tests
+        run: ./gradlew :androidApp:assembleDebug :androidApp:testDebugUnitTest --no-daemon --build-cache
 
   # ── SQLDelight generated sources staleness check ─────────────────────────
   sqldelight-sync:
