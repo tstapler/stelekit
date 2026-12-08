@@ -132,7 +132,7 @@ jobs:
     # Bazel's repository/disk cache (set up below, persists for this job)
     # makes a retry resume from cache rather than re-fetching/re-building
     # everything, so the worst case is bounded well under 3x a cold run.
-    timeout-minutes: 90
+    timeout-minutes: 150
     if: |
       always() &&
       needs.resolve-version.result == 'success' &&
@@ -180,6 +180,16 @@ jobs:
               --sandbox_add_mount_pair=/tmp/.X11-unix \
               --test_env=DISPLAY \
               --test_env=XAUTHORITY
+      # Business and commonTest classes, as bazel-ci.yml's business job runs them.
+      - name: Run business tests
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 30
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            bazel test //kmp:business_tests //kmp/modules:all --build_tests_only \
+              --test_tag_filters=-jvm_module_tests --config=remote-cache --test_output=errors
       # A screenshot mismatch leaves its <name>_compare.png only in the test outputs.
       - name: Collect JVM test logs
         if: always()
@@ -192,7 +202,7 @@ jobs:
     name: Test KMP (safety gate) / Android
     runs-on: ubuntu-latest
     needs: [resolve-version, check-ci-status]
-    timeout-minutes: 30
+    timeout-minutes: 90
     if: |
       always() &&
       needs.resolve-version.result == 'success' &&
@@ -202,14 +212,43 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
-          java-version: '21'
-          distribution: 'temurin'
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: "21"
+          distribution: "temurin"
+      - uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          packages: "platform-tools"
+      - name: Install host tools required by aar_import
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+      - uses: bazel-contrib/setup-bazel@0.19.0
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
       - name: Run Android unit tests
-        run: ./gradlew testDebugUnitTest --no-daemon --build-cache
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests //androidApp:android_app_unit_tests \
+              --config=android --test_output=errors
+      - name: Collect Android test logs
+        if: always()
+        uses: ./.github/actions/bazel-test-artifacts
+        with:
+          name: release-android-test-logs
+          targets-dir: kmp
+          bazel-flags: --config=android
+      - name: Collect Android app test logs
+        if: always()
+        uses: ./.github/actions/bazel-test-artifacts
+        with:
+          name: release-android-app-test-logs
+          targets-dir: androidApp
+          bazel-flags: --config=android
 
   # ── Android release APK ────────────────────────────────────────────────────
   android-release:
@@ -217,57 +256,43 @@ jobs:
     runs-on: ubuntu-latest
     needs: [resolve-version]
     if: always() && needs.resolve-version.result == 'success'
+    timeout-minutes: 125
     permissions:
       contents: read
 
     steps:
       - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Decode keystore
+      - name: Check the keystore secret
         env:
-          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
         run: |
-          # A missing secret must not ship an APK that users on the release key cannot update to.
-          [ -n "$ANDROID_KEYSTORE" ] || { echo "::error::ANDROID_KEYSTORE secret is empty"; exit 1; }
-          echo "$ANDROID_KEYSTORE" | base64 --decode > /tmp/release.keystore
-          echo "ANDROID_KEYSTORE_PATH=/tmp/release.keystore" >> "$GITHUB_ENV"
+          # Fail before the long build. The keystore itself is written only by the signing step.
+          [ "$HAS_KEYSTORE" = true ] || { echo "::error::ANDROID_KEYSTORE secret is empty"; exit 1; }
 
-      - name: Build and sign release APK
+      - uses: ./.github/actions/build-android-release-apk
+        with:
+          version: ${{ needs.resolve-version.outputs.version }}
+
+      - name: Sign and rename APK
         env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-          # lintVitalAnalyzeRelease and D8 desugar exhaust the 512m default Metaspace.
-          # Override gradle.properties jvmargs: reduce heap pre-alloc (no warm daemon),
-          # double Metaspace to 1g to prevent intermittent OOM on CI runners.
-          GRADLE_OPTS: >-
-            -Xms2g -Xmx4g
-            -XX:MaxMetaspaceSize=1g
-            -XX:ReservedCodeCacheSize=512m
-            -Dfile.encoding=UTF-8
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :androidApp:assembleRelease --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
-
-      - name: Rename APK with version
-        run: |
-          APK=$(find androidApp/build/outputs/apk/release -name "*.apk" | head -1)
-          mv "$APK" "androidApp/build/outputs/apk/release/SteleKit-${{ needs.resolve-version.outputs.version }}-android.apk"
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
+          echo "$ANDROID_KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          mkdir -p release-apk
+          scripts/ci/sign-android-release.sh bazel-bin/androidApp/android_app.apk \
+            "release-apk/SteleKit-${VERSION}-android.apk"
 
       - uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: androidApp/build/outputs/apk/release/SteleKit-*.apk
+          path: release-apk/SteleKit-*.apk
           retention-days: 30
 
   # ── Desktop: Linux ─────────────────────────────────────────────────────────
@@ -517,8 +542,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Only the build outputs: the safety gate's test-log artifacts are in the same run.
       - uses: actions/download-artifact@v4
         with:
+          pattern: "{android-release,desktop-linux,desktop-macos,desktop-windows}"
           path: release-artifacts
           merge-multiple: true
 

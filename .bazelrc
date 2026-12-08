@@ -47,6 +47,8 @@ build --repo_env=ANDROID_HOME
 # targets (business_tests, desktop_app) do not trigger Android toolchain
 # resolution.  Pass --config=android when building Android targets.
 build:android --android_sdk=@androidsdk//:sdk
+# Gradle's isCoreLibraryDesugaringEnabled: JGit calls java.util methods that Android below 13 lacks.
+build:android --desugar_java8_libs
 # The shipped APK: optimized, with every ABI the releases carry.
 build:android-release --config=android -c opt
 build:android-release --android_platforms=@rules_android//:arm64-v8a,@rules_android//:armeabi-v7a,@rules_android//:x86_64,@rules_android//:x86

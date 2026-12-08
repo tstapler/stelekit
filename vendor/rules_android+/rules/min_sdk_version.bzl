@@ -24,7 +24,9 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 visibility(PROJECT_VISIBILITY)
 
 _SETTING = "//rules/flags:min_sdk_version"
-_DEPOT_FLOOR = 23
+# stelekit: the app's minSdkVersion (androidApp/BUILD.bazel), not 23. The floor sets the dex level and
+# the level the desugared library is built for; the two must match or its methods are missing at run time.
+_DEPOT_FLOOR = 26
 _MIN_SDK_LEVELS = sorted([_DEPOT_FLOOR, 24])
 
 _ATTRS = dict(
