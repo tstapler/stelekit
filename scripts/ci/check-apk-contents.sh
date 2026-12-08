@@ -43,4 +43,6 @@ if [[ -n ${missing//$'\n'/} ]]; then
   echo "If the removal is intended, delete the line from $expected." >&2
   exit 1
 fi
+# Without desugaring JGit calls methods Android below 13 does not have.
+python3 -I "$(dirname "$0")/check-desugared-refs.py" "$apk"
 echo "APK contents complete: $apk"
