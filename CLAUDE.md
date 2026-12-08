@@ -132,6 +132,10 @@ done
 pgrep -f '<output_base_hash>' | xargs -r kill -9
 ```
 
+### Two Maven hubs: `@maven` is Android's, `@maven_desktop` is every JVM target's
+
+In one hub, androidx root POMs put `-android` variants on the desktop classpath. A dependency used by both is declared in both `maven.install` blocks in `MODULE.bazel`; shared sources get a twin target (`*_jvm`/`*_android`, `stats`/`stats_android`). Repin with `REPIN=1 bazel run @maven_desktop//:pin` (or `@maven//:pin`). `DesktopBundledResourcesTest` fails if Android classes return.
+
 ### Bazel JVM module split (W9 stage A)
 
 The JVM sources (`commonMain` + `jvmCommonMain` + `jvmMain`) are not one library any more: `kmp/modules_manifest.bzl` assigns **every file to exactly one module** (`core`, `fusion`, `model`, `platform`, `sched`, `persist`, `sketch_core`, `devices`, `ai`, `git`, `merge`, `asset`, `console`, `export`, `transfer`, `sketch_runtime`, `ui_found`, `ui_main`, `ui_sketch`, `ui_app`,  — 20 generated libraries — plus the prebuilt `stats`/`mermaid`, the umbrella's `app` layer and the `gradle_only` files nothing compiles) and lists each module's direct module deps. `//kmp/modules` builds one `kt_jvm_library` per module (each with its own `common_srcs` expect/actual pair and friend access to the modules below it); `//kmp/src/jvmMain/kotlin:jvm_main_lib` is an umbrella that compiles `app` and re-exports all modules, so `desktop_app` and the test libraries still depend on one label. Android is **not** split (`android_main` still compiles all of `commonMain`).

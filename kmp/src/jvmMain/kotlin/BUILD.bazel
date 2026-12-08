@@ -45,24 +45,24 @@ kt_jvm_library(
         "//kmp/src/jvmMain/resources/mermaid:mermaid_resources",
 
         # Kotlinx (actor coroutines)
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
 
         # Compose Desktop (MermaidBlock UI + Skia SVG surface;
         # ui-graphics arrives transitively via foundation, as in jvm_main_lib)
-        "@maven//:org_jetbrains_compose_runtime_runtime_desktop",
-        "@maven//:org_jetbrains_compose_foundation_foundation_desktop",
-        "@maven//:org_jetbrains_compose_material3_material3_desktop",
-        "@maven//:org_jetbrains_compose_desktop_desktop_jvm_linux_x64",
+        "@maven_desktop//:org_jetbrains_compose_runtime_runtime_desktop",
+        "@maven_desktop//:org_jetbrains_compose_foundation_foundation_desktop",
+        "@maven_desktop//:org_jetbrains_compose_material3_material3_desktop",
+        "@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_linux_x64",
 
         # GraalJS + Apache Batik — MermaidJvmEngine's GraalJS-hosted mermaid.js
         # renderer and its SVGTextElement.getBBox() shim
-        "@maven//:org_graalvm_polyglot_polyglot",
-        "@maven//:org_graalvm_polyglot_js_community",
-        "@maven//:org_apache_xmlgraphics_batik_bridge",
-        "@maven//:org_apache_xmlgraphics_batik_anim",
+        "@maven_desktop//:org_graalvm_polyglot_polyglot",
+        "@maven_desktop//:org_graalvm_polyglot_js_community",
+        "@maven_desktop//:org_apache_xmlgraphics_batik_bridge",
+        "@maven_desktop//:org_apache_xmlgraphics_batik_anim",
 
         # Kotlin stdlib
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
     ],
 )
 
@@ -78,8 +78,6 @@ kmp_umbrella_library(
         "//kmp/src/commonMain/resources:common_resources",
         # Desktop icon from jvmMain/resources/icons
         "//kmp/src/jvmMain/resources/icons:icon_resource",
-        # Desktop Dispatchers.Main (DesktopMainDispatcherFactory)
-        "//kmp/src/jvmMain/resources/META-INF:service_resources",
         # Docs printed by `stelekit sketch skill|format|schema|grid-script`
         "//:sketch_cli_docs",
     ],

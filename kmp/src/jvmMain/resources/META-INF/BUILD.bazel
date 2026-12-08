@@ -1,9 +1,0 @@
-load("@rules_java//java:defs.bzl", "java_library")
-
-# ServiceLoader registrations of the desktop app.
-java_library(
-    name = "service_resources",
-    resources = ["services/kotlinx.coroutines.internal.MainDispatcherFactory"],
-    resource_strip_prefix = "kmp/src/jvmMain/resources",
-    visibility = ["//kmp:__subpackages__"],
-)

@@ -14,4 +14,14 @@ class DesktopBundledResourcesTest {
         val missing = expected.filter { javaClass.classLoader.getResource(it) == null }
         assertTrue(missing.isEmpty(), "missing from the classpath: $missing")
     }
+
+    @Test
+    fun theClasspath_should_HaveNoAndroidVariants_When_Resolved() {
+        val android = listOf(
+            "kotlinx/coroutines/android/AndroidDispatcherFactory.class",
+            "androidx/compose/ui/platform/AndroidComposeView.class",
+            "androidx/compose/material/ripple/AndroidRippleNode.class",
+        ).filter { javaClass.classLoader.getResource(it) != null }
+        assertTrue(android.isEmpty(), "Android artifacts on the desktop classpath (check @maven_desktop): $android")
+    }
 }
