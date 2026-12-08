@@ -78,7 +78,29 @@ def parse(data):
     return methods, fields, classes
 
 
+# Supertypes that declare nothing beyond java.lang.Object's methods.
+MARKERS = {"Ljava/lang/Object;", "Ljava/io/Serializable;", "Ljava/lang/Cloneable;"}
+OBJECT_METHODS = {
+    ("clone", "()Ljava/lang/Object;"),
+    ("equals", "(Ljava/lang/Object;)Z"),
+    ("getClass", "()Ljava/lang/Class;"),
+    ("hashCode", "()I"),
+    ("notify", "()V"),
+    ("notifyAll", "()V"),
+    ("toString", "()Ljava/lang/String;"),
+    ("wait", "()V"),
+    ("wait", "(J)V"),
+    ("wait", "(JI)V"),
+}
+
+
 def resolves(classes, owner, member):
+    if owner not in classes:
+        return False
+    if member[0] == "<init>":  # constructors are not inherited
+        return member in classes[owner][1]
+    if member in OBJECT_METHODS:
+        return True
     seen, pending = set(), [owner]
     while pending:
         cls = pending.pop()
@@ -86,8 +108,8 @@ def resolves(classes, owner, member):
             continue
         seen.add(cls)
         if cls not in classes:
-            # A platform superclass may declare it; only java.lang.Object is known not to.
-            if cls != "Ljava/lang/Object;" and cls != owner:
+            # A platform supertype may declare it. A missing backport class cannot.
+            if cls not in MARKERS and not cls.startswith("Lj$/"):
                 return True
             continue
         parents, members = classes[cls]
@@ -98,14 +120,17 @@ def resolves(classes, owner, member):
 
 
 def main(apk):
-    classes, refs = {}, set()
+    classes, refs, rewritten = {}, set(), False
     with zipfile.ZipFile(apk) as archive:
         for name in archive.namelist():
             if re.fullmatch(r"classes\d*\.dex", name):
                 methods, fields, defined = parse(archive.read(name))
                 classes.update(defined)
-                refs.update(ref for ref in methods + fields if ref[0].startswith("Lj$/"))
-    if not refs:
+                found = {ref for ref in methods + fields if ref[0].startswith("Lj$/")}
+                refs |= found
+                # The backport library's own dex does not show that app code was rewritten to use it.
+                rewritten |= bool(found) and not any(cls.startswith("Lj$/") for cls in defined)
+    if not rewritten:
         sys.exit(f"ERROR: {apk} has no core library desugaring (.bazelrc --desugar_java8_libs)")
     broken = sorted(ref for ref in refs if not resolves(classes, ref[0], ref[1:]))
     if broken:
