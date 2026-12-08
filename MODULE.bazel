@@ -202,8 +202,54 @@ maven.install(
     # maintained, drop-in-compatible fork, same com.jcraft.jsch package) is the intended
     # sole jsch implementation on the classpath. Mirrors kmp/build.gradle.kts's
     # `exclude(group = "com.jcraft", module = "jsch")` on the Gradle side.
+    # This hub is Android's (desktop uses maven_desktop). Root POMs and KMP metadata would otherwise
+    # pull desktop builds, whose classes shadow the Android ones in the APK.
     excluded_artifacts = [
         "com.jcraft:jsch",
+        "androidx.compose.runtime:runtime-desktop",
+        "androidx.compose.runtime:runtime-retain-desktop",
+        "androidx.compose.runtime:runtime-saveable-desktop",
+        "androidx.lifecycle:lifecycle-runtime-compose-desktop",
+        "androidx.lifecycle:lifecycle-runtime-desktop",
+        "androidx.lifecycle:lifecycle-viewmodel-desktop",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate-desktop",
+        "androidx.navigationevent:navigationevent-desktop",
+        "androidx.savedstate:savedstate-compose-desktop",
+        "androidx.savedstate:savedstate-desktop",
+        "io.coil-kt.coil3:coil-compose-core-jvm",
+        "io.coil-kt.coil3:coil-compose-jvm",
+        "io.coil-kt.coil3:coil-core-jvm",
+        "io.coil-kt.coil3:coil-jvm",
+        "io.coil-kt.coil3:coil-network-core-jvm",
+        "io.coil-kt.coil3:coil-network-ktor3-jvm",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose-desktop",
+        "org.jetbrains.androidx.savedstate:savedstate-compose-desktop",
+        "org.jetbrains.compose.animation:animation-core-desktop",
+        "org.jetbrains.compose.animation:animation-desktop",
+        "org.jetbrains.compose.components:components-resources-desktop",
+        "org.jetbrains.compose.foundation:foundation-desktop",
+        "org.jetbrains.compose.foundation:foundation-layout-desktop",
+        "org.jetbrains.compose.material3:material3-desktop",
+        "org.jetbrains.compose.material:material-icons-core-desktop",
+        "org.jetbrains.compose.material:material-icons-extended-desktop",
+        "org.jetbrains.compose.material:material-ripple-desktop",
+        "org.jetbrains.compose.runtime:runtime-desktop",
+        "org.jetbrains.compose.runtime:runtime-saveable-desktop",
+        "org.jetbrains.compose.ui:ui-backhandler-desktop",
+        "org.jetbrains.compose.ui:ui-desktop",
+        "org.jetbrains.compose.ui:ui-geometry-desktop",
+        "org.jetbrains.compose.ui:ui-graphics-desktop",
+        "org.jetbrains.compose.ui:ui-test-desktop",
+        "org.jetbrains.compose.ui:ui-test-junit4-desktop",
+        "org.jetbrains.compose.ui:ui-text-desktop",
+        "org.jetbrains.compose.ui:ui-unit-desktop",
+        "org.jetbrains.compose.ui:ui-util-desktop",
+        "org.jetbrains.skiko:skiko",
+        "org.jetbrains.skiko:skiko-awt",
+        "org.jetbrains.skiko:skiko-awt-runtime-linux-x64",
+        "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64",
+        "org.jetbrains.skiko:skiko-awt-runtime-macos-x64",
+        "org.jetbrains.skiko:skiko-awt-runtime-windows-x64",
     ],
     artifacts = [
         # ── Kotlin stdlib (required by rules_kotlin kt_jvm_library) ──────────
@@ -227,7 +273,8 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.11.0",
-        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1",
+        # The compat build, as Gradle resolves it: Kable's dependencies still use kotlinx.datetime.Clock.
+        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1-0.6.x-compat",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.10.0",
 
         # ── Jetbrains markdown (KMP — use -jvm classifier) ───────────────────
@@ -245,24 +292,6 @@ maven.install(
         "app.cash.sqldelight:android-driver:2.3.2",         # Android SQLite driver
         "com.github.requery:sqlite-android:3.49.0",         # Android custom SQLite
 
-        # ── Compose Desktop (JVM) — correct group IDs verified on Maven Central ─
-        # Skiko AWT runtime is a transitive dep; pin to match Gradle resolutionStrategy
-        "org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.9.37.4",
-        "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64:0.9.37.4",
-        "org.jetbrains.skiko:skiko-awt-runtime-macos-x64:0.9.37.4",
-        "org.jetbrains.skiko:skiko-awt-runtime-windows-x64:0.9.37.4",
-
-        # Compose Multiplatform — exact versions as resolved by Gradle (from Gradle resolution analysis)
-        # Note: compose.material3 1.10.3 does not exist on Maven Central; Gradle resolves to 1.9.0.
-        # compose.material:material-icons-extended resolves to 1.7.3 with -desktop suffix.
-        "org.jetbrains.compose.runtime:runtime-desktop:1.10.3",
-        "org.jetbrains.compose.foundation:foundation-desktop:1.10.3",
-        "org.jetbrains.compose.material3:material3-desktop:1.9.0",  # 1.10.3 not on Maven Central; 1.9.0 resolved by Gradle
-        "org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3",  # Gradle-resolved version
-        "org.jetbrains.compose.components:components-resources-desktop:1.10.3",
-        "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.10.3",
-        "org.jetbrains.compose.ui:ui-test-junit4-desktop:1.10.3",
-
         # ── Jetpack lifecycle (KMP — no -jvm suffix; correct IDs verified on Maven Central) ───
         # Compose 1.10.3 (org.jetbrains.compose.ui:ui) requires lifecycle 2.9.6.
         # lifecycle-runtime-compose:2.8.4 has a hard constraint [lifecycle-runtime:2.8.4]
@@ -270,9 +299,11 @@ maven.install(
         "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.6",
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.6",
 
-        # ── Coil 3 (KMP — use -jvm classifier) ───────────────────────────────
-        "io.coil-kt.coil3:coil-compose-jvm:3.2.0",
-        "io.coil-kt.coil3:coil-network-ktor3-jvm:3.2.0",
+        # ── Coil 3 ───────────────────────────────────────────────────────────
+        "io.coil-kt.coil3:coil-compose-android:3.2.0",
+        # Gradle's version; nothing else holds it up.
+        "androidx.compose.material:material-ripple-android:1.9.3",
+        "io.coil-kt.coil3:coil-network-ktor3-android:3.2.0",
 
         # ── Ktor 3.1.3 (KMP — use -jvm classifier) ────────────────────────────
         "io.ktor:ktor-client-core-jvm:3.1.3",
@@ -479,6 +510,8 @@ maven.install(
         # Android compilation needs the Jetpack AAR. 1.10.5 doesn't exist on Google Maven;
         # the latest Jetpack release is 1.7.8 — use that.
         "androidx.compose.material:material-icons-extended:1.7.8",
+        # `Res` for commonMain/composeResources (the sketch fonts) and its Android context provider.
+        "org.jetbrains.compose.components:components-resources-android:1.10.3",
 
 
         # ── Test dependencies ─────────────────────────────────────────────────
@@ -715,12 +748,16 @@ bazel_dep(name = "rules_detekt", version = "0.8.1.13", repo_name = "bazel_rules_
 # The rules default to -Xmx128m, too small for this source tree.
 register_toolchains("//:detekt_toolchain")
 
+android_profgen_repository = use_repo_rule("//third_party/android_baseline:profgen.bzl", "android_profgen_repository")
+
+android_profgen_repository(name = "android_profgen")
+
 # Custom android toolchain that uses the Bazel-built unzip (registered before
 # the rules_android default so it wins toolchain resolution for aar_import).
 register_toolchains("//:stelekit_android_toolchain")
 
-# Placeholder cc toolchains for android/arm64, armv7 and x86_64 (see toolchains/android_abi_stub/BUILD.bazel).
-register_toolchains("//toolchains/android_abi_stub:arm64_toolchain", "//toolchains/android_abi_stub:armv7_toolchain", "//toolchains/android_abi_stub:x86_64_toolchain")
+# Placeholder cc toolchains for android/arm64, armv7, x86_64 and x86 (see toolchains/android_abi_stub/BUILD.bazel).
+register_toolchains("//toolchains/android_abi_stub:arm64_toolchain", "//toolchains/android_abi_stub:armv7_toolchain", "//toolchains/android_abi_stub:x86_64_toolchain", "//toolchains/android_abi_stub:x86_toolchain")
 
 ###############################################################################
 # Rust (native libsql JNI driver)

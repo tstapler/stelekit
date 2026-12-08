@@ -18,7 +18,7 @@ are migrated (Epic 7).
 | `./gradlew jvmTest` | `bazel test //kmp:jvm_tests` |
 | `./gradlew allTests` | `bazel test //...` |
 | `./gradlew ciCheck` | `bazel test //... --config=ci` |
-| `./gradlew :androidApp:assembleRelease` | _(Gradle only; release.yml uses it. The Bazel APK does not merge library manifests, assets or jniLibs yet, so it must not ship)_ |
+| `./gradlew :androidApp:assembleRelease` | `bazel build //androidApp:android_app --config=android-release --define=app_version=X.Y.Z` (release.yml still builds with Gradle). `scripts/ci/check-apk-contents.sh <apk> --release` fails when permissions, components, assets or native libraries are missing; needs the SDK command-line tools for `profgen` |
 | `./gradlew installAndroid` | `bazel mobile-install //kmp:android_app --config=android` |
 | `./gradlew packageDistributionForCurrentOS` | Linux: `bazel run //kmp:package_desktop -- --type deb\|rpm\|app-image --version X.Y.Z --out /abs/dir` (release.yml uses `scripts/ci/package-linux-release.sh`); macOS and Windows are still Gradle |
 | `./gradlew testDebugUnitTest` | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |

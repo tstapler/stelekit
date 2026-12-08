@@ -22,12 +22,14 @@ kt_android_library(
     name = "android_main",
     srcs = [
         "//kmp/src/commonMain/kotlin:kt_srcs",
+        "//kmp/src/generated/compose-resources:font_srcs",
         "//kmp/src/commonMain/kotlin:mermaid_common_srcs",
         "//kmp/src/jvmCommonMain/kotlin:kt_srcs",
         "//kmp/src/jvmCommonMain/kotlin:platform_lock_actual_srcs",
     ] + glob(["**/*.kt"]),
     common_srcs = [
         "//kmp/src/commonMain/kotlin:kt_srcs",
+        "//kmp/src/generated/compose-resources:font_srcs",
         "//kmp/src/commonMain/kotlin:mermaid_common_srcs",
         "//kmp/src/commonMain/kotlin:platform_core_srcs",
         "//kmp/src/jvmCommonMain/kotlin:kt_expect_srcs",
@@ -52,6 +54,10 @@ kt_android_library(
         # Android string resources (R.string.no_graph_*) — defined in kmp/ package
         # because kmp/src/androidMain/res/ has no own BUILD file.
         "//kmp:kmp_android_resources",
+
+        # libsql JNI libraries and the sketch fonts read through Compose's generated `Res`
+        "//kmp:android_native_libs",
+        "@maven//:org_jetbrains_compose_components_components_resources_android",
 
         # SQLDelight (from commonMain)
         "//kmp/src/generated/sqldelight:sqldelight_generated_android",
@@ -97,8 +103,8 @@ kt_android_library(
         "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose",
 
         # Coil (from commonMain)
-        "@maven//:io_coil_kt_coil3_coil_compose_jvm",
-        "@maven//:io_coil_kt_coil3_coil_network_ktor3_jvm",
+        "@maven//:io_coil_kt_coil3_coil_compose_android",
+        "@maven//:io_coil_kt_coil3_coil_network_ktor3_android",
 
         # Ktor (from commonMain)
         "@maven//:io_ktor_ktor_client_core_jvm",
