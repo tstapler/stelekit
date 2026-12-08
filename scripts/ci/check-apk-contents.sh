@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Fails when an APK lacks something the app ships with: a permission or manifest entry, an asset, or a
 # native library for any packaged ABI. Library entries vanish silently from a misconfigured build.
-# Usage: check-apk-contents.sh <apk> [--print]   (--print writes the list for android-apk-contents.txt)
+# Usage: check-apk-contents.sh <apk> [--print|--release]
+#   --print writes the list for android-apk-contents.txt; --release also requires all four ABIs.
 set -euo pipefail
 export LC_ALL=C
 apk=$1
@@ -11,8 +12,13 @@ aapt2=$(ls -d "${ANDROID_HOME:?}"/build-tools/*/aapt2 | sort -V | tail -1)
 entries=$(unzip -Z1 "$apk")
 manifest=$("$aapt2" dump xmltree --file AndroidManifest.xml "$apk")
 contents() {
-  grep -A2 -E 'E: (activity|activity-alias|service|receiver|provider|uses-permission|permission|meta-data|uses-feature) ' <<<"$manifest" |
-    sed -n 's/.*android:name([^)]*)="\([^"]*\)".*/manifest \1/p'
+  # The name can be any attribute of its element, so track the element rather than the line after it.
+  awk '
+    $1 == "E:" { want = $2 ~ /^(application|activity|activity-alias|service|receiver|provider|uses-permission|permission|meta-data|uses-feature)$/ }
+    want && match($0, /res\/android:name\([^)]*\)="[^"]*"/) {
+      name = substr($0, RSTART, RLENGTH); sub(/^[^"]*"/, "", name); sub(/"$/, "", name); print "manifest " name
+    }
+  ' <<<"$manifest"
   grep '^assets/' <<<"$entries" | grep -v 'empty_asset_generated_by_bazel' | sed 's/^/asset /'
   sed -n 's|^lib/[^/]*/|lib |p' <<<"$entries"
 }
@@ -23,7 +29,10 @@ if [[ ${2:-} == --print ]]; then
 fi
 
 missing=$(comm -23 <(grep -v '^#' "$expected" | sort -u) <(echo "$actual"))
-for abi in $(sed -n 's|^lib/\([^/]*\)/.*|\1|p' <<<"$entries" | sort -u); do
+abis=$(sed -n 's|^lib/\([^/]*\)/.*|\1|p' <<<"$entries")
+[[ ${2:-} == --release ]] && abis+=$'\narm64-v8a\narmeabi-v7a\nx86\nx86_64'
+grep -qx 'classes.dex' <<<"$entries" || missing+=$'\n'"classes.dex"
+for abi in $(sort -u <<<"$abis"); do
   for lib in $(sed -n 's/^lib //p' "$expected"); do
     grep -qxF "lib/$abi/$lib" <<<"$entries" || missing+=$'\n'"lib/$abi/$lib"
   done

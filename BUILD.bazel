@@ -27,6 +27,8 @@ kt_kotlinc_options(
 # in one kt_android_library. Same requirements as JVM but Android-targeted.
 kt_kotlinc_options(
     name = "kmp_android_kotlinc_opts",
+    # Without it the rules_kotlin default is 1.8, which cannot inline Coil's Android (JVM 11) code.
+    jvm_target = "11",
     x_multi_platform = True,
     x_optin = ["kotlin.time.ExperimentalTime", "kotlinx.coroutines.ExperimentalCoroutinesApi"],
     visibility = ["//visibility:public"],

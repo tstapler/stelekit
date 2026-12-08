@@ -21,7 +21,8 @@ def _impl(ctx):
     args.add(out)
     args.add_all(aars)
     ctx.actions.run_shell(
-        command = 'out=$1; shift; : > "$out"; for aar in "$@"; do unzip -p "$aar" baseline-prof.txt >> "$out" 2>/dev/null && echo >> "$out" || true; done; test -s "$out"',
+        # An unreadable AAR fails the action; one without a profile is skipped.
+        command = 'set -euo pipefail; out=$1; shift; : > "$out"; for aar in "$@"; do names=$(unzip -Z1 "$aar"); if grep -qx baseline-prof.txt <<<"$names"; then unzip -p "$aar" baseline-prof.txt >> "$out"; echo >> "$out"; fi; done; test -s "$out"',
         arguments = [args],
         inputs = aars,
         outputs = [out],

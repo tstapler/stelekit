@@ -234,10 +234,12 @@ manifest com.juul.tuulbox.coroutines.TuulboxCoroutinesInitializer
 manifest dev.stapler.stelekit.CaptureActivity
 manifest dev.stapler.stelekit.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION
 manifest dev.stapler.stelekit.MainActivity
+manifest dev.stapler.stelekit.SteleKitApplication
 manifest dev.stapler.stelekit.VoiceCaptureActivity
 manifest dev.stapler.stelekit.auto.SteleKitCarAppService
 manifest dev.stapler.stelekit.auto.SteleKitNotificationListenerService
 manifest dev.stapler.stelekit.platform.measurement.ble.AndroidMeasurementForegroundService
+manifest dev.stapler.stelekit.tile.CaptureTileService
 manifest dev.stapler.stelekit.widget.CaptureWidgetReceiver
 manifest dev.stapler.stelekit.widget.VoiceWidgetReceiver
 manifest org.jetbrains.compose.resources.AndroidContextProvider

@@ -103,8 +103,8 @@ kt_android_library(
         "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose",
 
         # Coil (from commonMain)
-        "@maven//:io_coil_kt_coil3_coil_compose_jvm",
-        "@maven//:io_coil_kt_coil3_coil_network_ktor3_jvm",
+        "@maven//:io_coil_kt_coil3_coil_compose_android",
+        "@maven//:io_coil_kt_coil3_coil_network_ktor3_android",
 
         # Ktor (from commonMain)
         "@maven//:io_ktor_ktor_client_core_jvm",
