@@ -32,6 +32,9 @@ missing=$(comm -23 <(grep -v '^#' "$expected" | sort -u) <(echo "$actual"))
 abis=$(sed -n 's|^lib/\([^/]*\)/.*|\1|p' <<<"$entries")
 [[ ${2:-} == --release ]] && abis+=$'\narm64-v8a\narmeabi-v7a\nx86\nx86_64'
 grep -qx 'classes.dex' <<<"$entries" || missing+=$'\n'"classes.dex"
+# Without core library desugaring JGit calls methods Android below 13 does not have, and nothing else fails.
+unzip -p "$apk" 'classes*.dex' | grep -ac 'Lj\$/util/stream/DesugarCollectors;' >/dev/null ||
+  missing+=$'\n'"core library desugaring (.bazelrc --desugar_java8_libs)"
 for abi in $(sort -u <<<"$abis"); do
   for lib in $(sed -n 's/^lib //p' "$expected"); do
     grep -qxF "lib/$abi/$lib" <<<"$entries" || missing+=$'\n'"lib/$abi/$lib"
