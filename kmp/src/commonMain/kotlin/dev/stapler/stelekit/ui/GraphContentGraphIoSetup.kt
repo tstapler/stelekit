@@ -69,7 +69,10 @@ internal fun rememberGraphContentGraphIoStack(
 
     val graphWriter = rememberGraphWriter(effectiveFileSystem, repos, graphLoader, sidecarManager, activeGraphInfo)
 
-    return GraphContentGraphIoStack(sidecarManager, imageIo.imageSidecarManager, imageIo.imageImportService, graphLoader, graphWriter)
+    // One instance per set of parts: callers use it as a `remember` and effect key.
+    return remember(sidecarManager, imageIo.imageSidecarManager, imageIo.imageImportService, graphLoader, graphWriter) {
+        GraphContentGraphIoStack(sidecarManager, imageIo.imageSidecarManager, imageIo.imageImportService, graphLoader, graphWriter)
+    }
 }
 
 /** The sidecar-manager/image-import-service half of [rememberGraphContentGraphIoStack]. */

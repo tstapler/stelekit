@@ -55,7 +55,12 @@ class CloudStackSeams(
     val credentials: LlmCredentialStore? = null,
     val httpClient: io.ktor.client.HttpClient? = null,
     val network: (() -> dev.stapler.stelekit.asset.pipeline.CloudNetwork)? = null,
-)
+) {
+    companion object {
+        // One instance: it keys the stack's `remember`s, so a fresh default would rebuild the stack on every recomposition.
+        val Production = CloudStackSeams()
+    }
+}
 
 class GraphContentAssetStack(
     val indexing: AssetIndexingController,
@@ -78,7 +83,7 @@ internal fun rememberGraphContentAssetStack(
     appState: StateFlow<AppState>,
     memoryPressure: MemoryPressureListeners,
     logger: Logger,
-    cloudSeams: CloudStackSeams = CloudStackSeams(),
+    cloudSeams: CloudStackSeams = CloudStackSeams.Production,
 ): GraphContentAssetStack {
     val repos = deps.repos
     val delegateAttachments = deps.platformIntegrations.attachmentService

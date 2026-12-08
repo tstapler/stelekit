@@ -1,6 +1,9 @@
 package dev.stapler.stelekit.wiring
 
 import android.content.Context
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.core.app.ApplicationProvider
 import dev.stapler.stelekit.asset.AssetIndexProgress
@@ -41,6 +44,8 @@ import java.util.concurrent.atomic.AtomicInteger
 import kotlin.io.path.createTempDirectory
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertSame
+import kotlin.test.assertTrue
 
 /**
  * Cloud wiring proof: through the real `rememberGraphContentAssetStack`, with consent granted and a key present,
@@ -114,6 +119,39 @@ class CloudStackEntryPointTest {
     private fun description(wired: WiredAppFixture): String? = runBlocking {
         val all = wired.repos.assetRepository.getAssets(10, 0).first().getOrNull().orEmpty()
         all.firstOrNull()?.cloudDescription
+    }
+
+    /** Called as `App.kt` calls it, without `cloudSeams`: a recomposition must not rebuild the stack. */
+    @Test
+    fun recomposition_keepsTheSameAssetStack() {
+        val wired = runBlocking {
+            WiredAppFixture.android(ApplicationProvider.getApplicationContext<Context>(), dataDir, FakePlatformPorts(), graphPath)
+        }
+        fixture = wired
+        val appState = MutableStateFlow(AppState(currentGraphPath = graphPath))
+        val fs = FakeFileSystem()
+        var tick by mutableStateOf(0)
+        val stacks = mutableListOf<GraphContentAssetStack>()
+        composeRule.setContent {
+            val vault = rememberGraphContentVaultSetup(wired.graphManager, fs, null)
+            val io = rememberGraphContentGraphIoStack(
+                wired.deps, vault.effectiveFileSystem, vault.activeGraphPath, vault.activeGraphInfo, Logger("CloudStackEntryPointTest"),
+            )
+            tick.let { }
+            stacks += rememberGraphContentAssetStack(
+                wired.deps, vault.effectiveFileSystem, io, appState, MemoryPressureListeners(), Logger("CloudStackEntryPointTest"),
+            )
+        }
+        composeRule.waitForIdle()
+        val first = stacks.last()
+        val calls = stacks.size
+
+        tick++
+        composeRule.waitForIdle()
+
+        assertTrue(stacks.size > calls, "the content did not recompose")
+        assertSame(first.plugins, stacks.last().plugins)
+        assertSame(first, stacks.last())
     }
 
     @Test
