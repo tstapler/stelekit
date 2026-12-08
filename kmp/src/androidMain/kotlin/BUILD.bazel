@@ -47,15 +47,15 @@ kt_android_library(
         # real fan-in from ui/App.kt, ui/screens/LibraryStats*.kt (commonMain)
         # — without this dep, stats/*.kt (now its own Bazel package, excluded
         # from kt_srcs's glob) is unresolved here.
-        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats",
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:stats_android",
 
         # Android string resources (R.string.no_graph_*) — defined in kmp/ package
         # because kmp/src/androidMain/res/ has no own BUILD file.
         "//kmp:kmp_android_resources",
 
         # SQLDelight (from commonMain)
-        "//kmp/src/generated/sqldelight:sqldelight_generated_jvm",
-        "//kmp/src/generated/sqldelight-telemetry:sqldelight_generated_telemetry_jvm",
+        "//kmp/src/generated/sqldelight:sqldelight_generated_android",
+        "//kmp/src/generated/sqldelight-telemetry:sqldelight_generated_telemetry_android",
         "@maven//:app_cash_sqldelight_runtime_jvm",
         "@maven//:app_cash_sqldelight_coroutines_extensions_jvm",
         "@maven//:app_cash_sqldelight_async_extensions_jvm",

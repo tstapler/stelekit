@@ -11,6 +11,17 @@ stelekit_kt_common_library(
     srcs = glob(["*.kt"]),
     platform = "jvm",
     deps = [
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+    ],
+)
+
+# The same sources against Android's Maven hub.
+stelekit_kt_common_library(
+    name = "stats_android",
+    srcs = glob(["*.kt"]),
+    platform = "jvm",
+    deps = [
         "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
         "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
     ],

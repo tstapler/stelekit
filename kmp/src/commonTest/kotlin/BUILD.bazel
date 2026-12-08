@@ -42,9 +42,9 @@ kt_jvm_library(
     # in both associates and deps, so it must NOT also appear in deps here.
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     deps = [
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -75,9 +75,9 @@ kt_jvm_library(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     deps = [
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:io_arrow_kt_arrow_core_jvm",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+        "@maven_desktop//:io_arrow_kt_arrow_core_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -112,7 +112,7 @@ kt_jvm_library(
     ],
     testonly = True,
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
-    deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
     visibility = ["//kmp/src:__subpackages__"],
 )
 
@@ -545,10 +545,10 @@ kt_jvm_library(
         ":sketch_chrome_fixture",
         ":git_testsupport",
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:io_kotest_kotest_property_jvm",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:io_kotest_kotest_property_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -566,9 +566,9 @@ kt_jvm_library(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     deps = [
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -601,7 +601,7 @@ kt_jvm_library(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     deps = [
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -630,7 +630,7 @@ kt_jvm_library(
     testonly = True,
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     visibility = ["//kmp/src/jvmTest/kotlin:__pkg__"],
-    deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
 )
 
 # Same source for android_unit_tests entry-point tests.

@@ -10,7 +10,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 
-/** The Bazel desktop classpath also carries coroutines-android, whose Main factory cannot start on a JVM. */
+/** A second Main factory on the classpath (coroutines-android) once broke this under Bazel. */
 class DesktopMainDispatcherTest {
     @Test
     fun mainDispatcherRunsOnTheSwingEventThread() = runBlocking {

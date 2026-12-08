@@ -14,6 +14,19 @@ kt_jvm_library(
     name = "sqldelight_generated_telemetry_jvm",
     srcs = glob(["**/*.kt"]),
     deps = [
+        "@maven_desktop//:app_cash_sqldelight_runtime_jvm",
+        "@maven_desktop//:app_cash_sqldelight_coroutines_extensions_jvm",
+        "@maven_desktop//:app_cash_sqldelight_async_extensions_jvm",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+    ],
+    visibility = ["//kmp:__subpackages__"],
+)
+
+# The same sources against Android's Maven hub, so the APK gets no second copy of their dependencies.
+kt_jvm_library(
+    name = "sqldelight_generated_telemetry_android",
+    srcs = glob(["**/*.kt"]),
+    deps = [
         "@maven//:app_cash_sqldelight_runtime_jvm",
         "@maven//:app_cash_sqldelight_coroutines_extensions_jvm",
         "@maven//:app_cash_sqldelight_async_extensions_jvm",

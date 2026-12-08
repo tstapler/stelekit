@@ -37,93 +37,93 @@ KMP_JVM_EXTERNAL_DEPS = [
     # SQLDelight generated code + runtime
     "//kmp/src/generated/sqldelight:sqldelight_generated_jvm",
     "//kmp/src/generated/sqldelight-telemetry:sqldelight_generated_telemetry_jvm",
-    "@maven//:app_cash_sqldelight_runtime_jvm",
-    "@maven//:app_cash_sqldelight_coroutines_extensions_jvm",
-    "@maven//:app_cash_sqldelight_async_extensions_jvm",
-    "@maven//:app_cash_sqldelight_sqlite_driver",
+    "@maven_desktop//:app_cash_sqldelight_runtime_jvm",
+    "@maven_desktop//:app_cash_sqldelight_coroutines_extensions_jvm",
+    "@maven_desktop//:app_cash_sqldelight_async_extensions_jvm",
+    "@maven_desktop//:app_cash_sqldelight_sqlite_driver",
 
     # Arrow
-    "@maven//:io_arrow_kt_arrow_core_jvm",
-    "@maven//:io_arrow_kt_arrow_optics_jvm",
-    "@maven//:io_arrow_kt_arrow_fx_coroutines_jvm",
-    "@maven//:io_arrow_kt_arrow_resilience_jvm",
+    "@maven_desktop//:io_arrow_kt_arrow_core_jvm",
+    "@maven_desktop//:io_arrow_kt_arrow_optics_jvm",
+    "@maven_desktop//:io_arrow_kt_arrow_fx_coroutines_jvm",
+    "@maven_desktop//:io_arrow_kt_arrow_resilience_jvm",
 
     # Kotlinx
-    "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
-    "@maven//:org_jetbrains_kotlinx_kotlinx_datetime_jvm",
-    "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+    "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+    "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_datetime_jvm",
+    "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
 
     # Markdown
-    "@maven//:org_jetbrains_markdown_jvm",
+    "@maven_desktop//:org_jetbrains_markdown_jvm",
 
     # Compose Desktop
-    "@maven//:org_jetbrains_compose_runtime_runtime_desktop",
-    "@maven//:org_jetbrains_compose_foundation_foundation_desktop",
-    "@maven//:org_jetbrains_compose_material3_material3_desktop",
-    "@maven//:org_jetbrains_compose_material_material_icons_extended_desktop",
-    "@maven//:org_jetbrains_compose_components_components_resources_desktop",
-    "@maven//:org_jetbrains_compose_desktop_desktop_jvm_linux_x64",
+    "@maven_desktop//:org_jetbrains_compose_runtime_runtime_desktop",
+    "@maven_desktop//:org_jetbrains_compose_foundation_foundation_desktop",
+    "@maven_desktop//:org_jetbrains_compose_material3_material3_desktop",
+    "@maven_desktop//:org_jetbrains_compose_material_material_icons_extended_desktop",
+    "@maven_desktop//:org_jetbrains_compose_components_components_resources_desktop",
+    "@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_linux_x64",
 
     # Lifecycle
-    "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_runtime_compose",
-    "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose",
+    "@maven_desktop//:org_jetbrains_androidx_lifecycle_lifecycle_runtime_compose",
+    "@maven_desktop//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose_desktop",
 
     # Coil
-    "@maven//:io_coil_kt_coil3_coil_compose_jvm",
-    "@maven//:io_coil_kt_coil3_coil_network_ktor3_jvm",
+    "@maven_desktop//:io_coil_kt_coil3_coil_compose_jvm",
+    "@maven_desktop//:io_coil_kt_coil3_coil_network_ktor3_jvm",
 
     # Ktor
-    "@maven//:io_ktor_ktor_client_core_jvm",
-    "@maven//:io_ktor_ktor_client_content_negotiation_jvm",
-    "@maven//:io_ktor_ktor_serialization_kotlinx_json_jvm",
-    "@maven//:io_ktor_ktor_client_okhttp_jvm",
+    "@maven_desktop//:io_ktor_ktor_client_core_jvm",
+    "@maven_desktop//:io_ktor_ktor_client_content_negotiation_jvm",
+    "@maven_desktop//:io_ktor_ktor_serialization_kotlinx_json_jvm",
+    "@maven_desktop//:io_ktor_ktor_client_okhttp_jvm",
 
     # MCP server SDK (graph-mcp-server)
-    "@maven//:io_modelcontextprotocol_kotlin_sdk_server_jvm",
-    "@maven//:io_ktor_ktor_server_core_jvm",
-    "@maven//:io_ktor_ktor_server_sse_jvm",
+    "@maven_desktop//:io_modelcontextprotocol_kotlin_sdk_server_jvm",
+    "@maven_desktop//:io_ktor_ktor_server_core_jvm",
+    "@maven_desktop//:io_ktor_ktor_server_sse_jvm",
 
     # ktoml — TOML parsing for .stele-sections manifest
-    "@maven//:com_akuleshov7_ktoml_core_jvm",
+    "@maven_desktop//:com_akuleshov7_ktoml_core_jvm",
 
     # Ksoup
-    "@maven//:com_fleeksoft_ksoup_ksoup_jvm",
+    "@maven_desktop//:com_fleeksoft_ksoup_ksoup_jvm",
 
     # Kotlin Multiplatform Diff
-    "@maven//:io_github_petertrr_kotlin_multiplatform_diff_jvm",
+    "@maven_desktop//:io_github_petertrr_kotlin_multiplatform_diff_jvm",
 
     # OpenTelemetry API + SDK
-    "@maven//:io_opentelemetry_opentelemetry_api",
-    "@maven//:io_opentelemetry_opentelemetry_sdk",
-    "@maven//:io_opentelemetry_opentelemetry_exporter_logging",
+    "@maven_desktop//:io_opentelemetry_opentelemetry_api",
+    "@maven_desktop//:io_opentelemetry_opentelemetry_sdk",
+    "@maven_desktop//:io_opentelemetry_opentelemetry_exporter_logging",
 
     # Kotlinx Swing dispatcher
-    "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_swing",
+    "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_swing",
 
     # JGit 7.x
-    "@maven//:org_eclipse_jgit_org_eclipse_jgit",
-    "@maven//:org_eclipse_jgit_org_eclipse_jgit_ssh_apache",
+    "@maven_desktop//:org_eclipse_jgit_org_eclipse_jgit",
+    "@maven_desktop//:org_eclipse_jgit_org_eclipse_jgit_ssh_apache",
 
     # BouncyCastle
-    "@maven//:org_bouncycastle_bcprov_jdk18on",
+    "@maven_desktop//:org_bouncycastle_bcprov_jdk18on",
 
     # PDFBox — PDF text extraction for the asset OCR pipeline
-    "@maven//:org_apache_pdfbox_pdfbox",
+    "@maven_desktop//:org_apache_pdfbox_pdfbox",
 
     # GraalJS + Apache Batik — MermaidJvmEngine's renderer
-    "@maven//:org_graalvm_polyglot_polyglot",
-    "@maven//:org_graalvm_polyglot_js_community",
-    "@maven//:org_apache_xmlgraphics_batik_bridge",
-    "@maven//:org_apache_xmlgraphics_batik_anim",
+    "@maven_desktop//:org_graalvm_polyglot_polyglot",
+    "@maven_desktop//:org_graalvm_polyglot_js_community",
+    "@maven_desktop//:org_apache_xmlgraphics_batik_bridge",
+    "@maven_desktop//:org_apache_xmlgraphics_batik_anim",
 
     # ZXing — QR encode/decode (commonMain expect / jvmMain actual)
-    "@maven//:com_google_zxing_core",
+    "@maven_desktop//:com_google_zxing_core",
 
     # jkeymaster — desktop-only global hotkey for quick-capture
-    "@maven//:com_github_tulskiy_jkeymaster",
+    "@maven_desktop//:com_github_tulskiy_jkeymaster",
 
     # Kotlin stdlib
-    "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+    "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
 ]
 
 # Classpath resources a module's code reads at runtime, so its own test targets and the umbrella both get them.
@@ -225,12 +225,12 @@ def kmp_module_tests():
             kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
             test_class = "dev.stapler.stelekit.modules." + spec["suite"],
             deps = [
-                "@maven//:io_arrow_kt_arrow_core_jvm",
-                "@maven//:io_kotest_kotest_property_jvm",
-                "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-                "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-                "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
-                "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+                "@maven_desktop//:io_arrow_kt_arrow_core_jvm",
+                "@maven_desktop//:io_kotest_kotest_property_jvm",
+                "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+                "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+                "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+                "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
             ],
         )
 
@@ -251,11 +251,11 @@ def kmp_module_business_tests():
             # Same as //kmp:business_tests: DriverFactory resolves its data dir from user.home, read-only in the sandbox.
             jvm_flags = ["-Duser.home=$$TEST_TMPDIR", "-Xmx4g"],  # -Xmx4g: as the jvm_tests cap; ~18 uncapped JVMs would otherwise run at once
             deps = [_module_label(m) for m in sorted(reach[module]) if m in KMP_PREBUILT_MODULES] + KMP_JVM_EXTERNAL_DEPS + [
-                "@maven//:com_squareup_okio_okio_fakefilesystem_jvm",
-                "@maven//:io_kotest_kotest_property_jvm",
-                "@maven//:io_ktor_ktor_client_mock_jvm",
-                "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-                "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+                "@maven_desktop//:com_squareup_okio_okio_fakefilesystem_jvm",
+                "@maven_desktop//:io_kotest_kotest_property_jvm",
+                "@maven_desktop//:io_ktor_ktor_client_mock_jvm",
+                "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+                "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
             ],
         )
 
@@ -290,13 +290,13 @@ def kmp_module_jvm_tests():
             test_class = "dev.stapler.stelekit.modules." + spec["suite"],
             timeout = "long",
             deps = [_module_label(m) for m in sorted(reach[module]) if m in KMP_PREBUILT_MODULES] + KMP_JVM_EXTERNAL_DEPS + [
-                "@maven//:com_squareup_okio_okio_fakefilesystem_jvm",
-                "@maven//:io_kotest_kotest_property_jvm",
-                "@maven//:io_ktor_ktor_client_mock_jvm",
-                "@maven//:io_modelcontextprotocol_kotlin_sdk_testing_jvm",
-                "@maven//:io_projectreactor_tools_blockhound",
-                "@maven//:org_jetbrains_kotlin_kotlin_reflect",
-                "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-                "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+                "@maven_desktop//:com_squareup_okio_okio_fakefilesystem_jvm",
+                "@maven_desktop//:io_kotest_kotest_property_jvm",
+                "@maven_desktop//:io_ktor_ktor_client_mock_jvm",
+                "@maven_desktop//:io_modelcontextprotocol_kotlin_sdk_testing_jvm",
+                "@maven_desktop//:io_projectreactor_tools_blockhound",
+                "@maven_desktop//:org_jetbrains_kotlin_kotlin_reflect",
+                "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+                "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
             ],
         )
