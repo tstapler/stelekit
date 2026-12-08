@@ -2139,6 +2139,13 @@ class StelekitViewModel(
         _uiState.update { it.copy(onboardingCompleted = completed) }
     }
 
+    /** For leaving onboarding without picking a folder: `init` skipped the load, so start it here. */
+    fun finishOnboarding() {
+        setOnboardingCompleted(true)
+        val path = _uiState.value.currentGraphPath
+        if (path != null) loadGraph(path) else _uiState.update { it.copy(isLoading = false) }
+    }
+
     fun setStatusMessage(message: String) {
         _uiState.update { it.copy(statusMessage = message) }
     }
