@@ -162,14 +162,12 @@ internal fun rememberGraphContentAssetStack(
     }
     DisposableEffect(plugins) { onDispose { plugins.close() } }
     LaunchedEffect(indexing, plugins) {
-        indexing.progress.collect { progress ->
-            if (progress is AssetIndexProgress.Finished) plugins.requestBackfill()
+        indexing.progress.collectLatest { progress ->
+            if (progress is AssetIndexProgress.Finished) plugins.backfillWhenIdle()
         }
     }
     LaunchedEffect(indexing, plugins) {
-        indexing.registrations.collect { count ->
-            if (count > 0 && !plugins.stoppedByUser.value) plugins.requestBackfill()
-        }
+        indexing.registrations.collectLatest { count -> if (count > 0) plugins.backfillWhenIdle() }
     }
 
     LaunchedEffect(appState, indexing, moveService, effectiveFileSystem, graphIoStack) {

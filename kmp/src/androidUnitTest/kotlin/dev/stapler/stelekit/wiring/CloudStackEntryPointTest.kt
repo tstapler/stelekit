@@ -179,22 +179,63 @@ class CloudStackEntryPointTest {
 
     private fun awaitRequests(n: Int) = composeRule.waitUntil(timeoutMillis = 15_000) { requests.get() == n }
 
+    private fun awaitDrained(stack: () -> GraphContentAssetStack?) =
+        composeRule.waitUntil(timeoutMillis = 15_000) { stack()?.plugins?.progress?.value is PipelineProgress.Finished }
+
+    private fun attachSecondImage(stack: GraphContentAssetStack?) {
+        addImage()
+        runBlocking { assertNotNull(stack).indexing.registerAttachment(AttachmentResult("../assets/second.png", "second")) }
+    }
+
     @Test
     fun attachedFile_isProcessed_withoutAGraphReload() {
         val (_, stack) = mount(granted = true)
         awaitRequests(1)
+        awaitDrained(stack)
 
-        addImage()
-        runBlocking { assertNotNull(stack()).indexing.registerAttachment(AttachmentResult("../assets/second.png", "second")) }
+        attachSecondImage(stack())
 
         awaitRequests(2)
+    }
+
+    @Test
+    fun attachingDuringADrain_doesNotResendTheRequestInFlight() {
+        val hold = CompletableDeferred<Unit>()
+        holdRequests = hold
+        val (_, stack) = mount(granted = true)
+        awaitRequests(1)
+
+        attachSecondImage(stack())
+        composeRule.waitForIdle()
+        hold.complete(Unit)
+
+        awaitRequests(2)
+        awaitDrained(stack)
+        assertEquals(2, requests.get(), "one request per image")
+    }
+
+    @Test
+    fun rescan_leavesACancelledRunCancelled() {
+        val (_, stack) = mount(granted = true)
+        awaitRequests(1)
+        awaitDrained(stack)
+        val assets = assertNotNull(stack())
+        assets.plugins.cancel()
+
+        addImage()
+        assets.indexing.rescan()
+        composeRule.waitUntil(timeoutMillis = 15_000) { assets.indexing.progress.value == AssetIndexProgress.Finished(2) }
+        composeRule.waitForIdle()
+
+        assertTrue(assets.plugins.stoppedByUser.value, "the rescan undid Cancel")
+        assertEquals(1, requests.get())
     }
 
     @Test
     fun rescan_processesAFileThatArrivedOnDisk() {
         val (_, stack) = mount(granted = true)
         awaitRequests(1)
-        awaitIndexed(stack())
+        awaitDrained(stack)
 
         addImage()
         assertNotNull(stack()).indexing.rescan()

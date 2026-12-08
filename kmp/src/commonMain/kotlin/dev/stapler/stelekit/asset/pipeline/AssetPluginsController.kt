@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 
 /**
  * What Settings > Plugins drives: the per-plugin switches ([registry]), the pipeline's pause,
@@ -118,6 +119,16 @@ class AssetPluginsController(
         }
         _waitingForCharger.value = false
         service.scheduleBackfill()
+    }
+
+    /**
+     * For triggers the owner did not ask for (a finished walk, an attached file): lets a running drain
+     * finish, since restarting it would redo the item in flight, and never undoes Cancel or Pause.
+     */
+    suspend fun backfillWhenIdle() {
+        progress.first { it !is PipelineProgress.Running }
+        if (_stoppedByUser.value || progress.value is PipelineProgress.Paused) return
+        requestBackfill()
     }
 
     /** The owner chose to process now, on battery. */
