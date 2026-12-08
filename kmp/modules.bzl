@@ -66,7 +66,7 @@ KMP_JVM_EXTERNAL_DEPS = [
 
     # Lifecycle
     "@maven_desktop//:org_jetbrains_androidx_lifecycle_lifecycle_runtime_compose",
-    "@maven_desktop//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose",
+    "@maven_desktop//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose_desktop",
 
     # Coil
     "@maven_desktop//:io_coil_kt_coil3_coil_compose_jvm",

@@ -134,7 +134,7 @@ pgrep -f '<output_base_hash>' | xargs -r kill -9
 
 ### Two Maven hubs: `@maven` is Android's, `@maven_desktop` is every JVM target's
 
-In one hub, androidx root POMs put `-android` variants on the desktop classpath. A dependency used by both is declared in both `maven.install` blocks in `MODULE.bazel`; shared sources get a twin target (`*_jvm`/`*_android`, `stats`/`stats_android`). Repin with `REPIN=1 bazel run @maven_desktop//:pin` (or `@maven//:pin`). `DesktopBundledResourcesTest` fails if Android classes return.
+In one hub, androidx root POMs put `-android` variants on the desktop classpath. A dependency used by both is declared in both `maven.install` blocks in `MODULE.bazel`; shared sources get a twin target (`*_jvm`/`*_android`, `stats`/`stats_android`). Repin with `REPIN=1 bazel run @maven_desktop//:pin` (or `@maven//:pin`). The Compose and serialization compiler plugins still come from `@maven`, so a Kotlin bump moves both hubs. `DesktopBundledResourcesTest` fails if Android classes return.
 
 ### Bazel JVM module split (W9 stage A)
 

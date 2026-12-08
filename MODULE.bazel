@@ -569,6 +569,8 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.11.0",
         "org.jetbrains.compose.material:material-ripple-desktop:1.10.3",
+        # The root artifact is empty once -android is excluded.
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose-desktop:2.9.6",
         "app.cash.sqldelight:async-extensions-jvm:2.3.2",
         "app.cash.sqldelight:coroutines-extensions-jvm:2.3.2",
         "app.cash.sqldelight:runtime-jvm:2.3.2",

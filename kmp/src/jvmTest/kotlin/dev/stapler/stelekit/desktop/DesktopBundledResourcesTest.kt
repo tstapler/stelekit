@@ -21,6 +21,9 @@ class DesktopBundledResourcesTest {
             "kotlinx/coroutines/android/AndroidDispatcherFactory.class",
             "androidx/compose/ui/platform/AndroidComposeView.class",
             "androidx/compose/material/ripple/AndroidRippleNode.class",
+            "androidx/core/app/ActivityCompat.class",
+            "androidx/activity/ComponentActivity.class",
+            "androidx/window/layout/WindowMetrics.class",
         ).filter { javaClass.classLoader.getResource(it) != null }
         assertTrue(android.isEmpty(), "Android artifacts on the desktop classpath (check @maven_desktop): $android")
     }
