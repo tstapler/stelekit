@@ -29,17 +29,17 @@ jobs:
     timeout-minutes: 60
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           fetch-depth: 0
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-home-cache-cleanup: true
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
@@ -133,7 +133,7 @@ jobs:
 
       - name: Compare to baseline and post PR comment
         if: github.event_name == 'pull_request' && steps.pick.outputs.head_file != ''
-        uses: tstapler/benchdiff@3921c948d6d9cbc538a62d3808d979c06cc13a94 # v0.1.0
+        uses: tstapler/benchdiff@51fb90dd2a167281f7cef393701006fcda135d23 # v0.2.0
         with:
           head: bench-head.json
           base: ${{ steps.pick.outputs.has_base == 'true' && 'bench-base.json' || '' }}
@@ -156,7 +156,7 @@ jobs:
 
       - name: Compare resource metrics and post PR comment
         if: always() && github.event_name == 'pull_request' && steps.privacy.outcome == 'success' && steps.summarize.outputs.resource_file != ''
-        uses: tstapler/benchdiff@3921c948d6d9cbc538a62d3808d979c06cc13a94 # v0.1.0
+        uses: tstapler/benchdiff@51fb90dd2a167281f7cef393701006fcda135d23 # v0.2.0
         with:
           head: bench-resource-head.json
           base: ''
@@ -176,7 +176,7 @@ jobs:
         env:
           RESOURCE_FILE: ${{ steps.summarize.outputs.resource_file }}
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always() && steps.privacy.outcome == 'success'
         with:
           name: android-benchmark-results-${{ github.sha }}

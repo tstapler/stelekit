@@ -25,7 +25,7 @@ jobs:
     outputs:
       code: ${{ steps.paths.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # merge-base diff against the PR base
       - id: paths
@@ -41,9 +41,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -54,7 +54,7 @@ jobs:
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           disk-cache: shared
@@ -63,7 +63,7 @@ jobs:
           cache-save: ${{ github.event_name != 'pull_request' }}
 
       - name: Cache appimagetool
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/bin/appimagetool
           key: appimagetool-${{ hashFiles('scripts/ci/fetch-appimagetool.sh') }}
@@ -72,7 +72,7 @@ jobs:
         run: scripts/ci/fetch-appimagetool.sh "$HOME/.local/bin/appimagetool"
 
       - name: Package deb, rpm and AppImage
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         env:
           VERSION: v0.0.1
         with:
@@ -95,7 +95,7 @@ jobs:
         run: scripts/ci/smoke-linux-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
 
       # Download these to compare a packaging change with the last release's files.
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: linux-release-candidate
           path: ${{ runner.temp }}/release-linux/SteleKit-*
@@ -122,14 +122,14 @@ jobs:
     # test-kmp-jvm comment for the incident this guards against).
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs (not job-scoped): their action graphs
@@ -162,7 +162,7 @@ jobs:
         # android.googlesource.com — see release.yml's test-kmp-jvm comment).
         # A retry resumes from the shared disk/repository cache set up above
         # rather than rebuilding from scratch.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 12
           max_attempts: 2
@@ -176,7 +176,7 @@ jobs:
         # nick-fields/retry (outer) absorbs transient external-fetch failures;
         # --flaky_test_attempts (inner) absorbs individual flaky test timing —
         # different failure classes, both worth keeping.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 20
           max_attempts: 2
@@ -218,14 +218,14 @@ jobs:
     # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
@@ -248,7 +248,7 @@ jobs:
       - name: Run business-logic tests
         # nick-fields/retry absorbs transient Bazel external-repository fetch
         # failures — see bazel-jvm's "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 20
           max_attempts: 2
@@ -297,12 +297,12 @@ jobs:
       contents: read
       pull-requests: write  # benchdiff's sticky memory comment
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - name: Set up JDK 21 + Android SDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -312,7 +312,7 @@ jobs:
         # the legacy SDK Tools package, which Google has removed from the SDK repository
         # entirely (fails with "Failed to find package 'tools'" regardless of action version).
         # Override to just the package actually needed here.
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools"
 
@@ -322,7 +322,7 @@ jobs:
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
@@ -344,7 +344,7 @@ jobs:
         # nick-fields/retry absorbs transient Bazel external-repository fetch
         # failures (e.g. rules_android's com_android_dex 503) — see bazel-jvm's
         # "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 55
           max_attempts: 2
@@ -362,7 +362,7 @@ jobs:
           deps=$(bazel query 'deps(//androidApp:android_app_lib)')
           if grep -E '^@maven_desktop//|^@maven//:.*(_desktop$|skiko|io_coil_.*_jvm$)' <<<"$deps"; then exit 1; fi
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: success()
         with:
           name: debug-apk
@@ -400,12 +400,12 @@ jobs:
     # Two 30-minute attempts below, plus setup.
     timeout-minutes: 70
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - name: Set up JDK 21 + Android SDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -415,7 +415,7 @@ jobs:
         # the legacy SDK Tools package, which Google has removed from the SDK repository
         # entirely (fails with "Failed to find package 'tools'" regardless of action version).
         # Override to just the package actually needed here.
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools"
 
@@ -425,7 +425,7 @@ jobs:
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
@@ -438,7 +438,7 @@ jobs:
         # nick-fields/retry absorbs transient Bazel external-repository fetch
         # failures (--config=android pulls rules_android, same as bazel-android's
         # build step) — see bazel-jvm's "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           # A cold build of the test sources alone takes about 15 minutes.
           timeout_minutes: 30
@@ -490,14 +490,14 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk
           disk-cache: shared
@@ -509,7 +509,7 @@ jobs:
         run: scripts/ci/check-web-srcs.sh
 
       - name: Build the web app and its tests
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 22
           max_attempts: 2
@@ -549,7 +549,7 @@ jobs:
 
       - name: Upload Playwright report
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bazel-web-playwright-report
           path: e2e/playwright-report/
@@ -563,7 +563,7 @@ jobs:
 
       - name: Upload web distribution artifact
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: bazel-bin/kmp/web_dist.tar.gz
@@ -579,14 +579,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # full history needed for the baseline-ratchet merge-base diff below
 
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across the Bazel jobs — see comment on bazel-jvm's setup step.
@@ -621,7 +621,7 @@ jobs:
 
       - name: Upload Detekt report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: bazel-detekt-report
           path: bazel-bin/kmp/detekt_detekt_report.*

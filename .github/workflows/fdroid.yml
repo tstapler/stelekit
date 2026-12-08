@@ -30,10 +30,10 @@ jobs:
     timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Cache uv packages
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.cache/uv
           key: uv-fdroid-${{ runner.os }}-${{ hashFiles('fdroid/uv.lock') }}
@@ -101,7 +101,7 @@ jobs:
           echo "Previous release tag: ${PREV}"
 
       - name: Restore APK cache
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: fdroid/repo
           key: fdroid-apk-repo-${{ steps.prev-tag.outputs.prev_tag }}
@@ -171,7 +171,7 @@ jobs:
           rsync -a fdroid/repo/ fdroid-staging/repo/
 
       - name: Upload fdroid content
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fdroid-content
           # Uploads fdroid-staging/ → artifact has repo/ as a subdirectory.
