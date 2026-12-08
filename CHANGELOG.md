@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.10](https://github.com/tstapler/stelekit/compare/v0.127.9...v0.127.10) (2026-12-08)
+
+
+### Bug Fixes
+
+* **assets:** stop rebuilding the asset stack on every recomposition ([#816](https://github.com/tstapler/stelekit/issues/816)) ([674a13a](https://github.com/tstapler/stelekit/commit/674a13a902efe412118699852c3614711644d33f))
+
 ## [0.127.9](https://github.com/tstapler/stelekit/compare/v0.127.8...v0.127.9) (2026-12-08)
 
 
