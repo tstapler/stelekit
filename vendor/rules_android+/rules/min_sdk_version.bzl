@@ -24,7 +24,9 @@ load("@bazel_skylib//rules:common_settings.bzl", "BuildSettingInfo")
 visibility(PROJECT_VISIBILITY)
 
 _SETTING = "//rules/flags:min_sdk_version"
-_DEPOT_FLOOR = 23
+# stelekit: the app's minSdkVersion (androidApp/BUILD.bazel), not 23. The floor sets the dex level and
+# the level the desugared library is built for; the two must match or its methods are missing at run time.
+_DEPOT_FLOOR = 26
 _MIN_SDK_LEVELS = sorted([_DEPOT_FLOOR, 24])
 
 _ATTRS = dict(
@@ -54,9 +56,7 @@ def _get(ctx):
     # if not ctx.attr._min_sdk_version[BuildSettingInfo].value:
     #     return _DEPOT_FLOOR
     # return ctx.attr._min_sdk_version[BuildSettingInfo].value
-    # stelekit: the app's minSdkVersion (androidApp/BUILD.bazel). Dexing and desugaring at 23 would
-    # swap java.time and java.util.stream for backports that Gradle, at 26, does not use.
-    return 26
+    return _DEPOT_FLOOR
 
 min_sdk_version = struct(
     attrs = _ATTRS,
