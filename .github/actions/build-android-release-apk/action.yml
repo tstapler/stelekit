@@ -45,7 +45,7 @@ runs:
         retry_wait_seconds: 30
         command: |
           bazel build //androidApp:android_app --config=android-release \
-            --define=app_version="${VERSION#v}" --define=git_commit="$GITHUB_SHA"
+            --define=app_version="${VERSION#v}" --define=git_commit="${GITHUB_SHA:0:8}"
 
     - name: Check APK contents and version
       shell: bash
@@ -56,5 +56,8 @@ runs:
         scripts/ci/check-apk-contents.sh "$apk" --release
         aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
         badging=$("$aapt2" dump badging "$apk")
-        grep -q "^package: name='dev.stapler.stelekit' .*versionName='${VERSION#v}'" <<<"$badging" \
+        # versionCode decides whether installed copies can update.
+        IFS=. read -r major minor patch <<<"${VERSION#v}"
+        code=$((major * 1000000 + minor * 1000 + ${patch%%-*}))
+        grep -q "^package: name='dev.stapler.stelekit' versionCode='$code' versionName='${VERSION#v}'" <<<"$badging" \
           || { echo "::error::APK package or version is wrong: $(head -1 <<<"$badging")"; exit 1; }

@@ -180,6 +180,16 @@ jobs:
               --sandbox_add_mount_pair=/tmp/.X11-unix \
               --test_env=DISPLAY \
               --test_env=XAUTHORITY
+      # Business and commonTest classes, as bazel-ci.yml's business job runs them.
+      - name: Run business tests
+        uses: nick-fields/retry@v3
+        with:
+          timeout_minutes: 30
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            bazel test //kmp:business_tests //kmp/modules:all --build_tests_only \
+              --test_tag_filters=-jvm_module_tests --config=remote-cache --test_output=errors
       # A screenshot mismatch leaves its <name>_compare.png only in the test outputs.
       - name: Collect JVM test logs
         if: always()
@@ -231,6 +241,14 @@ jobs:
         with:
           name: release-android-test-logs
           targets-dir: kmp
+          bazel-flags: --config=android
+      - name: Collect Android app test logs
+        if: always()
+        uses: ./.github/actions/bazel-test-artifacts
+        with:
+          name: release-android-app-test-logs
+          targets-dir: androidApp
+          bazel-flags: --config=android
 
   # ── Android release APK ────────────────────────────────────────────────────
   android-release:
@@ -245,15 +263,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Decode keystore
+      - name: Check the keystore secret
         env:
-          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          HAS_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE != '' }}
         run: |
-          # Fail before the long build: a release without the keystore would be debug-signed.
-          [ -n "$ANDROID_KEYSTORE" ] || { echo "::error::ANDROID_KEYSTORE secret is empty"; exit 1; }
-          echo "$ANDROID_KEYSTORE" | base64 --decode > "$RUNNER_TEMP/release.keystore"
-          [ -s "$RUNNER_TEMP/release.keystore" ] || { echo "::error::ANDROID_KEYSTORE did not decode"; exit 1; }
-          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.keystore" >> "$GITHUB_ENV"
+          # Fail before the long build. The keystore itself is written only by the signing step.
+          [ "$HAS_KEYSTORE" = true ] || { echo "::error::ANDROID_KEYSTORE secret is empty"; exit 1; }
 
       - uses: ./.github/actions/build-android-release-apk
         with:
@@ -265,7 +280,11 @@ jobs:
           ANDROID_STORE_PASSWORD: ${{ secrets.ANDROID_STORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
         run: |
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/release.keystore"
+          trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
+          echo "$ANDROID_KEYSTORE" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
           mkdir -p release-apk
           scripts/ci/sign-android-release.sh bazel-bin/androidApp/android_app.apk \
             "release-apk/SteleKit-${VERSION}-android.apk"
@@ -523,8 +542,10 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Only the build outputs: the safety gate's test-log artifacts are in the same run.
       - uses: actions/download-artifact@v4
         with:
+          pattern: "{android-release,desktop-linux,desktop-macos,desktop-windows}"
           path: release-artifacts
           merge-multiple: true
 
