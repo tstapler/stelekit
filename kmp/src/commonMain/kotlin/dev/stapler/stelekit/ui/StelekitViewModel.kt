@@ -640,6 +640,9 @@ class StelekitViewModel(
     private val _indexingProgress = MutableStateFlow<IndexingState>(IndexingState.Idle)
     val indexingProgress: StateFlow<IndexingState> = _indexingProgress.asStateFlow()
 
+    // Declared above init, which loads: a later initializer would reset it.
+    private var loadStarted = false
+
     init {
         blockStateManager?.let { graphLoader.setActivePageUuids(it.activePageUuids) }
         blockStateManager?.let { graphLoader.setUnsavedPageUuids(it.dirtyPageUuids) }
@@ -843,6 +846,7 @@ class StelekitViewModel(
 
     @OptIn(DirectRepositoryWrite::class)
     fun loadGraph(path: String) {
+        loadStarted = true
         // Set loading state synchronously so callers observe isFullyLoaded=false immediately,
         // eliminating the race where StateFlow.first{isFullyLoaded} catches the initial default.
         // fatalError is cleared so a stale error overlay never persists over a new successful load.
@@ -2137,6 +2141,14 @@ class StelekitViewModel(
     fun setOnboardingCompleted(completed: Boolean) {
         platformSettings.putBoolean("onboardingCompleted", completed)
         _uiState.update { it.copy(onboardingCompleted = completed) }
+    }
+
+    /** For leaving onboarding without picking a folder: if `init` skipped the load, start it here. */
+    fun finishOnboarding() {
+        setOnboardingCompleted(true)
+        if (loadStarted) return // "Switch Graph" reopens onboarding over a graph that is already loaded
+        val path = _uiState.value.currentGraphPath
+        if (path != null) loadGraph(path) else _uiState.update { it.copy(isLoading = false) }
     }
 
     fun setStatusMessage(message: String) {

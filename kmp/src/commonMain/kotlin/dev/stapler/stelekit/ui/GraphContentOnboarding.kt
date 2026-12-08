@@ -22,7 +22,7 @@ internal fun GraphContentOnboarding(
 ) {
     Onboarding(
         fileSystem = fileSystem,
-        onComplete = { viewModel.setOnboardingCompleted(true) },
+        onComplete = { viewModel.finishOnboarding() },
         onGraphSelect = { path ->
             scope.launch {
                 val graphId = graphManager.addGraph(path)

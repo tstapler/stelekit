@@ -156,6 +156,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.LoadingStateTest::class,
     dev.stapler.stelekit.ui.ModelDownloadUiTest::class,
     dev.stapler.stelekit.ui.NewGraphFlowTest::class,
+    dev.stapler.stelekit.ui.OnboardingFinishLoadsGraphTest::class,
     dev.stapler.stelekit.ui.PullCopyScreenTest::class,
     dev.stapler.stelekit.ui.ScheduledSyncControlsApplyTest::class,
     dev.stapler.stelekit.ui.ScreenRouterGuardTest::class,
