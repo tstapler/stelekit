@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Owns the `asset_pipeline_enabled` switch and decides when [AssetIndexService] runs.
@@ -62,6 +63,11 @@ class AssetIndexingController(
         }
     }
 
+    private val _registrations = MutableStateFlow(0)
+
+    /** Counts files recorded by [registerAttachment], so the plugin stage can pick them up. */
+    val registrations: StateFlow<Int> = _registrations.asStateFlow()
+
     val toggleVisible: Boolean get() = toggleVisibleProvider()
 
     /** The stored flag; independent of whether this build lets the owner see it. */
@@ -95,6 +101,15 @@ class AssetIndexingController(
     fun onGraphReady(notesPath: EffectiveNotesPath, writeActor: DatabaseWriteActor?, fileSystem: FileSystem) {
         graph = GraphContext(notesPath, writeActor, fileSystem)
         reconcile()
+    }
+
+    /**
+     * Walks `assets/` again, for files that arrived without an attach (git pull, folder sync).
+     * Does nothing before the graph is ready or while a walk is running.
+     */
+    fun rescan() {
+        val running = progress.value.let { it is AssetIndexProgress.Counting || it is AssetIndexProgress.Indexing }
+        if (graph != null && !running) reconcile()
     }
 
     /** The graph is (re)loading or closing; `loadGraph` must never overlap the backfill. */
@@ -154,7 +169,7 @@ class AssetIndexingController(
                 notesPath = ctx.notesPath,
                 writeActor = ctx.writeActor,
                 fileSystem = ctx.fileSystem,
-            ).onLeft { logger.warn("Indexing attachment failed: ${it.message}") }
+            ).fold({ logger.warn("Indexing attachment failed: ${it.message}") }, { _registrations.update { n -> n + 1 } })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

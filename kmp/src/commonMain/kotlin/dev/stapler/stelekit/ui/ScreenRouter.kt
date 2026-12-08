@@ -383,7 +383,10 @@ internal fun ScreenRouter(
                     onboarding = libraryOnboarding,
                     onOpenAnnotationEditor = { uuid -> viewModel.navigateToAnnotationEditor(uuid) },
                     onOpenAsset = { uuid -> viewModel.navigateTo(Screen.AssetDetail(dev.stapler.stelekit.asset.AssetUuid(uuid))) },
-                    onLibraryOpen = { viewModel.onLibraryOpened() },
+                    onLibraryOpen = {
+                        viewModel.onLibraryOpened()
+                        assetPlugins?.indexing?.rescan()
+                    },
                     onDismissTip = { viewModel.dismissLibraryTip() },
                     onDismissNotice = { viewModel.dismissUpgradeNotice() },
                     onAddPhoto = onImportImage,

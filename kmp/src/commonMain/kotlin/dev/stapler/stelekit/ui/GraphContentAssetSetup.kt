@@ -96,7 +96,8 @@ internal fun rememberGraphContentAssetStack(
     DisposableEffect(indexing) { onDispose { indexing.close() } }
     // Plugins are re-derived from the per-plugin settings keys at each drain start; with none set
     // the pipeline never starts and only indexing runs.
-    val caps = deps.platformIntegrations.platformCaps
+    // Pinned: hosts build this inline, so keying the stack on each new copy would rebuild it per recomposition.
+    val caps = remember { deps.platformIntegrations.platformCaps }
     val llmCredentials = remember(cloudSeams) { cloudSeams.credentials ?: LlmCredentialStore(CredentialStore()) }
     val cloudGate = remember(deps.platformSettings, llmCredentials) { CloudConsentGate(deps.platformSettings, llmCredentials) }
     val cloudClient = remember(llmCredentials, cloudSeams) {
@@ -144,8 +145,13 @@ internal fun rememberGraphContentAssetStack(
     val plugins = remember(pluginRegistry, pipeline, indexing, cloudSettings) {
         AssetPluginsController(pluginRegistry, pipeline, indexing, deps.platformSettings, caps.power, cloud = cloudSettings)
     }
-    LaunchedEffect(indexing, pluginRegistry) {
-        indexing.enabled.collect { pluginRegistry.setMasterEnabled(it) }
+    LaunchedEffect(indexing, pluginRegistry, pipeline) {
+        var wasEnabled = indexing.enabled.value
+        indexing.enabled.collect {
+            pluginRegistry.setMasterEnabled(it)
+            if (wasEnabled && !it) pipeline?.cancel()
+            wasEnabled = it
+        }
     }
     DisposableEffect(indexing, pipeline, memoryPressure) {
         val unregister = memoryPressure.register {
@@ -158,6 +164,11 @@ internal fun rememberGraphContentAssetStack(
     LaunchedEffect(indexing, plugins) {
         indexing.progress.collect { progress ->
             if (progress is AssetIndexProgress.Finished) plugins.requestBackfill()
+        }
+    }
+    LaunchedEffect(indexing, plugins) {
+        indexing.registrations.collect { count ->
+            if (count > 0 && !plugins.stoppedByUser.value) plugins.requestBackfill()
         }
     }
 

@@ -16,7 +16,9 @@ import dev.stapler.stelekit.asset.pipeline.PluginEnableKeys
 import dev.stapler.stelekit.db.sidecar.FakeFileSystem
 import dev.stapler.stelekit.llm.LlmCredentialStore
 import dev.stapler.stelekit.logging.Logger
+import dev.stapler.stelekit.platform.ml.androidPlatformCaps
 import dev.stapler.stelekit.platform.security.CredentialAccess
+import dev.stapler.stelekit.service.AttachmentResult
 import dev.stapler.stelekit.ui.AppState
 import dev.stapler.stelekit.ui.CloudStackSeams
 import dev.stapler.stelekit.ui.GraphContentAssetStack
@@ -29,6 +31,7 @@ import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.headersOf
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -63,6 +66,8 @@ class CloudStackEntryPointTest {
     private val dataDir: File = createTempDirectory("cloud_stack_entry_").toFile()
     private var fixture: WiredAppFixture? = null
     private val requests = AtomicInteger()
+    private val files = FakeFileSystem()
+    private var holdRequests: CompletableDeferred<Unit>? = null
 
     @After
     fun tearDown() {
@@ -80,7 +85,7 @@ class CloudStackEntryPointTest {
 
     private fun mount(granted: Boolean): Pair<WiredAppFixture, () -> GraphContentAssetStack?> {
         AssetBuildFlags.internalBuild = true
-        val fs = FakeFileSystem()
+        val fs = files
         fs.writeFileBytes("$graphPath/assets/receipt.png", png)
         val ports = FakePlatformPorts(fileSystem = fs)
         ports.settings.putBoolean(AssetBuildFlags.PIPELINE_ENABLED_KEY, true)
@@ -94,6 +99,7 @@ class CloudStackEntryPointTest {
         }
         val engine = MockEngine {
             requests.incrementAndGet()
+            holdRequests?.await()
             respond("""{"content":[{"type":"text","text":"A receipt from Acme"}]}""", HttpStatusCode.OK, headersOf("Content-Type", "application/json"))
         }
         val appState = MutableStateFlow(AppState(currentGraphPath = graphPath, isFullyLoaded = true))
@@ -138,8 +144,10 @@ class CloudStackEntryPointTest {
                 wired.deps, vault.effectiveFileSystem, vault.activeGraphPath, vault.activeGraphInfo, Logger("CloudStackEntryPointTest"),
             )
             tick.let { }
+            // A new but equivalent capability set each pass, as MainActivity builds it.
+            val deps = wired.deps.copy(platformIntegrations = wired.deps.platformIntegrations.copy(platformCaps = androidPlatformCaps()))
             stacks += rememberGraphContentAssetStack(
-                wired.deps, vault.effectiveFileSystem, io, appState, MemoryPressureListeners(), Logger("CloudStackEntryPointTest"),
+                deps, vault.effectiveFileSystem, io, appState, MemoryPressureListeners(), Logger("CloudStackEntryPointTest"),
             )
         }
         composeRule.waitForIdle()
@@ -165,6 +173,44 @@ class CloudStackEntryPointTest {
             assertEquals(1, requests.get(), "one request through the real plugin path")
             assertEquals("A receipt from Acme", description(wired))
         }
+    }
+
+    private fun addImage() = files.writeFileBytes("$graphPath/assets/second.png", png + byteArrayOf(1))
+
+    private fun awaitRequests(n: Int) = composeRule.waitUntil(timeoutMillis = 15_000) { requests.get() == n }
+
+    @Test
+    fun attachedFile_isProcessed_withoutAGraphReload() {
+        val (_, stack) = mount(granted = true)
+        awaitRequests(1)
+
+        addImage()
+        runBlocking { assertNotNull(stack()).indexing.registerAttachment(AttachmentResult("../assets/second.png", "second")) }
+
+        awaitRequests(2)
+    }
+
+    @Test
+    fun rescan_processesAFileThatArrivedOnDisk() {
+        val (_, stack) = mount(granted = true)
+        awaitRequests(1)
+        awaitIndexed(stack())
+
+        addImage()
+        assertNotNull(stack()).indexing.rescan()
+
+        awaitRequests(2)
+    }
+
+    @Test
+    fun turningIndexingOff_cancelsARunningDrain() {
+        holdRequests = CompletableDeferred()
+        val (_, stack) = mount(granted = true)
+        awaitRequests(1)
+
+        assertNotNull(stack()).indexing.setEnabled(false)
+
+        composeRule.waitUntil(timeoutMillis = 15_000) { stack()?.plugins?.progress?.value is PipelineProgress.Idle }
     }
 
     @Test
