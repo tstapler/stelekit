@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.9](https://github.com/tstapler/stelekit/compare/v0.127.8...v0.127.9) (2026-12-08)
+
+
+### Bug Fixes
+
+* **onboarding:** load the graph when onboarding finishes without picking a folder ([#812](https://github.com/tstapler/stelekit/issues/812)) ([fea5ddd](https://github.com/tstapler/stelekit/commit/fea5ddde97e391fd784b57e311285105d4db7c42))
+
 ## [0.127.8](https://github.com/tstapler/stelekit/compare/v0.127.7...v0.127.8) (2026-12-04)
 
 
