@@ -479,6 +479,8 @@ maven.install(
         # Android compilation needs the Jetpack AAR. 1.10.5 doesn't exist on Google Maven;
         # the latest Jetpack release is 1.7.8 — use that.
         "androidx.compose.material:material-icons-extended:1.7.8",
+        # `Res` for commonMain/composeResources (the sketch fonts) and its Android context provider.
+        "org.jetbrains.compose.components:components-resources-android:1.10.3",
 
 
         # ── Test dependencies ─────────────────────────────────────────────────
@@ -715,12 +717,16 @@ bazel_dep(name = "rules_detekt", version = "0.8.1.13", repo_name = "bazel_rules_
 # The rules default to -Xmx128m, too small for this source tree.
 register_toolchains("//:detekt_toolchain")
 
+android_profgen_repository = use_repo_rule("//third_party/android_baseline:profgen.bzl", "android_profgen_repository")
+
+android_profgen_repository(name = "android_profgen")
+
 # Custom android toolchain that uses the Bazel-built unzip (registered before
 # the rules_android default so it wins toolchain resolution for aar_import).
 register_toolchains("//:stelekit_android_toolchain")
 
-# Placeholder cc toolchains for android/arm64, armv7 and x86_64 (see toolchains/android_abi_stub/BUILD.bazel).
-register_toolchains("//toolchains/android_abi_stub:arm64_toolchain", "//toolchains/android_abi_stub:armv7_toolchain", "//toolchains/android_abi_stub:x86_64_toolchain")
+# Placeholder cc toolchains for android/arm64, armv7, x86_64 and x86 (see toolchains/android_abi_stub/BUILD.bazel).
+register_toolchains("//toolchains/android_abi_stub:arm64_toolchain", "//toolchains/android_abi_stub:armv7_toolchain", "//toolchains/android_abi_stub:x86_64_toolchain", "//toolchains/android_abi_stub:x86_toolchain")
 
 ###############################################################################
 # Rust (native libsql JNI driver)

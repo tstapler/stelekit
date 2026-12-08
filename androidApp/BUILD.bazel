@@ -12,8 +12,9 @@ behavior.
 Developer command: bazel build //androidApp:android_app
 """
 
-load("@rules_android//rules:rules.bzl", "android_binary", "android_local_test")
+load("@rules_android//rules:rules.bzl", "android_binary", "android_library", "android_local_test")
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
+load("//third_party/android_baseline:defs.bzl", "aar_baseline_profiles")
 
 exports_files([
     "BazelAndroidManifest.xml",
@@ -85,11 +86,25 @@ kt_android_library(
     visibility = ["//visibility:public"],
 )
 
+# Startup profiles of the libraries (Compose and friends), so ART compiles them ahead of time.
+aar_baseline_profiles(
+    name = "library_baseline_profiles",
+    deps = [":android_app_lib"],
+)
+
+android_library(
+    name = "baseline_profiles",
+    baseline_profiles = [":library_baseline_profiles"],
+)
+
 android_binary(
     name = "android_app",
     manifest = ":app_manifest",
     custom_package = "dev.stapler.stelekit.app",
-    deps = [":android_app_lib"],
+    deps = [
+        ":android_app_lib",
+        ":baseline_profiles",
+    ],
     visibility = ["//visibility:public"],
 )
 

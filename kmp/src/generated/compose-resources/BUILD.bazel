@@ -9,7 +9,7 @@ filegroup(
     visibility = ["//kmp:__pkg__"],
 )
 
-# The `Res` class and font accessors for the Bazel JVM build. The resource collectors are left out: nothing
+# The `Res` class and font accessors for the Bazel JVM and Android builds. The resource collectors are left out: nothing
 # enumerates resources, and compiling their `expect` would need a generated JVM actual.
 filegroup(
     name = "font_srcs",

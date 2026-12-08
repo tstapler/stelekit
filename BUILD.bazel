@@ -76,6 +76,9 @@ kt_compiler_plugin(
 # Registered before the rules_android default so it wins toolchain resolution.
 android_toolchain(
     name = "stelekit_android_toolchain_impl",
+    # rules_android ships both as stubs that fail; they build the APK's startup profile.
+    merge_baseline_profiles_tool = "//third_party/android_baseline:merge",
+    profgen = "//third_party/android_baseline:profgen",
     unzip_tool = "@unzip_src//:unzip",
     visibility = ["//visibility:public"],
 )

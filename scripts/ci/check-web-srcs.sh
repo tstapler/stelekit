@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/../.."
 
-tracked=$(git -c core.quotePath=false ls-files kmp/src/commonMain kmp/src/wasmJsMain | grep -vE '/BUILD\.bazel$|^kmp/src/commonMain/bazel_stubs/' | sort)
+tracked=$(git -c core.quotePath=false ls-files kmp/src/commonMain kmp/src/wasmJsMain | grep -vE '/BUILD\.bazel$' | sort)
 status=0
 
 # $1: target name, $2: query listing the files it declares.

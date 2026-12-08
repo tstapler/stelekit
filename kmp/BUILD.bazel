@@ -14,7 +14,7 @@ See CLAUDE.md for the full Gradle → Bazel command equivalence table.
 
 load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_test")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
-load("@rules_android//rules:rules.bzl", "android_library")
+load("@rules_android//rules:rules.bzl", "aar_import", "android_library")
 load("@rules_java//java:defs.bzl", "java_import")
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_BUSINESS_TESTS", "KMP_MODULE_JVM_TESTS")
 load("//third_party/rules_kotlin_wasm:defs.bzl", "kt_wasm_binary", "kt_wasm_klib", "kt_wasm_opt")
@@ -27,11 +27,60 @@ android_library(
     name = "kmp_android_resources",
     custom_package = "dev.stapler.stelekit",
     manifest = "src/androidMain/AndroidManifest.xml",
+    # Permissions, the BLE service and the FileProvider live here; the APK needs them merged.
+    exports_manifest = True,
     resource_files = glob(["src/androidMain/res/**"]),
-    # Mermaid's WebView page and script; without these the APK cannot render diagrams.
-    assets = glob(["src/androidMain/assets/**"]),
-    assets_dir = "src/androidMain/assets",
+    # Mermaid's WebView page and script (without them the APK cannot render diagrams) and
+    # commonMain/composeResources where `Res` looks for them.
+    assets = [":android_assets"],
+    assets_dir = "android_assets",
     visibility = ["//kmp/src/androidMain/kotlin:__pkg__"],
+)
+
+# One generated assets directory for the two asset sources.
+_ANDROID_ASSETS = {
+    "src/androidMain/assets/": "android_assets/",
+    "src/commonMain/composeResources/": "android_assets/composeResources/stelekit.kmp.generated.resources/",
+}
+
+_ANDROID_ASSET_FILES = {
+    f: to + f[len(src):]
+    for src, to in _ANDROID_ASSETS.items()
+    for f in glob([src + "**"], allow_empty = False)
+}
+
+genrule(
+    name = "android_assets",
+    srcs = _ANDROID_ASSET_FILES.keys(),
+    outs = _ANDROID_ASSET_FILES.values(),
+    cmd = "\n".join([
+        "cp $(location %s) $(location %s)" % (src, out)
+        for src, out in _ANDROID_ASSET_FILES.items()
+    ]),
+)
+
+# rules_android takes prebuilt .so files only through an AAR; it picks the ABIs of --android_platforms.
+genrule(
+    name = "android_native_libs_aar",
+    srcs = glob(["src/androidMain/jniLibs/*/*.so"], allow_empty = False),
+    outs = ["android_native_libs.aar"],
+    cmd = """
+        d=$(@D)/aar_parts
+        mkdir -p $$d
+        printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.stapler.stelekit.nativelibs"><uses-sdk android:minSdkVersion="26"/></manifest>' > $$d/AndroidManifest.xml
+        : > $$d/R.txt
+        printf 'PK\\005\\006\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000' > $$d/classes.jar
+        args="AndroidManifest.xml=$$d/AndroidManifest.xml R.txt=$$d/R.txt classes.jar=$$d/classes.jar"
+        for f in $(SRCS); do args="$$args jni/$${f#*src/androidMain/jniLibs/}=$$f"; done
+        $(execpath @bazel_tools//tools/zip:zipper) c $@ $$args
+    """,
+    tools = ["@bazel_tools//tools/zip:zipper"],
+)
+
+aar_import(
+    name = "android_native_libs",
+    aar = ":android_native_libs_aar",
+    visibility = ["//kmp:__subpackages__"],
 )
 
 # ── JVM / Desktop ─────────────────────────────────────────────────────────────

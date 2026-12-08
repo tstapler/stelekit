@@ -47,6 +47,11 @@ build --repo_env=ANDROID_HOME
 # targets (business_tests, desktop_app) do not trigger Android toolchain
 # resolution.  Pass --config=android when building Android targets.
 build:android --android_sdk=@androidsdk//:sdk
+# The shipped APK: optimized, with every ABI the releases carry.
+build:android-release --config=android -c opt
+build:android-release --android_platforms=@rules_android//:arm64-v8a,@rules_android//:armeabi-v7a,@rules_android//:x86_64,@rules_android//:x86
+# Without this the manifest merger drops every <uses-permission> declared by a library (Gradle keeps them).
+build --merge_android_manifest_permissions
 
 # ── Resource limits (Android on the 16GB standard GH runner) ─────────────────
 # PackageAndroidResources/d8 dexer actions are each a `java -Xmx3G` process;
