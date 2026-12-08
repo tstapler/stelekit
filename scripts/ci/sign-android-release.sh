@@ -31,3 +31,13 @@ apksigner=$(find "$sdk/build-tools" -maxdepth 2 -name apksigner | sort -V | tail
   --min-sdk-version 26 \
   --out "$out" "$in"
 "$apksigner" verify --verbose --min-sdk-version 26 "$out"
+
+# Android refuses an update signed by another key, so a wrong keystore must not ship.
+expected=$(cat "$(dirname "$0")/android-release-cert.sha256")
+# The line's prefix differs between build-tools versions ("Signer #1", "V2 Signer:").
+actual=$("$apksigner" verify --print-certs --min-sdk-version 26 "$out" | sed -n 's/^.*certificate SHA-256 digest: //p' | sort -u)
+if [ "$actual" != "$expected" ]; then
+  rm -f -- "$out"
+  echo "Signed with certificate $actual; installed releases need $expected" >&2
+  exit 1
+fi

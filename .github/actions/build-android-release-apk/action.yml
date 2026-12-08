@@ -1,0 +1,60 @@
+name: Build Android release APK
+description: >
+  Build the unsigned-for-release (debug-signed) APK with Bazel and check its contents and version.
+  Output: bazel-bin/androidApp/android_app.apk. Signing is the caller's job.
+
+inputs:
+  version:
+    description: Release version, with or without a leading v
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v4
+      with:
+        java-version: "21"
+        distribution: "temurin"
+
+    # Its cmdline-tools carry profgen, which compiles the baseline profile.
+    - uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+      with:
+        packages: "platform-tools"
+
+    - name: Install host tools required by aar_import
+      shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+
+    - uses: bazel-contrib/setup-bazel@0.19.0
+      with:
+        bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+        disk-cache: shared
+        repository-cache: true
+        external-cache: true
+        cache-save: false
+
+    - name: Build release APK
+      # Retry absorbs transient external-repository fetch failures (see bazel-ci.yml's bazel-android job).
+      uses: nick-fields/retry@v3
+      env:
+        VERSION: ${{ inputs.version }}
+      with:
+        shell: bash
+        timeout_minutes: 55
+        max_attempts: 2
+        retry_wait_seconds: 30
+        command: |
+          bazel build //androidApp:android_app --config=android-release \
+            --define=app_version="${VERSION#v}" --define=git_commit="$GITHUB_SHA"
+
+    - name: Check APK contents and version
+      shell: bash
+      env:
+        VERSION: ${{ inputs.version }}
+      run: |
+        apk=bazel-bin/androidApp/android_app.apk
+        scripts/ci/check-apk-contents.sh "$apk" --release
+        aapt2=$(ls -d "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+        badging=$("$aapt2" dump badging "$apk")
+        grep -q "^package: name='dev.stapler.stelekit' .*versionName='${VERSION#v}'" <<<"$badging" \
+          || { echo "::error::APK package or version is wrong: $(head -1 <<<"$badging")"; exit 1; }
