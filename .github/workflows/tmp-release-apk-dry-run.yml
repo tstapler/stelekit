@@ -1,0 +1,32 @@
+# TEMPORARY: removed before merge.
+name: tmp release APK dry run
+on:
+  push:
+    branches: [ci/release-bazel-apk]
+permissions:
+  contents: read
+jobs:
+  dry-run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 125
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/build-android-release-apk
+        with:
+          version: v0.128.0
+      - name: Signing must reject a key that is not the release key
+        run: |
+          keytool -genkeypair -keystore "$RUNNER_TEMP/k.jks" -storepass throwaway -keypass throwaway \
+            -alias t -keyalg RSA -keysize 2048 -validity 2 -dname CN=throwaway
+          if ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/k.jks" ANDROID_STORE_PASSWORD=throwaway ANDROID_KEY_ALIAS=t \
+            ANDROID_KEY_PASSWORD=throwaway scripts/ci/sign-android-release.sh \
+            bazel-bin/androidApp/android_app.apk "$RUNNER_TEMP/out.apk" > "$RUNNER_TEMP/log" 2>&1; then
+            echo "::error::signed with the wrong key"; exit 1
+          fi
+          cat "$RUNNER_TEMP/log"
+          grep -qE "Signed with certificate [0-9a-f]{64};" "$RUNNER_TEMP/log"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dry-run-apk
+          path: bazel-bin/androidApp/android_app.apk
+          retention-days: 3
