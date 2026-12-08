@@ -273,7 +273,8 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.11.0",
-        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1",
+        # The compat build, as Gradle resolves it: Kable's dependencies still use kotlinx.datetime.Clock.
+        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1-0.6.x-compat",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.10.0",
 
         # ── Jetbrains markdown (KMP — use -jvm classifier) ───────────────────

@@ -360,7 +360,7 @@ jobs:
       - name: Check Android has no desktop libraries
         run: |
           deps=$(bazel query 'deps(//androidApp:android_app_lib)')
-          if grep -E '^@maven//:.*(_desktop$|skiko|io_coil_.*_jvm$)' <<<"$deps"; then exit 1; fi
+          if grep -E '^@maven_desktop//|^@maven//:.*(_desktop$|skiko|io_coil_.*_jvm$)' <<<"$deps"; then exit 1; fi
 
       - uses: actions/upload-artifact@v4
         if: success()
