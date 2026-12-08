@@ -29,6 +29,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import kotlin.test.assertFalse
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 /** First run: finishing onboarding without picking a folder must load the graph, not leave the startup spinner up. */
 @RunWith(RobolectricTestRunner::class)
@@ -67,15 +70,13 @@ class OnboardingFinishLoadsGraphTest {
     @After
     fun cancelScope() = vmScope.cancel()
 
-    @Test
-    fun `finishing onboarding without choosing a folder loads the current graph`() {
-        DriverFactory.setContext(ApplicationProvider.getApplicationContext())
-        val fileSystem = EmptyGraphFileSystem()
-        val settings = MapSettings()
+    private val fileSystem = EmptyGraphFileSystem()
+    private val settings = MapSettings()
+
+    private fun viewModel(): StelekitViewModel {
         val pages = InMemoryPageRepository()
         val blocks = InMemoryBlockRepository()
-        val manager = GraphManager(settings, DriverFactory(), fileSystem, defaultBackend = GraphBackend.IN_MEMORY)
-        val viewModel = StelekitViewModel(
+        return StelekitViewModel(
             StelekitViewModelDependencies(
                 fileSystem = fileSystem,
                 pageRepository = pages,
@@ -88,6 +89,23 @@ class OnboardingFinishLoadsGraphTest {
                 initialGraphPathProvider = { "/fake/graph" },
             )
         )
+    }
+
+    private fun StelekitViewModel.awaitLoaded() =
+        composeTestRule.waitUntil(timeoutMillis = 10_000) { uiState.value.isFullyLoaded }
+
+    // "Switch Graph" reopens onboarding over a loaded graph. loadGraph clears isFullyLoaded before
+    // returning, so a second load would be visible at once.
+    private fun StelekitViewModel.assertFinishingAgainDoesNotReload() {
+        finishOnboarding()
+        assertTrue(uiState.value.isFullyLoaded)
+    }
+
+    @Test
+    fun `finishing onboarding without choosing a folder loads the current graph`() {
+        DriverFactory.setContext(ApplicationProvider.getApplicationContext())
+        val manager = GraphManager(settings, DriverFactory(), fileSystem, defaultBackend = GraphBackend.IN_MEMORY)
+        val viewModel = viewModel()
         composeTestRule.setContent {
             MaterialTheme { GraphContentOnboarding(fileSystem, manager, viewModel, rememberCoroutineScope()) }
         }
@@ -96,6 +114,18 @@ class OnboardingFinishLoadsGraphTest {
         composeTestRule.onNodeWithText("Next").performClick()
         composeTestRule.onNodeWithText("Get Started").performClick()
 
-        composeTestRule.waitUntil(timeoutMillis = 10_000) { !viewModel.uiState.value.isLoading }
+        viewModel.awaitLoaded()
+        assertNull(viewModel.uiState.value.fatalError)
+        assertFalse(viewModel.uiState.value.isLoading)
+        viewModel.assertFinishingAgainDoesNotReload()
+    }
+
+    @Test
+    fun `an onboarded launch does not reload when onboarding is finished again`() {
+        settings.putBoolean("onboardingCompleted", true)
+        val viewModel = viewModel() // loads in init
+
+        viewModel.awaitLoaded()
+        viewModel.assertFinishingAgainDoesNotReload()
     }
 }
