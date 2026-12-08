@@ -55,7 +55,12 @@ class CloudStackSeams(
     val credentials: LlmCredentialStore? = null,
     val httpClient: io.ktor.client.HttpClient? = null,
     val network: (() -> dev.stapler.stelekit.asset.pipeline.CloudNetwork)? = null,
-)
+) {
+    companion object {
+        // One instance: it keys the stack's `remember`s, so a fresh default would rebuild the stack on every recomposition.
+        val Production = CloudStackSeams()
+    }
+}
 
 class GraphContentAssetStack(
     val indexing: AssetIndexingController,
@@ -78,7 +83,7 @@ internal fun rememberGraphContentAssetStack(
     appState: StateFlow<AppState>,
     memoryPressure: MemoryPressureListeners,
     logger: Logger,
-    cloudSeams: CloudStackSeams = CloudStackSeams(),
+    cloudSeams: CloudStackSeams = CloudStackSeams.Production,
 ): GraphContentAssetStack {
     val repos = deps.repos
     val delegateAttachments = deps.platformIntegrations.attachmentService
@@ -91,7 +96,8 @@ internal fun rememberGraphContentAssetStack(
     DisposableEffect(indexing) { onDispose { indexing.close() } }
     // Plugins are re-derived from the per-plugin settings keys at each drain start; with none set
     // the pipeline never starts and only indexing runs.
-    val caps = deps.platformIntegrations.platformCaps
+    // Pinned: hosts build this inline, so keying the stack on each new copy would rebuild it per recomposition.
+    val caps = remember { deps.platformIntegrations.platformCaps }
     val llmCredentials = remember(cloudSeams) { cloudSeams.credentials ?: LlmCredentialStore(CredentialStore()) }
     val cloudGate = remember(deps.platformSettings, llmCredentials) { CloudConsentGate(deps.platformSettings, llmCredentials) }
     val cloudClient = remember(llmCredentials, cloudSeams) {
@@ -139,8 +145,13 @@ internal fun rememberGraphContentAssetStack(
     val plugins = remember(pluginRegistry, pipeline, indexing, cloudSettings) {
         AssetPluginsController(pluginRegistry, pipeline, indexing, deps.platformSettings, caps.power, cloud = cloudSettings)
     }
-    LaunchedEffect(indexing, pluginRegistry) {
-        indexing.enabled.collect { pluginRegistry.setMasterEnabled(it) }
+    LaunchedEffect(indexing, pluginRegistry, pipeline) {
+        var wasEnabled = indexing.enabled.value
+        indexing.enabled.collect {
+            pluginRegistry.setMasterEnabled(it)
+            if (wasEnabled && !it) pipeline?.cancel()
+            wasEnabled = it
+        }
     }
     DisposableEffect(indexing, pipeline, memoryPressure) {
         val unregister = memoryPressure.register {
@@ -151,9 +162,12 @@ internal fun rememberGraphContentAssetStack(
     }
     DisposableEffect(plugins) { onDispose { plugins.close() } }
     LaunchedEffect(indexing, plugins) {
-        indexing.progress.collect { progress ->
-            if (progress is AssetIndexProgress.Finished) plugins.requestBackfill()
+        indexing.progress.collectLatest { progress ->
+            if (progress is AssetIndexProgress.Finished) plugins.backfillWhenIdle()
         }
+    }
+    LaunchedEffect(indexing, plugins) {
+        indexing.registrations.collectLatest { count -> if (count > 0) plugins.backfillWhenIdle() }
     }
 
     LaunchedEffect(appState, indexing, moveService, effectiveFileSystem, graphIoStack) {

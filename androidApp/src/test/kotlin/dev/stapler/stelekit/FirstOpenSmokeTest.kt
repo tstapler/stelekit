@@ -52,6 +52,7 @@ class FirstOpenSmokeTest {
 
         private const val CLICK_SETTLE_MS = 1_500L
         private const val DEMO_LOAD_MS = 3_000L
+        private const val LIBRARY_LOAD_TIMEOUT_MS = 20_000L
     }
 
     @get:Rule
@@ -120,10 +121,14 @@ class FirstOpenSmokeTest {
                         composeRule.mainClock.advanceTimeBy(CLICK_SETTLE_MS)
                         composeRule.onNodeWithText(I18n.get(I18n.LIBRARY_SEARCH_PLACEHOLDER)).assertIsDisplayed()
                         // Empty copy, or "Indexing" while the asset walk (now always on) is still filling the index.
-                        composeRule.onNode(
-                            androidx.compose.ui.test.hasText(I18n.get(I18n.LIBRARY_EMPTY_TITLE)) or
-                                androidx.compose.ui.test.hasText(I18n.get(I18n.LIBRARY_INDEXING)),
-                        ).assertIsDisplayed()
+                        val loaded = androidx.compose.ui.test.hasText(I18n.get(I18n.LIBRARY_EMPTY_TITLE)) or
+                            androidx.compose.ui.test.hasText(I18n.get(I18n.LIBRARY_INDEXING))
+                        // The page query runs on a real background thread, which advancing mainClock does not wait for.
+                        composeRule.waitUntil(LIBRARY_LOAD_TIMEOUT_MS) {
+                            composeRule.mainClock.advanceTimeByFrame() // paused clock: nothing recomposes by itself
+                            composeRule.onAllNodes(loaded).fetchSemanticsNodes().isNotEmpty()
+                        }
+                        composeRule.onNode(loaded).assertIsDisplayed()
                     }
                     else -> error("FIRST_OPEN_SCREENS names '$screen' but no opener is defined for it")
                 }
