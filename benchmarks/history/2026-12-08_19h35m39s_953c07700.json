@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-12-08 19:35:39 UTC",
+  "gitSha": "953c07700",
+  "branch": "main",
+  "graphConfig": "xlarge",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 0,
+  "phase2Ms": 0,
+  "phase3Ms": 0,
+  "totalMs": 0,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 21,
+  "jankLoadP50Ms": -1,
+  "jankLoadP95Ms": -1,
+  "jankFactor": -0.05,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 910,
+      "pct": 35.3
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 180,
+      "pct": 7.0
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 174,
+      "pct": 6.8
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 131,
+      "pct": 5.1
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 121,
+      "pct": 4.7
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.SymbolTable$Entry_[k]",
+      "samples": 68,
+      "pct": 2.6
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.Label_[k]",
+      "samples": 47,
+      "pct": 1.8
+    },
+    {
+      "frame": "char[]_[k]",
+      "samples": 44,
+      "pct": 1.7
+    },
+    {
+      "frame": "dev.stapler.stelekit.parsing.lexer.Token_[k]",
+      "samples": 41,
+      "pct": 1.6
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 39,
+      "pct": 1.5
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 13890,
+      "pct": 96.0
+    },
+    {
+      "frame": "/tmp/sqlite-3.51.3.0-56cf37a6-4642-4e01-a7fc-4837e5068768-libsqlitejdbc.so",
+      "samples": 229,
+      "pct": 1.6
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 47,
+      "pct": 0.3
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 31,
+      "pct": 0.2
+    },
+    {
+      "frame": "munmap",
+      "samples": 23,
+      "pct": 0.2
+    },
+    {
+      "frame": "syscall",
+      "samples": 19,
+      "pct": 0.1
+    },
+    {
+      "frame": "prctl",
+      "samples": 10,
+      "pct": 0.1
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 8,
+      "pct": 0.1
+    },
+    {
+      "frame": "__mmap",
+      "samples": 6,
+      "pct": 0.0
+    },
+    {
+      "frame": "malloc",
+      "samples": 4,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": []
+}
