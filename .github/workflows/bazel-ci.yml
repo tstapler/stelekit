@@ -208,6 +208,8 @@ jobs:
     defaults:
       run:
         shell: bash
+    env:
+      BAZELISK_SKIP_WRAPPER: "true"  # tools/bazel is a shell script that bazelisk cannot exec on Windows
     steps:
       - uses: actions/checkout@v7
 
