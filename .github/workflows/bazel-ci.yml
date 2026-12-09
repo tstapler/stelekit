@@ -330,13 +330,14 @@ jobs:
         run: git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
 
       - name: Incremental coverage gate (selected Bazel tests, JaCoCo agent)
-        timeout-minutes: 45
+        timeout-minutes: 50
         env:
           BASE_REF: ${{ github.base_ref }}
+          MUTATE_TIMEOUT: 20m  # report-only, like the Gradle job's PIT step
           BAZEL_FLAGS: --config=remote-cache
         run: >
           xvfb-run --auto-servernum
-          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --android --out "$HOME/bazel-diff-coverage"
+          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --android --mutation --out "$HOME/bazel-diff-coverage"
 
       - name: Post diff-coverage summary
         if: always()
@@ -352,6 +353,7 @@ jobs:
             ~/bazel-diff-coverage/*.xml
             ~/bazel-diff-coverage/index.html
             ~/bazel-diff-coverage/diff-coverage.md
+            ~/bazel-diff-coverage/pitest/
           retention-days: 7
 
   # ── Android build ──────────────────────────────────────────────────────────
