@@ -39,7 +39,7 @@ jobs:
     outputs:
       kmp-changed: ${{ steps.filter.outputs.kmp }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # Full history needed to diff against github.event.before on multi-commit pushes
       - name: Detect kmp/gradle changes
@@ -76,12 +76,12 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       needs.check-changes.outputs.kmp-changed == 'true'
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-java@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
       - run: scripts/ci/check-generated-sources.sh --no-daemon --build-cache
@@ -96,9 +96,9 @@ jobs:
       github.event_name == 'workflow_dispatch' ||
       needs.check-changes.outputs.kmp-changed == 'true'
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk
           disk-cache: shared
@@ -106,7 +106,7 @@ jobs:
           external-cache: true
           cache-save: false  # bazel-ci.yml's main runs fill the shared caches
       - name: Build the web app
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 22
           max_attempts: 2
@@ -124,7 +124,7 @@ jobs:
             find web-dist -type f -size +90M -exec echo "FILE TOO LARGE: {}" \;
             exit 1
           fi
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: app-dist
           path: web-dist/
@@ -137,7 +137,7 @@ jobs:
       always() && (needs.check-generated.result == 'success' || needs.check-generated.result == 'skipped') &&
       (needs.build-demo.result == 'success' || needs.build-demo.result == 'skipped')
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # ── Demo artifact ─────────────────────────────────────────────────────
       # Try current run first (when build-demo ran); fall back to the latest
@@ -155,7 +155,7 @@ jobs:
         # download would annotate the run with a red 'Artifact not found' error even though the
         # fallback below handles it.
         if: needs.build-demo.result == 'success'
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: app-dist
@@ -190,7 +190,7 @@ jobs:
         # fdroid-content only exists in the same run when release.yml called us (it passes
         # force_demo_rebuild: true after fdroid.yml uploaded it). On a plain push it cannot exist.
         if: inputs.force_demo_rebuild == true
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         continue-on-error: true
         with:
           name: fdroid-content

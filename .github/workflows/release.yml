@@ -82,7 +82,7 @@ jobs:
       actions: read
       contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: scripts/ci
           persist-credentials: false
@@ -139,9 +139,9 @@ jobs:
       (needs.check-ci-status.result == 'success' || needs.check-ci-status.result == 'failure') &&
       needs.check-ci-status.outputs.ci_passed != 'true'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bcp
-      - uses: bazel-contrib/setup-bazel@0.19.0
+      - uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           disk-cache: shared
@@ -167,7 +167,7 @@ jobs:
         # failure has no retry at the http_archive level, so the retry has to
         # live here. A retry resumes from the repository/disk cache set up
         # above rather than re-fetching or rebuilding everything from scratch.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 25
           max_attempts: 3
@@ -182,7 +182,7 @@ jobs:
               --test_env=XAUTHORITY
       # Business and commonTest classes, as bazel-ci.yml's business job runs them.
       - name: Run business tests
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 30
           max_attempts: 2
@@ -209,17 +209,17 @@ jobs:
       (needs.check-ci-status.result == 'success' || needs.check-ci-status.result == 'failure') &&
       needs.check-ci-status.outputs.ci_passed != 'true'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
-      - uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools"
       - name: Install host tools required by aar_import
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
-      - uses: bazel-contrib/setup-bazel@0.19.0
+      - uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           disk-cache: shared
@@ -227,7 +227,7 @@ jobs:
           external-cache: true
           cache-save: false
       - name: Run Android unit tests
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 40
           max_attempts: 2
@@ -261,7 +261,7 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check the keystore secret
         env:
@@ -289,7 +289,7 @@ jobs:
           scripts/ci/sign-android-release.sh bazel-bin/androidApp/android_app.apk \
             "release-apk/SteleKit-${VERSION}-android.apk"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: android-release
           path: release-apk/SteleKit-*.apk
@@ -306,9 +306,9 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -317,7 +317,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb xauth unzip
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           disk-cache: shared
@@ -326,7 +326,7 @@ jobs:
           cache-save: false
 
       - name: Cache appimagetool
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: ~/.local/bin/appimagetool
           key: appimagetool-${{ hashFiles('scripts/ci/fetch-appimagetool.sh') }}
@@ -335,7 +335,7 @@ jobs:
         run: scripts/ci/fetch-appimagetool.sh "$HOME/.local/bin/appimagetool"
 
       - name: Package deb, rpm and AppImage
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         env:
           VERSION: ${{ needs.resolve-version.outputs.version }}
         with:
@@ -357,7 +357,7 @@ jobs:
       - name: Smoke-test the AppImage
         run: scripts/ci/smoke-linux-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-linux
           path: ${{ runner.temp }}/release-linux/SteleKit-*
@@ -374,14 +374,14 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -450,7 +450,7 @@ jobs:
           fi
           hdiutil detach /tmp/stelekit-smoke -quiet || true
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-macos
           path: kmp/build/compose/binaries/main/SteleKit-*.dmg
@@ -466,14 +466,14 @@ jobs:
       contents: read
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
@@ -521,7 +521,7 @@ jobs:
           EXT="${DIST##*.}"
           mv "$DIST" "kmp/build/compose/binaries/main/SteleKit-${{ needs.resolve-version.outputs.version }}-windows.$EXT"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: desktop-windows
           path: kmp/build/compose/binaries/main/SteleKit-*
@@ -540,10 +540,10 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # Only the build outputs: the safety gate's test-log artifacts are in the same run.
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: "{android-release,desktop-linux,desktop-macos,desktop-windows}"
           path: release-artifacts
@@ -606,7 +606,7 @@ jobs:
 
       - name: Create or update release (workflow_dispatch)
         if: github.event_name == 'workflow_dispatch'
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           tag_name: ${{ needs.resolve-version.outputs.version }}
           name: SteleKit ${{ needs.resolve-version.outputs.version }}
@@ -719,9 +719,9 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           path: release-artifacts
           merge-multiple: true
@@ -796,7 +796,7 @@ jobs:
       - name: Publish the formula and cask to the central Homebrew tap
         if: steps.formula.outputs.skip == 'false' && steps.tap-gate.outputs.enabled == 'true'
         continue-on-error: true
-        uses: tstapler/gha-actions/publish-homebrew-formula@dcc4013f1e0c983a6926d22b1cb9acf3aba9a489 # gha-actions main, includes publish-homebrew-formula (#2)
+        uses: tstapler/gha-actions/publish-homebrew-formula@6676d174fa2416de1317846dea21d4b024ca81b6 # gha-actions main, includes publish-homebrew-formula (#2)
         with:
           client-id: ${{ vars.HOMEBREW_TAP_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_APP_PRIVATE_KEY }}
