@@ -1,0 +1,29 @@
+{
+  "timestamp": "2026-12-09 17:59:46 UTC",
+  "gitSha": "364e115db",
+  "branch": "main",
+  "exitReasons": [],
+  "LibraryScroll.javaRetainedMb": 4.6663055419921875,
+  "LibraryScroll.nativeDeltaMb": 102.2943115234375,
+  "LibraryScroll.cacheOverflowBytes": 0,
+  "LibraryScroll.jankyPct": 26.483050847457626,
+  "LibraryScroll.cpuMsPerScreenful": 175.56354916067147,
+  "LibraryScroll.maxDecodeBytes": 388800,
+  "device": {
+    "memoryClass": 192,
+    "largeHeap": false,
+    "sdkInt": 30,
+    "memTotalKb": 2028600,
+    "coilVersion": "3.2.0",
+    "invalidDevice": false
+  },
+  "pid": 2695,
+  "scenarioStartMs": 1796838888697,
+  "Process.survived": 1,
+  "SwitchChurn.editorReferenceCleared": 1,
+  "SwitchChurn.heapSlopeMbPerCycle": -0.0029416059890764045,
+  "Export.exportedBitmapBytes": 50331648,
+  "Export.bakePeakMb": 179.25918579101562,
+  "SketchCanvasPan200.frameP50RatioToEmpty": 1.0669945208335163,
+  "SketchCanvasPan200.frameP95Ms": 8.548045
+}
