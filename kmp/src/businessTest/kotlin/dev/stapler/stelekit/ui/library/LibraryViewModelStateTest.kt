@@ -73,6 +73,7 @@ class LibraryViewModelStateTest {
         await(v) { it.items.size == 3 }
 
         progress.value = AssetIndexProgress.Indexing(0, 3)
+        await(v) { it.indexing } // a conflated Indexing would leave the walk unnoticed
         progress.value = AssetIndexProgress.Finished(3)
         await(v) { !it.indexing }
 
