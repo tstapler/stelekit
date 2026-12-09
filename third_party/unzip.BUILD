@@ -7,7 +7,9 @@ load("@rules_cc//cc:defs.bzl", "cc_binary")
 
 cc_binary(
     name = "unzip",
-    srcs = [
+    srcs = select({
+        "@platforms//os:windows": [":win_stub.c"],
+        "//conditions:default": [
         # Core sources (from unix/Makefile OBJS1-3 + unix platform module)
         "unzip.c",
         "crc32.c",
@@ -27,8 +29,11 @@ cc_binary(
         "unshrink.c",
         "zipinfo.c",
         "unix/unix.c",
-    ] + glob(["*.h", "unix/*.h"]),  # all headers needed by the above sources
-    copts = [
+    ] + glob(["*.h", "unix/*.h"]),  # all headers needed by the above sources,
+    }),
+    copts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [
         "-DUNIX",
         "-DUSE_ZLIB",
         "-DNO_LCHMOD",
@@ -39,6 +44,17 @@ cc_binary(
         "-Wno-error=implicit-int",
         "-w",  # suppress all warnings from third-party C code
     ],
-    linkopts = ["-lz"],
+    }),
+    linkopts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-lz"],
+    }),
     visibility = ["//visibility:public"],
+)
+
+# InfoZip is Unix-only; Windows only needs the label to resolve (Android tooling is never run there).
+genrule(
+    name = "win_stub",
+    outs = ["win_stub.c"],
+    cmd = "echo 'int main(void) { return 1; }' > $@",
 )
