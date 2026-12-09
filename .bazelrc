@@ -52,6 +52,10 @@ build:android --desugar_java8_libs
 # The shipped APK: optimized, with every ABI the releases carry.
 build:android-release --config=android -c opt
 build:android-release --android_platforms=@rules_android//:arm64-v8a,@rules_android//:armeabi-v7a,@rules_android//:x86_64,@rules_android//:x86
+# Instrumented tests drive a connected device through adb (third_party/android_instrumented); results are never cached.
+test:android-device --config=android
+test:android-device --test_env=PATH --test_env=HOME --test_env=ANDROID_SERIAL --test_env=INSTRUMENT_CLASS --test_env=INSTRUMENT_ARGS
+test:android-device --nocache_test_results --test_output=all
 # Without this the manifest merger drops every <uses-permission> declared by a library (Gradle keeps them).
 build --merge_android_manifest_permissions
 

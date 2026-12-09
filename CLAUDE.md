@@ -22,6 +22,7 @@ are migrated (Epic 7).
 | `./gradlew installAndroid` | `bazel mobile-install //kmp:android_app --config=android` |
 | `./gradlew packageDistributionForCurrentOS` | Linux: `bazel run //kmp:package_desktop -- --type deb\|rpm\|app-image --version X.Y.Z --out /abs/dir` (release.yml uses `scripts/ci/package-linux-release.sh`); macOS and Windows are still Gradle |
 | `./gradlew testDebugUnitTest` | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |
+| `./gradlew :androidApp:connectedDebugAndroidTest` / `:kmp:connectedDebugAndroidTest` | `bazel test //androidApp:android_app_instrumented_tests --config=android-device` / `bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device` (one connected device or emulator with animations off; `--test_env=INSTRUMENT_CLASS=<fqcn>` limits the run; runner: `third_party/android_instrumented`) |
 | `./gradlew :androidApp:testDebugUnitTest` | `bazel test //androidApp:android_app_unit_tests --config=android` |
 | `./gradlew :androidApp:assembleDebug` | `bazel build //androidApp:android_app --config=android` (the real app: `androidApp/src/main`, version from `version.txt`, `--define=git_commit=<sha>`) |
 | `./gradlew wasmJsBrowserDistribution` | `bazel build //kmp:web_app` |
