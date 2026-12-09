@@ -245,13 +245,10 @@ fun main(args: Array<String>) {
                     dev.stapler.stelekit.merge.SourcePlatform.Desktop,
                 )
             }
-            // One set of services per window. Built inline, every recomposition would hand the app a new crypto
-            // engine (re-keying the vault manager) and new HTTP clients.
-            val appDeps = remember(
-                attachmentService, gitRepository, repoOpGate, gitCloneWorkerLauncher, settings,
-                taskRegistry, taskScheduler, copyHost, captureSurfaces, spanRecorder, mcpLifecycle,
-            ) {
-                StelekitAppDeps(
+            StelekitApp(
+                fileSystem = fileSystem,
+                graphPath = graphPath,
+                deps = StelekitAppDeps(
                     coreServices = StelekitAppCoreServices(
                         urlFetcher = UrlFetcherJvm(),
                         waybackService = dev.stapler.stelekit.domain.KtorWaybackMachineService(UrlFetcherJvm.createDefaultClient()),
@@ -292,9 +289,8 @@ fun main(args: Array<String>) {
                         onCaptureSettingsReady = captureSurfaces.controller::attachTargetSettings,
                         copyHost = copyHost,
                     ),
-                )
-            }
-            StelekitApp(fileSystem = fileSystem, graphPath = graphPath, deps = appDeps)
+                ),
+            )
         }
 
         CapturePopupWindow(captureSurfaces.controller)

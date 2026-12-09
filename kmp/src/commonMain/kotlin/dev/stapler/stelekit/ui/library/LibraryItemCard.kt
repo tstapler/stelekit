@@ -203,7 +203,7 @@ private fun ImageThumb(item: LibraryItem) {
         imageLoader = imageLoader,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
-        onError = { e -> thumbLogger.warn("Library thumbnail failed for ${item.relativePath} (model=${tiered.model}): ${e.result.throwable}") },
+        onError = { e -> if (tiered.model != null) thumbLogger.warn("Library thumbnail failed for ${item.relativePath} (model=${tiered.model}): ${e.result.throwable}") },
     )
 }
 
