@@ -14,6 +14,7 @@ import dev.stapler.stelekit.ui.FirstSyncPreviewLoaderTest
 import dev.stapler.stelekit.ui.GitSyncCoordinatorCoalesceTest
 import dev.stapler.stelekit.ui.GitSyncCoordinatorJobsTest
 import dev.stapler.stelekit.ui.GitSyncCoordinatorTest
+import dev.stapler.stelekit.ui.GraphLoadDeferredUntilUnlockTest
 import dev.stapler.stelekit.ui.MemoryPressureListenersTest
 import dev.stapler.stelekit.ui.NotesPathAccessorsTest
 import dev.stapler.stelekit.ui.OnboardingCompletionTest
@@ -43,6 +44,7 @@ import org.junit.runners.Suite
     GitSyncCoordinatorCoalesceTest::class,
     GitSyncCoordinatorJobsTest::class,
     GitSyncCoordinatorTest::class,
+    GraphLoadDeferredUntilUnlockTest::class,
     MemoryPressureListenersTest::class,
     NotesPathAccessorsTest::class,
     OnboardingCompletionTest::class,

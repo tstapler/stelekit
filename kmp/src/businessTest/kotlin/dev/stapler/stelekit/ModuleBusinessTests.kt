@@ -335,6 +335,7 @@ internal val MODULE_BUSINESS_TESTS: Map<String, String> = mapOf(
     "dev.stapler.stelekit.ui.GitSyncCoordinatorCoalesceTest" to "ui_app",
     "dev.stapler.stelekit.ui.GitSyncCoordinatorJobsTest" to "ui_app",
     "dev.stapler.stelekit.ui.GitSyncCoordinatorTest" to "ui_app",
+    "dev.stapler.stelekit.ui.GraphLoadDeferredUntilUnlockTest" to "ui_app",
     "dev.stapler.stelekit.ui.MemoryPressureListenersTest" to "ui_app",
     "dev.stapler.stelekit.ui.NotesPathAccessorsTest" to "ui_app",
     "dev.stapler.stelekit.ui.OnboardingCompletionTest" to "ui_app",

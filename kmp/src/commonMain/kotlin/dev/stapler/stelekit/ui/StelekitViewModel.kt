@@ -656,7 +656,7 @@ class StelekitViewModel(
         val path = _uiState.value.currentGraphPath
         val onboarded = _uiState.value.onboardingCompleted
         logger.info("init: graphPath='$path' onboardingCompleted=$onboarded")
-        if (path != null && onboarded) {
+        if (path != null && onboarded && !deps.graphLoadDeferred()) {
             loadGraph(path)
         }
         
@@ -843,6 +843,12 @@ class StelekitViewModel(
     }
 
     fun loadGraph(notesPath: dev.stapler.stelekit.model.EffectiveNotesPath) = loadGraph(notesPath.value)
+
+    /** Loads the current graph if the constructor deferred it ([StelekitViewModelDependencies.graphLoadDeferred]). */
+    fun loadGraphOnceUnlocked() {
+        if (loadStarted) return
+        _uiState.value.currentGraphPath?.let { loadGraph(it) }
+    }
 
     @OptIn(DirectRepositoryWrite::class)
     fun loadGraph(path: String) {
