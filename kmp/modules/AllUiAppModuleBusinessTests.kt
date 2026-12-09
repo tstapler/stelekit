@@ -16,6 +16,7 @@ import dev.stapler.stelekit.ui.GitSyncCoordinatorJobsTest
 import dev.stapler.stelekit.ui.GitSyncCoordinatorTest
 import dev.stapler.stelekit.ui.MemoryPressureListenersTest
 import dev.stapler.stelekit.ui.NotesPathAccessorsTest
+import dev.stapler.stelekit.ui.OnboardingCompletionTest
 import dev.stapler.stelekit.ui.PullCopyFlowControllerTest
 import dev.stapler.stelekit.ui.PullCopyViewModelTest
 import dev.stapler.stelekit.ui.StelekitViewModelNavigationTest
@@ -44,6 +45,7 @@ import org.junit.runners.Suite
     GitSyncCoordinatorTest::class,
     MemoryPressureListenersTest::class,
     NotesPathAccessorsTest::class,
+    OnboardingCompletionTest::class,
     PullCopyFlowControllerTest::class,
     PullCopyViewModelTest::class,
     StelekitViewModelNavigationTest::class,
