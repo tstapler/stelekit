@@ -642,6 +642,7 @@ class StelekitViewModel(
 
     // Declared above init, which loads: a later initializer would reset it.
     private var loadStarted = false
+    private val graphLoadDeferred: () -> Boolean = deps.graphLoadDeferred
 
     init {
         blockStateManager?.let { graphLoader.setActivePageUuids(it.activePageUuids) }
@@ -2153,6 +2154,7 @@ class StelekitViewModel(
     fun finishOnboarding() {
         setOnboardingCompleted(true)
         if (loadStarted) return // "Switch Graph" reopens onboarding over a graph that is already loaded
+        if (graphLoadDeferred()) return // a locked vault graph loads on unlock
         val path = _uiState.value.currentGraphPath
         if (path != null) loadGraph(path) else _uiState.update { it.copy(isLoading = false) }
     }

@@ -19,7 +19,7 @@ import kotlin.test.assertSame
 
 class LibrarySessionTest {
     private fun entry(id: String) = AssetEntry(
-        uuid = AssetUuid(id), filePath = "/g/$id.png", relativePath = "../assets/$id.png", mediaType = AssetMediaType.IMAGE,
+        uuid = AssetUuid(id), filePath = "/g/assets/$id.png", relativePath = "../assets/$id.png", mediaType = AssetMediaType.IMAGE,
         subfolder = "files", tags = emptyList(), autoLabels = emptyList(), ocrText = null, cloudDescription = null,
         pageUuids = emptyList(), sizeBytes = 1, importedAtMs = 1, mlProcessed = false, mlAttemptedAt = null,
         mlFailed = false, contentHash = null, isOrphan = false, mlTagsSource = "NONE",
@@ -52,12 +52,12 @@ class LibrarySessionTest {
     fun deleterRemovesTheFileAsWellAsTheRow() = runBlocking {
         val assets = InMemoryAssetRepository()
         assets.saveAsset(entry("a1"))
-        val fs = FakeFileSystem().also { it.writeFile("/g/a1.png", "x") }
+        val fs = FakeFileSystem().also { it.writeFile("/g/assets/a1.png", "x") }
 
-        val result = libraryAssetDeleter(assets, null, fs)("a1")
+        val result = libraryAssetDeleter(assets, null, fs, "/g")("a1")
 
         assertTrue(result.isRight())
-        assertFalse(fs.fileExists("/g/a1.png"), "the dialog promises the file is removed")
+        assertFalse(fs.fileExists("/g/assets/a1.png"), "the dialog promises the file is removed")
         assertEquals(null, assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull())
     }
 
@@ -67,23 +67,23 @@ class LibrarySessionTest {
         assets.saveAsset(entry("a1"))
         val stuck = object : FakeFileSystem() {
             override fun deleteFile(path: String) = false
-        }.also { it.writeFile("/g/a1.png", "x") }
+        }.also { it.writeFile("/g/assets/a1.png", "x") }
 
-        val result = libraryAssetDeleter(assets, null, stuck)("a1")
+        val result = libraryAssetDeleter(assets, null, stuck, "/g")("a1")
 
         assertTrue(result.isLeft())
         assertTrue(assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull() != null, "a surviving file must keep its row or the next scan resurrects it")
     }
 
     @Test
-    fun deleterLeavesAFileOutsideTheAssetsFolderAlone() = runBlocking {
+    fun deleterLeavesAFileOutsideTheGraphAssetsFolderAlone() = runBlocking {
         val assets = InMemoryAssetRepository()
-        assets.saveAsset(entry("a1").copy(relativePath = "../pages/a1.png", filePath = "/g/pages/a1.png"))
-        val fs = FakeFileSystem().also { it.writeFile("/g/pages/a1.png", "x") }
+        assets.saveAsset(entry("a1").copy(relativePath = "../assets/a1.png", filePath = "/elsewhere/a1.png"))
+        val fs = FakeFileSystem().also { it.writeFile("/elsewhere/a1.png", "x") }
 
-        libraryAssetDeleter(assets, null, fs)("a1")
+        libraryAssetDeleter(assets, null, fs, "/g")("a1")
 
-        assertTrue(fs.fileExists("/g/pages/a1.png"), "a row that is not under assets/ must never cost the user a file")
+        assertTrue(fs.fileExists("/elsewhere/a1.png"), "a row whose file is outside the graph assets/ folder must never cost the user a file")
         assertEquals(null, assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull())
     }
 
@@ -92,7 +92,7 @@ class LibrarySessionTest {
         val assets = InMemoryAssetRepository()
         assets.saveAsset(entry("a1"))
 
-        assertTrue(libraryAssetDeleter(assets, null, FakeFileSystem())("a1").isRight())
+        assertTrue(libraryAssetDeleter(assets, null, FakeFileSystem(), "/g")("a1").isRight())
         assertEquals(null, assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull())
     }
 

@@ -62,10 +62,13 @@ class AssetIndexingController(
         // fast walk may never show Counting here. A walk that throws is therefore no longer a breaker signal.
         markerScope.launch {
             indexService.progress.collect {
-                if (it !is AssetIndexProgress.Counting && it !is AssetIndexProgress.Indexing) runMarker.end(MARKER_OWNER)
+                // Re-read the current value: a stale Idle handled after a new walk began must not end its marker.
+                if (!isWalking(it) && !isWalking(indexService.progress.value)) runMarker.end(MARKER_OWNER)
             }
         }
     }
+
+    private fun isWalking(p: AssetIndexProgress) = p is AssetIndexProgress.Counting || p is AssetIndexProgress.Indexing
 
     private val _registrations = MutableStateFlow(0)
 

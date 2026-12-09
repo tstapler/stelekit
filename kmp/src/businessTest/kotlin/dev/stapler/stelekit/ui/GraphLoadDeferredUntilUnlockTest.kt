@@ -112,6 +112,12 @@ class GraphLoadDeferredUntilUnlockTest {
     }
 
     @Test
+    fun finishingOnboarding_doesNotLoadALockedVaultGraphEither() = runBlocking {
+        viewModel(deferred = true).finishOnboarding()
+        assertFalse(loaded(), "finishOnboarding bypassed the deferral")
+    }
+
+    @Test
     fun unlocking_loadsTheDeferredGraph() = runBlocking {
         viewModel(deferred = true).loadGraphOnceUnlocked()
         assertTrue(loaded())

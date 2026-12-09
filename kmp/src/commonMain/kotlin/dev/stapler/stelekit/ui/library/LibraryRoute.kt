@@ -78,11 +78,12 @@ fun libraryAssetDeleter(
     assets: dev.stapler.stelekit.repository.AssetRepository,
     actor: dev.stapler.stelekit.db.DatabaseWriteActor?,
     fileSystem: dev.stapler.stelekit.platform.FileSystem? = null,
+    graphRoot: String? = null,
 ): suspend (String) -> arrow.core.Either<dev.stapler.stelekit.error.DomainError, Unit> = { id ->
     val uuid = dev.stapler.stelekit.asset.AssetUuid(id)
-    // Only files the scanner indexed under the graph's assets/ folder are ever deleted from disk.
-    val path = if (fileSystem == null) null else assets.getAssetByUuid(uuid).first().getOrNull()
-        ?.takeIf { it.relativePath.startsWith("../assets/") && ".." !in it.filePath.split('/') }?.filePath
+    // Only a file inside the graph's own assets/ folder is ever deleted from disk, judged by its path, not by a row field.
+    val path = if (fileSystem == null || graphRoot == null) null else assets.getAssetByUuid(uuid).first().getOrNull()
+        ?.filePath?.takeIf { it.startsWith("$graphRoot/assets/") && ".." !in it.split('/', '\\') }
     val stuck = path != null && fileSystem != null &&
         withContext(dev.stapler.stelekit.coroutines.PlatformDispatcher.IO) { fileSystem.fileExists(path) && !fileSystem.deleteFile(path) }
     if (stuck) {
