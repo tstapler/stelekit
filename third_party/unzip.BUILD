@@ -4,12 +4,11 @@ This file is the build_file for the @unzip_src http_archive in MODULE.bazel.
 """
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 cc_binary(
-    name = "unzip",
-    srcs = select({
-        "@platforms//os:windows": [":win_stub.c"],
-        "//conditions:default": [
+    name = "unzip_unix",
+    srcs = [
         # Core sources (from unix/Makefile OBJS1-3 + unix platform module)
         "unzip.c",
         "crc32.c",
@@ -29,11 +28,8 @@ cc_binary(
         "unshrink.c",
         "zipinfo.c",
         "unix/unix.c",
-    ] + glob(["*.h", "unix/*.h"]),  # all headers needed by the above sources,
-    }),
-    copts = select({
-        "@platforms//os:windows": [],
-        "//conditions:default": [
+    ] + glob(["*.h", "unix/*.h"]),  # all headers needed by the above sources
+    copts = [
         "-DUNIX",
         "-DUSE_ZLIB",
         "-DNO_LCHMOD",
@@ -44,17 +40,27 @@ cc_binary(
         "-Wno-error=implicit-int",
         "-w",  # suppress all warnings from third-party C code
     ],
-    }),
-    linkopts = select({
-        "@platforms//os:windows": [],
-        "//conditions:default": ["-lz"],
-    }),
-    visibility = ["//visibility:public"],
+    linkopts = ["-lz"],
+    visibility = ["//visibility:private"],
 )
 
-# InfoZip is Unix-only; Windows only needs the label to resolve (Android tooling is never run there).
+# InfoZip is Unix-only: on Windows the system unzip (on PATH; CI installs one) is wrapped instead.
 genrule(
-    name = "win_stub",
-    outs = ["win_stub.c"],
-    cmd = "echo 'int main(void) { return 1; }' > $@",
+    name = "unzip_win_sh",
+    outs = ["unzip_win.sh"],
+    cmd = "printf '#!/bin/sh\\nexec unzip \"$$@\"\\n' > $@",
+)
+
+sh_binary(
+    name = "unzip_win",
+    srcs = [":unzip_win_sh"],
+)
+
+alias(
+    name = "unzip",
+    actual = select({
+        "@platforms//os:windows": ":unzip_win",
+        "//conditions:default": ":unzip_unix",
+    }),
+    visibility = ["//visibility:public"],
 )

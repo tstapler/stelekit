@@ -232,7 +232,7 @@ jobs:
         run: choco install unzip -y --no-progress
 
       - name: Build fat jar
-        run: bazel --output_user_root=C:/b build //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar
+        run: bazel --output_user_root=C:/b build --action_env=PATH --host_action_env=PATH //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar
 
       - name: Package msi
         run: |
