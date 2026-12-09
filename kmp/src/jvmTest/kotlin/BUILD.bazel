@@ -70,8 +70,7 @@ kt_jvm_test(
             "**/DeterminismSpikeJvmTest.kt",
             # Story 2.2.3 pixel check: needs commonTest Architecture15Pixels/Golden (not on this target's classpath); Gradle-only
             "**/LargeSceneDegradationTest.kt",
-            # Story 6.2.2 budget gate: needs commonTest SolverCorpus/FixedAdvanceTextMetricsProvider (not on this target's classpath)
-            # and reads benchmarks/budgets/sketch-engine-budgets.json; Gradle-only, run by the `sketch-engine-budgets` CI job.
+            # Story 6.2.2 budget gate: wall-clock sensitive, so it has its own exclusive target (sketch_engine_budgets) and the `sketch-engine-budgets` CI job.
             "**/SketchEngineBenchmark.kt",
             # Task 6.2.4g: reuses businessTest SaverRig/MixedProjectFixtures (not on this target's classpath); Gradle-only.
             "**/RenderedSliceScenarioTest.kt",
@@ -144,6 +143,36 @@ kt_jvm_test(
         "@maven_desktop//:io_projectreactor_tools_blockhound",
         "@maven_desktop//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_reflect",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+# Story 6.2.2: the sketch engine's performance budgets (benchmarks/budgets/sketch-engine-budgets.json).
+# Wall-clock gate, so it never runs inside :jvm_tests; the `sketch-engine-budgets` CI job runs it.
+kt_jvm_test(
+    name = "sketch_engine_budgets",
+    srcs = ["dev/stapler/stelekit/sketch/v2/SketchEngineBenchmark.kt"],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    data = ["//benchmarks:budgets"],
+    jvm_flags = [
+        "-Xmx4g",
+        "-XX:+ExitOnOutOfMemoryError",
+        "-Djava.awt.headless=true",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    test_class = "dev.stapler.stelekit.sketch.v2.SketchEngineBenchmark",
+    deps = [
+        "//kmp/src/commonTest/kotlin:business_common_tests",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
         "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",

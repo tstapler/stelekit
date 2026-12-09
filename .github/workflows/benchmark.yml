@@ -16,6 +16,99 @@ permissions:
   pull-requests: write
 
 jobs:
+  # Bazel port of `benchmark` below, run in parallel (no commit, no PR comment) until its outputs are shown to match.
+  benchmark-bazel:
+    name: Load Benchmark (Bazel)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
+
+      - name: Cache async-profiler
+        id: cache-ap
+        uses: actions/cache@v6
+        with:
+          path: async-profiler-4.4-linux-x64
+          key: async-profiler-4.4-linux-x64
+
+      - name: Install tools
+        run: |
+          if [ "${{ steps.cache-ap.outputs.cache-hit }}" != "true" ]; then
+            wget -q -O ap.tar.gz https://github.com/async-profiler/async-profiler/releases/download/v4.4/async-profiler-4.4-linux-x64.tar.gz
+            tar xf ap.tar.gz
+          fi
+          echo "$PWD/async-profiler-4.4-linux-x64/bin" >> $GITHUB_PATH
+          sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin
+
+      - name: Run benchmark
+        run: |
+          BAZEL_ARGS="--config=remote-cache" scripts/bench/graph-load-profile.sh \
+            --ap-lib "$PWD/async-profiler-4.4-linux-x64/lib/libasyncProfiler.so"
+
+      - name: Generate flamegraph PNGs
+        if: always()
+        run: |
+          bazel build //tools/flamegraph --config=remote-cache
+          FG="$(bazel info bazel-bin)/tools/flamegraph/flamegraph"
+          SHORT_SHA="${GITHUB_SHA:0:9}"
+          [ -f kmp/build/reports/graph-load-alloc.collapsed ] && "$FG" --width 1800 --title "Alloc flamegraph (${SHORT_SHA})" \
+            --colors mem --output "$PWD/flamegraph-alloc.svg" "$PWD/kmp/build/reports/graph-load-alloc.collapsed" \
+            && rsvg-convert -w 1800 flamegraph-alloc.svg -o flamegraph-alloc.png
+          [ -f kmp/build/reports/graph-load-cpu.collapsed ] && "$FG" --width 1800 --title "CPU flamegraph (${SHORT_SHA})" \
+            --colors java --output "$PWD/flamegraph-cpu.svg" "$PWD/kmp/build/reports/graph-load-cpu.collapsed" \
+            && rsvg-convert -w 1800 flamegraph-cpu.svg -o flamegraph-cpu.png
+          ls -l flamegraph-*.png
+
+      # The Gradle job's history file is the reference: same top-level keys, same queryStats/hotspot shapes.
+      - name: Check summary schema against committed history
+        run: |
+          python3 - <<'PY'
+          import glob, json, subprocess
+          new = max(glob.glob("benchmarks/history/*.json"))
+          tracked = set(subprocess.check_output(["git", "ls-files", "benchmarks/history"], text=True).split())
+          untracked = [f for f in glob.glob("benchmarks/history/*.json") if f not in tracked]
+          assert untracked, "bazel run wrote no new history file"
+          head = json.load(open(max(untracked)))
+          ref = json.load(open(max(tracked)))
+          print("bazel keys:", sorted(head)); print("ref keys:   ", sorted(ref))
+          missing = set(ref) - set(head)
+          assert not missing, f"missing keys vs committed history: {sorted(missing)}"
+          for k in ("queryStats", "allocHotspots", "cpuHotspots"):
+              if ref.get(k) and head.get(k):
+                  assert set(ref[k][0]) == set(head[k][0]), (k, ref[k][0], head[k][0])
+          PY
+
+      - name: Upload profiling data
+        uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: profiling-data-bazel-${{ github.sha }}
+          path: |
+            flamegraph-alloc.png
+            flamegraph-cpu.png
+            kmp/build/reports/graph-load-alloc.collapsed
+            kmp/build/reports/graph-load-cpu.collapsed
+            kmp/build/reports/flamegraph.html
+            kmp/build/reports/benchmark-query-stats.json
+            kmp/build/reports/graph-load-wall.jfr
+            kmp/build/reports/graph-load.jfr
+            benchmarks/history/*.json
+          retention-days: 30
+
   benchmark:
     name: Load Benchmark
     runs-on: ubuntu-latest

@@ -1,6 +1,18 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary")
+
 # Configured by every Gradle run, so an input of //kmp:web_dist_gradle.
 filegroup(
     name = "web_build_files",
     srcs = ["build.gradle.kts"],
     visibility = ["//kmp:__pkg__"],
+)
+
+# bazel run //tools/flamegraph -- --width 1800 --title T --colors mem --output out.svg in.collapsed
+# (paths must be absolute: bazel run starts in the runfiles tree). Same CLI as the Gradle :tools:flamegraph:run task.
+kt_jvm_binary(
+    name = "flamegraph",
+    srcs = ["src/main/kotlin/Flamegraph.kt"],
+    main_class = "FlamegraphKt",
+    visibility = ["//visibility:public"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
 )

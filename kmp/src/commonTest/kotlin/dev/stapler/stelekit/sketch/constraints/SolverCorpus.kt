@@ -13,7 +13,7 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /** The Spike 0.1.2 generator on the production equations: 40 chained lines, exactly 100 constraints, start perturbed by +/-0.4. */
-internal object SolverCorpus {
+object SolverCorpus {
     class Case(val problem: ConstraintProblem, val start: DoubleArray, val truth: DoubleArray)
 
     const val CONSTRAINTS = 100

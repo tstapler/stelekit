@@ -234,6 +234,35 @@ jobs:
       - name: Run SketchEngineBenchmark
         run: ./gradlew :kmp:jvmTest --tests "dev.stapler.stelekit.sketch.v2.SketchEngineBenchmark" --no-daemon --build-cache -i
 
+  # Bazel port of the job above, run in parallel until its verdicts are shown to match (then the Gradle job goes).
+  sketch-engine-budgets-bazel:
+    name: Sketch engine budgets (Bazel)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      # Wall-clock gate: --cache_test_results=no so a cached pass is never reported as a measurement.
+      - name: Run SketchEngineBenchmark
+        run: |
+          set -o pipefail
+          bazel test //kmp/src/jvmTest/kotlin:sketch_engine_budgets --config=remote-cache \
+            --cache_test_results=no --test_output=all 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/sketch-budgets.log"
+          grep -c '^SKETCH-BENCH ' "$RUNNER_TEMP/sketch-budgets.log"
+
   # ── Change-scoped quality gate: incremental coverage + mutation ──────────
   # Runs only the tests tied to the PR's changed files (see kmp/build.gradle.kts) under JaCoCo:
   # the Bazel suite has no coverage, and full Gradle jvmTest hangs on 2-core runners.
