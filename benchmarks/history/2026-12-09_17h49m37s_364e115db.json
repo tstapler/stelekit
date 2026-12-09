@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-12-09 17:49:37 UTC",
+  "gitSha": "364e115db",
+  "branch": "main",
+  "graphConfig": "xlarge",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 0,
+  "phase2Ms": 0,
+  "phase3Ms": 1,
+  "totalMs": 2,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 33,
+  "jankLoadP50Ms": -1,
+  "jankLoadP95Ms": -1,
+  "jankFactor": -0.03,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 955,
+      "pct": 33.7
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 173,
+      "pct": 6.1
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 163,
+      "pct": 5.8
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 148,
+      "pct": 5.2
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 139,
+      "pct": 4.9
+    },
+    {
+      "frame": "java.nio.DirectByteBuffer_[k]",
+      "samples": 58,
+      "pct": 2.0
+    },
+    {
+      "frame": "dev.stapler.stelekit.parsing.lexer.Token_[k]",
+      "samples": 52,
+      "pct": 1.8
+    },
+    {
+      "frame": "java.util.regex.Matcher_[k]",
+      "samples": 49,
+      "pct": 1.7
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 47,
+      "pct": 1.7
+    },
+    {
+      "frame": "char[]_[k]",
+      "samples": 47,
+      "pct": 1.7
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 16650,
+      "pct": 96.3
+    },
+    {
+      "frame": "/tmp/sqlite-3.51.3.0-f911caa2-b502-45b9-a077-da01890336c4-libsqlitejdbc.so",
+      "samples": 247,
+      "pct": 1.4
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 52,
+      "pct": 0.3
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 52,
+      "pct": 0.3
+    },
+    {
+      "frame": "munmap",
+      "samples": 18,
+      "pct": 0.1
+    },
+    {
+      "frame": "prctl",
+      "samples": 16,
+      "pct": 0.1
+    },
+    {
+      "frame": "syscall",
+      "samples": 15,
+      "pct": 0.1
+    },
+    {
+      "frame": "__mprotect",
+      "samples": 9,
+      "pct": 0.1
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 6,
+      "pct": 0.0
+    },
+    {
+      "frame": "itable stub",
+      "samples": 5,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": []
+}
