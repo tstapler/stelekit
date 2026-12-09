@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Incremental coverage over the lines changed vs a base ref, with the tests run by Bazel.
 
 Bazel counterpart of Gradle's `:kmp:diffCoverage` (kmp/build.gradle.kts): picks the test targets that
