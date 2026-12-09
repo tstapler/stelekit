@@ -796,7 +796,7 @@ jobs:
       - name: Publish the formula and cask to the central Homebrew tap
         if: steps.formula.outputs.skip == 'false' && steps.tap-gate.outputs.enabled == 'true'
         continue-on-error: true
-        uses: tstapler/gha-actions/publish-homebrew-formula@6676d174fa2416de1317846dea21d4b024ca81b6 # gha-actions main, includes publish-homebrew-formula (#2)
+        uses: tstapler/gha-actions/publish-homebrew-formula@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
         with:
           client-id: ${{ vars.HOMEBREW_TAP_APP_CLIENT_ID }}
           private-key: ${{ secrets.HOMEBREW_TAP_APP_PRIVATE_KEY }}
