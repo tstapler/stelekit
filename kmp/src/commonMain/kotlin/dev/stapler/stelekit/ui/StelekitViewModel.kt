@@ -846,7 +846,7 @@ class StelekitViewModel(
 
     /** Loads the current graph if the constructor deferred it ([StelekitViewModelDependencies.graphLoadDeferred]). */
     fun loadGraphOnceUnlocked() {
-        if (loadStarted) return
+        if (loadStarted || !_uiState.value.onboardingCompleted) return
         _uiState.value.currentGraphPath?.let { loadGraph(it) }
     }
 

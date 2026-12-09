@@ -27,6 +27,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import kotlin.test.Test
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
@@ -43,6 +46,7 @@ class GraphLoadDeferredUntilUnlockTest {
     }
 
     private class Loader : GraphLoaderPort {
+        val loads = java.util.concurrent.atomic.AtomicInteger()
         override fun setActivePageUuids(uuids: StateFlow<Set<String>>?) {}
         override fun setUnsavedPageUuids(uuids: StateFlow<Set<String>>?) {}
         override val externalFileChanges: SharedFlow<ExternalFileChange> = MutableSharedFlow()
@@ -55,7 +59,7 @@ class GraphLoadDeferredUntilUnlockTest {
             onProgress: (String) -> Unit,
             onPhase1Complete: () -> Unit,
             onFullyLoaded: () -> Unit,
-        ) {}
+        ) { loads.incrementAndGet() }
         override suspend fun indexRemainingPages(onProgress: (String) -> Unit) {}
         override suspend fun loadPageByName(pageName: PageName): Page? = null
         override suspend fun loadFullPage(pageUuid: String, force: Boolean) {}
@@ -76,13 +80,15 @@ class GraphLoadDeferredUntilUnlockTest {
             page.copy(sectionId = newSectionId).right()
     }
 
+    private val loader = Loader()
+
     private fun viewModel(deferred: Boolean) = StelekitViewModel(
         StelekitViewModelDependencies(
             fileSystem = FakeFileSystem(),
             pageRepository = InMemoryPageRepository(),
             blockRepository = InMemoryBlockRepository(),
             searchRepository = InMemorySearchRepository(),
-            graphLoader = Loader(),
+            graphLoader = loader,
             graphWriter = Writer(),
             platformSettings = Prefs(),
             initialGraphPathProvider = { "/vault-graph" },
@@ -91,22 +97,23 @@ class GraphLoadDeferredUntilUnlockTest {
         ),
     )
 
-    private fun loadingStarted(vm: StelekitViewModel) = vm.uiState.value.statusMessage.contains("Loading graph from")
+    private suspend fun loaded(): Boolean = withTimeoutOrNull(3_000) { while (loader.loads.get() == 0) yield(); true } ?: false
 
     @Test
-    fun aLockedVaultGraph_isNotLoadedByTheConstructor() {
-        assertFalse(loadingStarted(viewModel(deferred = true)))
+    fun aLockedVaultGraph_isNotLoadedByTheConstructor() = runBlocking {
+        viewModel(deferred = true)
+        assertFalse(loaded(), "ciphertext was parsed before unlock")
     }
 
     @Test
-    fun anUnencryptedGraph_isStillLoadedByTheConstructor() {
-        assertTrue(loadingStarted(viewModel(deferred = false)))
+    fun anUnencryptedGraph_isStillLoadedByTheConstructor() = runBlocking {
+        viewModel(deferred = false)
+        assertTrue(loaded())
     }
 
     @Test
-    fun unlocking_loadsTheDeferredGraph() {
-        val vm = viewModel(deferred = true)
-        vm.loadGraphOnceUnlocked()
-        assertTrue(loadingStarted(vm))
+    fun unlocking_loadsTheDeferredGraph() = runBlocking {
+        viewModel(deferred = true).loadGraphOnceUnlocked()
+        assertTrue(loaded())
     }
 }

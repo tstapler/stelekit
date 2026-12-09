@@ -57,14 +57,12 @@ class AssetIndexingController(
     private val markerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
-        // A walk that ends (finished, or skipped because there is no assets/ folder) is a clean stop;
-        // cancels end the marker explicitly. Left set, each launch would count as a crash and trip the breaker.
+        // Any state that is not a running walk is a clean stop (finished, skipped for want of an assets/ folder,
+        // or a failure the walk caught); ending is a no-op unless this owner began. The flow is conflated, so a
+        // fast walk may never show Counting here. A walk that throws is therefore no longer a breaker signal.
         markerScope.launch {
-            var walking = false
             indexService.progress.collect {
-                val running = it is AssetIndexProgress.Counting || it is AssetIndexProgress.Indexing
-                if (!running && walking) runMarker.end(MARKER_OWNER)
-                walking = running
+                if (it !is AssetIndexProgress.Counting && it !is AssetIndexProgress.Indexing) runMarker.end(MARKER_OWNER)
             }
         }
     }

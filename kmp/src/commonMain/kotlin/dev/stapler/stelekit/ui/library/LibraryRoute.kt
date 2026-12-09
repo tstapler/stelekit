@@ -80,7 +80,9 @@ fun libraryAssetDeleter(
     fileSystem: dev.stapler.stelekit.platform.FileSystem? = null,
 ): suspend (String) -> arrow.core.Either<dev.stapler.stelekit.error.DomainError, Unit> = { id ->
     val uuid = dev.stapler.stelekit.asset.AssetUuid(id)
-    val path = if (fileSystem == null) null else assets.getAssetByUuid(uuid).first().getOrNull()?.filePath
+    // Only files the scanner indexed under the graph's assets/ folder are ever deleted from disk.
+    val path = if (fileSystem == null) null else assets.getAssetByUuid(uuid).first().getOrNull()
+        ?.takeIf { it.relativePath.startsWith("../assets/") && ".." !in it.filePath.split('/') }?.filePath
     val stuck = path != null && fileSystem != null &&
         withContext(dev.stapler.stelekit.coroutines.PlatformDispatcher.IO) { fileSystem.fileExists(path) && !fileSystem.deleteFile(path) }
     if (stuck) {
