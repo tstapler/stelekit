@@ -165,447 +165,454 @@ internal fun ScreenRouter(
     var previousHistoryIndex by remember { mutableStateOf(appState.historyIndex) }
     val isBack = appState.historyIndex < previousHistoryIndex
 
-    AnimatedContent(
-        targetState = screen,
-        transitionSpec = {
-            if (isBack) {
-                // Back: enter from left; suppress exit (predictive back handles the visual)
-                (slideInHorizontally(tween(300)) { -it / 4 } + fadeIn(tween(300))) togetherWith
-                        fadeOut(tween(1)) // near-instant exit — system back gesture owns the animation
-            } else {
-                // Forward: enter from right, exit to left
-                (slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300))) togetherWith
-                        (slideOutHorizontally(tween(300)) { -it / 4 } + fadeOut(tween(300)))
-            }
-        },
-        label = "screen-transition"
-    ) { currentScreen ->
-        // Update direction tracking after composition (must be in SideEffect, not inline assignment)
-        SideEffect { previousHistoryIndex = appState.historyIndex }
+    // The Library, asset detail and annotation editor load `../assets/...` images; without this the image loader
+    // has no asset mapper and every tile fails to open the file. Journal and page views provide it for themselves.
+    androidx.compose.runtime.CompositionLocalProvider(
+        dev.stapler.stelekit.ui.components.LocalNotesPath provides appState.currentGraphPath.orEmpty().ifEmpty { null }
+            ?.let { dev.stapler.stelekit.model.EffectiveNotesPath(it) },
+    ) {
+        AnimatedContent(
+            targetState = screen,
+            transitionSpec = {
+                if (isBack) {
+                    // Back: enter from left; suppress exit (predictive back handles the visual)
+                    (slideInHorizontally(tween(300)) { -it / 4 } + fadeIn(tween(300))) togetherWith
+                            fadeOut(tween(1)) // near-instant exit — system back gesture owns the animation
+                } else {
+                    // Forward: enter from right, exit to left
+                    (slideInHorizontally(tween(300)) { it / 4 } + fadeIn(tween(300))) togetherWith
+                            (slideOutHorizontally(tween(300)) { -it / 4 } + fadeOut(tween(300)))
+                }
+            },
+            label = "screen-transition"
+        ) { currentScreen ->
+            // Update direction tracking after composition (must be in SideEffect, not inline assignment)
+            SideEffect { previousHistoryIndex = appState.historyIndex }
 
-        when (currentScreen) {
-            is Screen.PageView -> PageView(
-                page = currentScreen.page,
-                blockRepository = repos.blockRepository,
-                pageRepository = repos.pageRepository,
-                blockStateManager = blockStateManager,
-                currentGraphPath = appState.currentGraphPath.orEmpty(),
-                onToggleFavorite = { viewModel.toggleFavorite(it) },
-                onRefresh = { viewModel.refreshCurrentPage() },
-                onLinkClick = { viewModel.navigateToPageByName(it) },
-                viewModel = viewModel,
-                searchViewModel = searchViewModel,
-                writeActor = repos.writeActor,
-                isDebugMode = appState.isDebugMode,
-                isLeftHanded = appState.isLeftHanded,
-                capabilities = capabilities,
-                onReloadFromDisk = { viewModel.reloadCurrentPageFromDisk() },
-                isExporting = appState.isExporting,
-                tagSuggestionViewModel = tagSuggestionViewModel,
-                currentManifest = appState.currentManifest,
-                onSectionBadgeClick = { viewModel.showSectionPicker(currentScreen.page) },
-                hasDiskConflictPending = appState.diskConflict != null,
-                qrTransferSettings = qrTransferSettings,
-            )
-            is Screen.Journals -> JournalsView(
-                viewModel = journalsViewModel,
-                isDebugMode = appState.isDebugMode,
-                onLinkClick = { viewModel.navigateToPageByName(it) },
-                graphPath = appState.currentGraphPath.orEmpty(),
-                searchViewModel = searchViewModel,
-                onSearchPages = { query -> viewModel.searchPages(query) },
-                suggestionMatcher = suggestionMatcher,
-                isLeftHanded = appState.isLeftHanded,
-                onOpenAnnotationEditor = { uuid -> viewModel.navigateToAnnotationEditor(uuid) },
-                capabilities = capabilities,
-                tagSuggestionViewModel = tagSuggestionViewModel,
-                currentGraphId = appState.currentGraphId,
-                conflictFilePaths = appState.pendingConflictFilePaths,
-                hasDiskConflictPending = appState.diskConflict != null,
-                onExportEntry = { page, blocks, formatId ->
-                    viewModel.exportScopeToClipboard(
-                        shareScope = dev.stapler.stelekit.ui.ShareScope.CurrentPage,
-                        page = page,
-                        allBlocks = blocks,
-                        selectedUuids = emptySet(),
-                        formatId = formatId,
-                    )
-                },
-            )
-            is Screen.Flashcards -> {
-                NavigationTracingEffect("Flashcards")
-                FlashcardsScreen(blockStateManager)
-            }
-            is Screen.AllPages -> {
-                // Reconcile against the full-graph snapshot whenever it's loaded: pages can be
-                // deleted/renamed via paths that don't run through the ViewModel (e.g. an
-                // external git pull/merge reconciled by GraphLoader), which would otherwise leave
-                // a stale key in pendingConflicts forever — see reconcilePendingConflicts().
-                val isLoading by allPagesViewModel.isLoading.collectAsState()
-                val livePaths by allPagesViewModel.allFilePaths.collectAsState()
-                LaunchedEffect(isLoading, livePaths) {
-                    if (!isLoading) viewModel.reconcilePendingConflicts(livePaths)
-                }
-                AllPagesScreen(
-                    viewModel = allPagesViewModel,
-                    onPageClick = { page -> viewModel.navigateTo(Screen.PageView(page)) },
-                    onBulkDelete = { uuids -> viewModel.bulkDeletePages(uuids) },
-                    conflictFilePaths = appState.pendingConflictFilePaths,
-                    conflictsOnly = currentScreen.conflictsOnly,
-                )
-            }
-            is Screen.LibraryStats -> LibraryStatsScreen(viewModel = libraryStatsViewModel)
-            is Screen.Notifications -> {
-                NavigationTracingEffect("Notifications")
-                NotificationHistory(notificationManager)
-            }
-            is Screen.BackgroundJobs -> {
-                NavigationTracingEffect("BackgroundJobs")
-                BackgroundJobsScreen(backgroundJobs)
-            }
-            is Screen.Logs -> {
-                NavigationTracingEffect("Logs")
-                LogDashboard(
-                    diagnostics = graphDiagnostics,
-                    initialFilter = currentScreen.initialFilter,
-                    taskRuns = taskRuns,
-                    redactionGraphNames = listOfNotNull(
-                        appState.currentGraphPath?.trimEnd('/', '\\')?.substringAfterLast('/')?.substringAfterLast('\\'),
-                    ),
-                    redactionPageNames = {
-                        repos.pageRepository.getPageNameEntries().first().getOrNull().orEmpty().map { it.name }
-                    },
-                )
-            }
-            is Screen.Console -> {
-                NavigationTracingEffect("Console")
-                ConsoleRoute(onClose = { if (!viewModel.goBack()) viewModel.navigateTo(Screen.Journals) })
-            }
-            is Screen.Performance -> {
-                NavigationTracingEffect("Performance")
-                PerformanceDashboard(
-                    ringBuffer = repos.ringBuffer,
-                    spanRepository = repos.spanRepository,
-                    perfExporter = repos.perfExporter,
-                    queryPlanRepository = repos.queryPlanRepository,
-                    queryStatsCollector = repos.queryStatsCollector,
-                    queryStatsRepository = repos.queryStatsRepository,
-                    perfSpans = perfSpans,
-                    perfHistograms = perfHistograms,
-                    perfQueryStats = perfQueryStats,
-                )
-            }
-            is Screen.GlobalUnlinkedReferences -> GlobalUnlinkedReferencesScreen(
-                pageRepository = repos.pageRepository,
-                blockRepository = repos.blockRepository,
-                writeActor = repos.writeActor,
-                graphPath = appState.currentGraphPath.orEmpty(),
-                suggestionMatcher = suggestionMatcher,
-                onNavigateTo = { viewModel.navigateTo(it) },
-            )
-            is Screen.Import -> {
-                val graphPath = appState.currentNotesPath ?: EffectiveNotesPath("")
-                val importViewModel = remember(graphPath) {
-                    dev.stapler.stelekit.ui.screens.ImportViewModel(
-                        pageRepository = repos.pageRepository,
-                        graphWriter = graphWriter,
-                        graphPath = graphPath,
-                        urlFetcher = urlFetcher,
-                        matcherFlow = viewModel.suggestionMatcher,
-                    )
-                }
-                DisposableEffect(importViewModel) {
-                    onDispose { importViewModel.close() }
-                }
-                // Story 3.2.4/S7 — decode-side equivalent of the QrEncodeScreen wiring in
-                // PageView.kt: "Import via camera" opens QrDecodeScreen in an overlay Dialog.
-                var showQrDecodeScreen by remember { mutableStateOf(false) }
-                val writeActor = repos.writeActor
-                dev.stapler.stelekit.ui.screens.ImportScreen(
-                    viewModel = importViewModel,
-                    onDismiss = {
-                        val savedName = importViewModel.state.value.savedPageName
-                        viewModel.goBack()
-                        if (savedName != null) {
-                            viewModel.navigateToPageByName(savedName)
-                        }
-                    },
+            when (currentScreen) {
+                is Screen.PageView -> PageView(
+                    page = currentScreen.page,
+                    blockRepository = repos.blockRepository,
+                    pageRepository = repos.pageRepository,
+                    blockStateManager = blockStateManager,
+                    currentGraphPath = appState.currentGraphPath.orEmpty(),
+                    onToggleFavorite = { viewModel.toggleFavorite(it) },
+                    onRefresh = { viewModel.refreshCurrentPage() },
+                    onLinkClick = { viewModel.navigateToPageByName(it) },
+                    viewModel = viewModel,
+                    searchViewModel = searchViewModel,
+                    writeActor = repos.writeActor,
+                    isDebugMode = appState.isDebugMode,
+                    isLeftHanded = appState.isLeftHanded,
+                    capabilities = capabilities,
+                    onReloadFromDisk = { viewModel.reloadCurrentPageFromDisk() },
+                    isExporting = appState.isExporting,
+                    tagSuggestionViewModel = tagSuggestionViewModel,
+                    currentManifest = appState.currentManifest,
+                    onSectionBadgeClick = { viewModel.showSectionPicker(currentScreen.page) },
+                    hasDiskConflictPending = appState.diskConflict != null,
                     qrTransferSettings = qrTransferSettings,
-                    onImportViaCamera = { showQrDecodeScreen = true },
                 )
-                // Split into two conditions (each under detekt's complexity threshold) rather than
-                // one 4-term && chain — local vals preserve Kotlin's smart-cast to non-null inside
-                // the inner block, which QrImportService/QrDecodeScreen below depend on.
-                if (showQrDecodeScreen) {
-                    val settings = qrTransferSettings
-                    val loader = graphLoader
-                    val actor = writeActor
-                    if (settings != null && loader != null && actor != null) {
-                        val qrDecodeViewModel = remember(graphPath) {
-                            QrDecodeViewModel(
-                                cameraFrameSource = SensorModule.cameraFrameSource,
-                                qrImportService = QrImportService(
-                                    graphLoader = loader,
-                                    pageRepository = repos.pageRepository,
-                                    writeActor = actor,
-                                ),
-                                settings = settings,
-                            )
-                        }
-                        DisposableEffect(qrDecodeViewModel) {
-                            onDispose { qrDecodeViewModel.close() }
-                        }
-                        Dialog(
-                            onDismissRequest = { showQrDecodeScreen = false },
-                            properties = DialogProperties(usePlatformDefaultWidth = false),
-                        ) {
-                            QrDecodeScreen(
-                                viewModel = qrDecodeViewModel,
-                                settings = settings,
-                                onDismiss = { showQrDecodeScreen = false },
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                is Screen.Journals -> JournalsView(
+                    viewModel = journalsViewModel,
+                    isDebugMode = appState.isDebugMode,
+                    onLinkClick = { viewModel.navigateToPageByName(it) },
+                    graphPath = appState.currentGraphPath.orEmpty(),
+                    searchViewModel = searchViewModel,
+                    onSearchPages = { query -> viewModel.searchPages(query) },
+                    suggestionMatcher = suggestionMatcher,
+                    isLeftHanded = appState.isLeftHanded,
+                    onOpenAnnotationEditor = { uuid -> viewModel.navigateToAnnotationEditor(uuid) },
+                    capabilities = capabilities,
+                    tagSuggestionViewModel = tagSuggestionViewModel,
+                    currentGraphId = appState.currentGraphId,
+                    conflictFilePaths = appState.pendingConflictFilePaths,
+                    hasDiskConflictPending = appState.diskConflict != null,
+                    onExportEntry = { page, blocks, formatId ->
+                        viewModel.exportScopeToClipboard(
+                            shareScope = dev.stapler.stelekit.ui.ShareScope.CurrentPage,
+                            page = page,
+                            allBlocks = blocks,
+                            selectedUuids = emptySet(),
+                            formatId = formatId,
+                        )
+                    },
+                )
+                is Screen.Flashcards -> {
+                    NavigationTracingEffect("Flashcards")
+                    FlashcardsScreen(blockStateManager)
+                }
+                is Screen.AllPages -> {
+                    // Reconcile against the full-graph snapshot whenever it's loaded: pages can be
+                    // deleted/renamed via paths that don't run through the ViewModel (e.g. an
+                    // external git pull/merge reconciled by GraphLoader), which would otherwise leave
+                    // a stale key in pendingConflicts forever — see reconcilePendingConflicts().
+                    val isLoading by allPagesViewModel.isLoading.collectAsState()
+                    val livePaths by allPagesViewModel.allFilePaths.collectAsState()
+                    LaunchedEffect(isLoading, livePaths) {
+                        if (!isLoading) viewModel.reconcilePendingConflicts(livePaths)
+                    }
+                    AllPagesScreen(
+                        viewModel = allPagesViewModel,
+                        onPageClick = { page -> viewModel.navigateTo(Screen.PageView(page)) },
+                        onBulkDelete = { uuids -> viewModel.bulkDeletePages(uuids) },
+                        conflictFilePaths = appState.pendingConflictFilePaths,
+                        conflictsOnly = currentScreen.conflictsOnly,
+                    )
+                }
+                is Screen.LibraryStats -> LibraryStatsScreen(viewModel = libraryStatsViewModel)
+                is Screen.Notifications -> {
+                    NavigationTracingEffect("Notifications")
+                    NotificationHistory(notificationManager)
+                }
+                is Screen.BackgroundJobs -> {
+                    NavigationTracingEffect("BackgroundJobs")
+                    BackgroundJobsScreen(backgroundJobs)
+                }
+                is Screen.Logs -> {
+                    NavigationTracingEffect("Logs")
+                    LogDashboard(
+                        diagnostics = graphDiagnostics,
+                        initialFilter = currentScreen.initialFilter,
+                        taskRuns = taskRuns,
+                        redactionGraphNames = listOfNotNull(
+                            appState.currentGraphPath?.trimEnd('/', '\\')?.substringAfterLast('/')?.substringAfterLast('\\'),
+                        ),
+                        redactionPageNames = {
+                            repos.pageRepository.getPageNameEntries().first().getOrNull().orEmpty().map { it.name }
+                        },
+                    )
+                }
+                is Screen.Console -> {
+                    NavigationTracingEffect("Console")
+                    ConsoleRoute(onClose = { if (!viewModel.goBack()) viewModel.navigateTo(Screen.Journals) })
+                }
+                is Screen.Performance -> {
+                    NavigationTracingEffect("Performance")
+                    PerformanceDashboard(
+                        ringBuffer = repos.ringBuffer,
+                        spanRepository = repos.spanRepository,
+                        perfExporter = repos.perfExporter,
+                        queryPlanRepository = repos.queryPlanRepository,
+                        queryStatsCollector = repos.queryStatsCollector,
+                        queryStatsRepository = repos.queryStatsRepository,
+                        perfSpans = perfSpans,
+                        perfHistograms = perfHistograms,
+                        perfQueryStats = perfQueryStats,
+                    )
+                }
+                is Screen.GlobalUnlinkedReferences -> GlobalUnlinkedReferencesScreen(
+                    pageRepository = repos.pageRepository,
+                    blockRepository = repos.blockRepository,
+                    writeActor = repos.writeActor,
+                    graphPath = appState.currentGraphPath.orEmpty(),
+                    suggestionMatcher = suggestionMatcher,
+                    onNavigateTo = { viewModel.navigateTo(it) },
+                )
+                is Screen.Import -> {
+                    val graphPath = appState.currentNotesPath ?: EffectiveNotesPath("")
+                    val importViewModel = remember(graphPath) {
+                        dev.stapler.stelekit.ui.screens.ImportViewModel(
+                            pageRepository = repos.pageRepository,
+                            graphWriter = graphWriter,
+                            graphPath = graphPath,
+                            urlFetcher = urlFetcher,
+                            matcherFlow = viewModel.suggestionMatcher,
+                        )
+                    }
+                    DisposableEffect(importViewModel) {
+                        onDispose { importViewModel.close() }
+                    }
+                    // Story 3.2.4/S7 — decode-side equivalent of the QrEncodeScreen wiring in
+                    // PageView.kt: "Import via camera" opens QrDecodeScreen in an overlay Dialog.
+                    var showQrDecodeScreen by remember { mutableStateOf(false) }
+                    val writeActor = repos.writeActor
+                    dev.stapler.stelekit.ui.screens.ImportScreen(
+                        viewModel = importViewModel,
+                        onDismiss = {
+                            val savedName = importViewModel.state.value.savedPageName
+                            viewModel.goBack()
+                            if (savedName != null) {
+                                viewModel.navigateToPageByName(savedName)
+                            }
+                        },
+                        qrTransferSettings = qrTransferSettings,
+                        onImportViaCamera = { showQrDecodeScreen = true },
+                    )
+                    // Split into two conditions (each under detekt's complexity threshold) rather than
+                    // one 4-term && chain — local vals preserve Kotlin's smart-cast to non-null inside
+                    // the inner block, which QrImportService/QrDecodeScreen below depend on.
+                    if (showQrDecodeScreen) {
+                        val settings = qrTransferSettings
+                        val loader = graphLoader
+                        val actor = writeActor
+                        if (settings != null && loader != null && actor != null) {
+                            val qrDecodeViewModel = remember(graphPath) {
+                                QrDecodeViewModel(
+                                    cameraFrameSource = SensorModule.cameraFrameSource,
+                                    qrImportService = QrImportService(
+                                        graphLoader = loader,
+                                        pageRepository = repos.pageRepository,
+                                        writeActor = actor,
+                                    ),
+                                    settings = settings,
+                                )
+                            }
+                            DisposableEffect(qrDecodeViewModel) {
+                                onDispose { qrDecodeViewModel.close() }
+                            }
+                            Dialog(
+                                onDismissRequest = { showQrDecodeScreen = false },
+                                properties = DialogProperties(usePlatformDefaultWidth = false),
+                            ) {
+                                QrDecodeScreen(
+                                    viewModel = qrDecodeViewModel,
+                                    settings = settings,
+                                    onDismiss = { showQrDecodeScreen = false },
+                                    modifier = Modifier.fillMaxSize(),
+                                )
+                            }
                         }
                     }
                 }
-            }
-            is Screen.VaultUnlock -> {
-                // Vault unlock is handled by the outer StelekitApp scaffold — no-op here
-            }
+                is Screen.VaultUnlock -> {
+                    // Vault unlock is handled by the outer StelekitApp scaffold — no-op here
+                }
 
-            is Screen.Library, is Screen.Gallery, is Screen.AssetBrowser -> {
-                NavigationTracingEffect("Library")
-                val libraryOnboarding by viewModel.libraryOnboarding.collectAsState()
-                val libraryClipboard = LocalClipboardManager.current
-                LibraryRoute(
-                    session = librarySession,
-                    screen = LegacyScreenAlias.resolve(currentScreen) as Screen.Library,
-                    onboarding = libraryOnboarding,
-                    onOpenAnnotationEditor = { uuid -> viewModel.navigateToAnnotationEditor(uuid) },
-                    onOpenAsset = { uuid -> viewModel.navigateTo(Screen.AssetDetail(dev.stapler.stelekit.asset.AssetUuid(uuid))) },
-                    onLibraryOpen = {
-                        viewModel.onLibraryOpened()
-                        assetPlugins?.indexing?.rescan()
-                    },
-                    onDismissTip = { viewModel.dismissLibraryTip() },
-                    onDismissNotice = { viewModel.dismissUpgradeNotice() },
-                    onAddPhoto = onImportImage,
-                    onCopyLink = { link -> libraryClipboard.setText(AnnotatedString(link)) },
-                    onAnnotate = { item ->
-                        ExistingImageAnnotationOpener(
+                is Screen.Library, is Screen.Gallery, is Screen.AssetBrowser -> {
+                    NavigationTracingEffect("Library")
+                    val libraryOnboarding by viewModel.libraryOnboarding.collectAsState()
+                    val libraryClipboard = LocalClipboardManager.current
+                    LibraryRoute(
+                        session = librarySession,
+                        screen = LegacyScreenAlias.resolve(currentScreen) as Screen.Library,
+                        onboarding = libraryOnboarding,
+                        onOpenAnnotationEditor = { uuid -> viewModel.navigateToAnnotationEditor(uuid) },
+                        onOpenAsset = { uuid -> viewModel.navigateTo(Screen.AssetDetail(dev.stapler.stelekit.asset.AssetUuid(uuid))) },
+                        onLibraryOpen = {
+                            viewModel.onLibraryOpened()
+                            assetPlugins?.indexing?.rescan()
+                        },
+                        onDismissTip = { viewModel.dismissLibraryTip() },
+                        onDismissNotice = { viewModel.dismissUpgradeNotice() },
+                        onAddPhoto = onImportImage,
+                        onCopyLink = { link -> libraryClipboard.setText(AnnotatedString(link)) },
+                        onAnnotate = { item ->
+                            ExistingImageAnnotationOpener(
+                                imageAnnotationRepository = repos.imageAnnotationRepository,
+                                blockRepository = repos.blockRepository,
+                                writeActor = repos.writeActor,
+                                graphPath = appState.currentGraphPath.orEmpty(),
+                                defaultUnit = { platformSettings.defaultMeasurementUnit() },
+                                fileExists = { path -> fileSystem?.fileExists(path) ?: true },
+                            ).openLibraryImage(item.pageUuids.firstOrNull(), item.filePath)
+                        },
+                    )
+                }
+
+                is Screen.Sketch -> if (viewModel.homeSketchEnabledState.collectAsState().value) {
+                    NavigationTracingEffect("Sketch")
+                    if (currentScreen.projectUuid == null && platformSettings != null) {
+                        val graphId = appState.currentGraphId.orEmpty()
+                        val notesPath = appState.currentNotesPath
+                        val projectListViewModel = remember(repos, graphId) {
+                            val wiring = dev.stapler.stelekit.ui.sketch.drawingWiringFor(
+                                repos.sketchRepositories, { dev.stapler.stelekit.asset.AssetIndexService(repos.assetRepository) },
+                                fileSystem, notesPath, repos.writeActor,
+                            )
+                            dev.stapler.stelekit.ui.sketch.projectListViewModelFor(
+                                repos.sketchRepositories, repos.writeActor, graphId, platformSettings,
+                                graphLoader?.let { loader ->
+                                    dev.stapler.stelekit.projectbridge.SourceBindingService(
+                                        repos.sketchRepositories, repos.pageRepository, loader::readPageText,
+                                        { op -> repos.writeActor?.execute(op = op) ?: op() },
+                                        dev.stapler.stelekit.projectbridge.LocalBindingTable(platformSettings),
+                                    )
+                                },
+                                fileSystem?.let { fs ->
+                                    dev.stapler.stelekit.ui.sketch.YamlPickerAction(
+                                        dev.stapler.stelekit.projectbridge.YamlSnapshotImporter(
+                                            repos.sketchRepositories, viewModel::projectSidecarStore,
+                                            { op -> repos.writeActor?.execute(op = op) ?: op() },
+                                        ),
+                                        repos.sketchRepositories,
+                                    ) { fs.pickFileAsync()?.let { path -> fs.readFileSuspend(path) } }
+                                },
+                                wiring?.action,
+                                wiring?.sheets,
+                                dev.stapler.stelekit.sketch.StandaloneSketchService(
+                                    repos.sketchRepositories.projects,
+                                    { op -> repos.writeActor?.execute(op = op) ?: op() },
+                                    dev.stapler.stelekit.ui.sketch.sketchExporterFor(fileSystem, appState.currentGraphPath.orEmpty()),
+                                    { kotlin.time.Clock.System.now().toEpochMilliseconds() },
+                                ),
+                                deleter = dev.stapler.stelekit.sketch.SketchDeleteService(
+                                    repos.sketchRepositories.projects,
+                                    viewModel::projectSidecarStore,
+                                    { op -> repos.writeActor?.execute(op = op) ?: op() },
+                                    viewModel.sidecarSlugLock() ?: dev.stapler.stelekit.projectbridge.SidecarSlugLock(),
+                                ),
+                            )
+                        }
+                        dev.stapler.stelekit.ui.sketch.ProjectListScreen(
+                            projectListViewModel,
+                            onOpenProject = { viewModel.navigateTo(Screen.Sketch(it)) },
+                            sketchCopy = viewModel.sketchCopyHost(),
+                            registryEditor = {
+                                dev.stapler.stelekit.ui.sketch.RegistryEditorViewModel(
+                                    repos.sketchRepositories.projects,
+                                    { op -> repos.writeActor?.execute(op = op) ?: op() },
+                                    { viewModel.projectSidecarStore()?.let { dev.stapler.stelekit.projectbridge.readYamlSnapshot(repos.sketchRepositories, it) } },
+                                )
+                            },
+                        )
+                    } else {
+                        val graphPath = appState.currentGraphPath.orEmpty()
+                        val sketchExporter = remember(fileSystem, graphPath) {
+                            dev.stapler.stelekit.ui.sketch.sketchExporterFor(fileSystem, graphPath)
+                        }
+                        val previewLoader = dev.stapler.stelekit.ui.sketch.LocalSketchPreviewLoader.current
+                        val v2Deps = remember(repos, viewModel) { viewModel.v2EditorDeps(repos.sketchRepositories, repos.writeActor) }
+                        val legacyFlush = remember { dev.stapler.stelekit.ui.sketch.v2.LegacyFlushHandle() }
+                        dev.stapler.stelekit.ui.sketch.v2.SketchEditorV2Route(
+                            deps = v2Deps,
+                            projectUuid = currentScreen.projectUuid?.let { dev.stapler.stelekit.model.ProjectUuid(it) },
+                            onBack = { viewModel.goBack() },
+                            legacyFlush = legacyFlush,
+                        ) {
+                            val sketchViewModel = remember(currentScreen.projectUuid, sketchExporter, previewLoader) {
+                                dev.stapler.stelekit.ui.sketch.sketchViewModelFor(
+                                    repos.sketchRepositories, repos.writeActor, currentScreen.projectUuid,
+                                    onSaved = sketchExporter?.let { exporter -> { doc, slug -> exporter.exportPreview(doc, slug) } },
+                                    onPersisted = previewLoader?.let { loader -> { slug -> loader.notifySaved(slug) } },
+                                    leases = viewModel.sheetLeaseRegistry(),
+                                    v2Probe = viewModel.projectSidecarStore()?.let { dev.stapler.stelekit.projectbridge.SheetFileSchemaProbe(it) },
+                                )
+                            }
+                            SideEffect { legacyFlush.flush = { sketchViewModel.flush() } }
+                            dev.stapler.stelekit.ui.sketch.SketchScreen(viewModel = sketchViewModel, onNavigateBack = { viewModel.goBack() }, exporter = sketchExporter)
+                        }
+                    }
+                }
+
+                is Screen.DriveBrowser -> {
+                    NavigationTracingEffect("DriveBrowser")
+                    DriveBrowserRoute(google = google, onNavigateBack = { viewModel.goBack() })
+                }
+
+                is Screen.AssetDetail -> {
+                    NavigationTracingEffect("AssetDetail")
+                    val assetDetailViewModel = remember(currentScreen.assetUuid, assetMover) {
+                        dev.stapler.stelekit.ui.assets.AssetDetailViewModel(
+                            assetRepository = repos.assetRepository,
+                            assetUuid = currentScreen.assetUuid,
                             imageAnnotationRepository = repos.imageAnnotationRepository,
                             blockRepository = repos.blockRepository,
                             writeActor = repos.writeActor,
                             graphPath = appState.currentGraphPath.orEmpty(),
+                            mover = assetMover,
                             defaultUnit = { platformSettings.defaultMeasurementUnit() },
-                            fileExists = { path -> fileSystem?.fileExists(path) ?: true },
-                        ).openLibraryImage(item.pageUuids.firstOrNull(), item.filePath)
-                    },
-                )
-            }
-
-            is Screen.Sketch -> if (viewModel.homeSketchEnabledState.collectAsState().value) {
-                NavigationTracingEffect("Sketch")
-                if (currentScreen.projectUuid == null && platformSettings != null) {
-                    val graphId = appState.currentGraphId.orEmpty()
-                    val notesPath = appState.currentNotesPath
-                    val projectListViewModel = remember(repos, graphId) {
-                        val wiring = dev.stapler.stelekit.ui.sketch.drawingWiringFor(
-                            repos.sketchRepositories, { dev.stapler.stelekit.asset.AssetIndexService(repos.assetRepository) },
-                            fileSystem, notesPath, repos.writeActor,
-                        )
-                        dev.stapler.stelekit.ui.sketch.projectListViewModelFor(
-                            repos.sketchRepositories, repos.writeActor, graphId, platformSettings,
-                            graphLoader?.let { loader ->
-                                dev.stapler.stelekit.projectbridge.SourceBindingService(
-                                    repos.sketchRepositories, repos.pageRepository, loader::readPageText,
-                                    { op -> repos.writeActor?.execute(op = op) ?: op() },
-                                    dev.stapler.stelekit.projectbridge.LocalBindingTable(platformSettings),
-                                )
-                            },
-                            fileSystem?.let { fs ->
-                                dev.stapler.stelekit.ui.sketch.YamlPickerAction(
-                                    dev.stapler.stelekit.projectbridge.YamlSnapshotImporter(
-                                        repos.sketchRepositories, viewModel::projectSidecarStore,
-                                        { op -> repos.writeActor?.execute(op = op) ?: op() },
-                                    ),
-                                    repos.sketchRepositories,
-                                ) { fs.pickFileAsync()?.let { path -> fs.readFileSuspend(path) } }
-                            },
-                            wiring?.action,
-                            wiring?.sheets,
-                            dev.stapler.stelekit.sketch.StandaloneSketchService(
-                                repos.sketchRepositories.projects,
-                                { op -> repos.writeActor?.execute(op = op) ?: op() },
-                                dev.stapler.stelekit.ui.sketch.sketchExporterFor(fileSystem, appState.currentGraphPath.orEmpty()),
-                                { kotlin.time.Clock.System.now().toEpochMilliseconds() },
-                            ),
-                            deleter = dev.stapler.stelekit.sketch.SketchDeleteService(
-                                repos.sketchRepositories.projects,
-                                viewModel::projectSidecarStore,
-                                { op -> repos.writeActor?.execute(op = op) ?: op() },
-                                viewModel.sidecarSlugLock() ?: dev.stapler.stelekit.projectbridge.SidecarSlugLock(),
-                            ),
                         )
                     }
-                    dev.stapler.stelekit.ui.sketch.ProjectListScreen(
-                        projectListViewModel,
-                        onOpenProject = { viewModel.navigateTo(Screen.Sketch(it)) },
-                        sketchCopy = viewModel.sketchCopyHost(),
-                        registryEditor = {
-                            dev.stapler.stelekit.ui.sketch.RegistryEditorViewModel(
-                                repos.sketchRepositories.projects,
-                                { op -> repos.writeActor?.execute(op = op) ?: op() },
-                                { viewModel.projectSidecarStore()?.let { dev.stapler.stelekit.projectbridge.readYamlSnapshot(repos.sketchRepositories, it) } },
-                            )
-                        },
-                    )
-                } else {
-                    val graphPath = appState.currentGraphPath.orEmpty()
-                    val sketchExporter = remember(fileSystem, graphPath) {
-                        dev.stapler.stelekit.ui.sketch.sketchExporterFor(fileSystem, graphPath)
-                    }
-                    val previewLoader = dev.stapler.stelekit.ui.sketch.LocalSketchPreviewLoader.current
-                    val v2Deps = remember(repos, viewModel) { viewModel.v2EditorDeps(repos.sketchRepositories, repos.writeActor) }
-                    val legacyFlush = remember { dev.stapler.stelekit.ui.sketch.v2.LegacyFlushHandle() }
-                    dev.stapler.stelekit.ui.sketch.v2.SketchEditorV2Route(
-                        deps = v2Deps,
-                        projectUuid = currentScreen.projectUuid?.let { dev.stapler.stelekit.model.ProjectUuid(it) },
-                        onBack = { viewModel.goBack() },
-                        legacyFlush = legacyFlush,
-                    ) {
-                        val sketchViewModel = remember(currentScreen.projectUuid, sketchExporter, previewLoader) {
-                            dev.stapler.stelekit.ui.sketch.sketchViewModelFor(
-                                repos.sketchRepositories, repos.writeActor, currentScreen.projectUuid,
-                                onSaved = sketchExporter?.let { exporter -> { doc, slug -> exporter.exportPreview(doc, slug) } },
-                                onPersisted = previewLoader?.let { loader -> { slug -> loader.notifySaved(slug) } },
-                                leases = viewModel.sheetLeaseRegistry(),
-                                v2Probe = viewModel.projectSidecarStore()?.let { dev.stapler.stelekit.projectbridge.SheetFileSchemaProbe(it) },
-                            )
-                        }
-                        SideEffect { legacyFlush.flush = { sketchViewModel.flush() } }
-                        dev.stapler.stelekit.ui.sketch.SketchScreen(viewModel = sketchViewModel, onNavigateBack = { viewModel.goBack() }, exporter = sketchExporter)
-                    }
-                }
-            }
-
-            is Screen.DriveBrowser -> {
-                NavigationTracingEffect("DriveBrowser")
-                DriveBrowserRoute(google = google, onNavigateBack = { viewModel.goBack() })
-            }
-
-            is Screen.AssetDetail -> {
-                NavigationTracingEffect("AssetDetail")
-                val assetDetailViewModel = remember(currentScreen.assetUuid, assetMover) {
-                    dev.stapler.stelekit.ui.assets.AssetDetailViewModel(
-                        assetRepository = repos.assetRepository,
-                        assetUuid = currentScreen.assetUuid,
-                        imageAnnotationRepository = repos.imageAnnotationRepository,
-                        blockRepository = repos.blockRepository,
-                        writeActor = repos.writeActor,
-                        graphPath = appState.currentGraphPath.orEmpty(),
-                        mover = assetMover,
-                        defaultUnit = { platformSettings.defaultMeasurementUnit() },
-                    )
-                }
-                val annotateScope = rememberCoroutineScope()
-                dev.stapler.stelekit.ui.assets.AssetDetailScreen(
-                    viewModel = assetDetailViewModel,
-                    onNavigateBack = { viewModel.goBack() },
-                    onNavigateToPage = { pageUuid -> viewModel.navigateToPageByUuid(pageUuid) },
-                    onAnnotate = { asset ->
-                        annotateScope.launch {
-                            assetDetailViewModel.resolveOrCreateAnnotation(asset)?.let { annotationUuid ->
-                                viewModel.navigateToAnnotationEditor(annotationUuid, asset.pageUuids.firstOrNull())
-                            }
-                        }
-                    },
-                )
-            }
-
-            is Screen.AnnotationEditor -> {
-                NavigationTracingEffect("AnnotationEditor")
-                val imageAnnotationUuid = currentScreen.imageAnnotationUuid
-                val annotationEditorViewModel = remember(imageAnnotationUuid) {
-                    AnnotationEditorViewModel(
-                        measurementRepository = repos.measurementAnnotationRepository,
-                        imageAnnotationRepository = repos.imageAnnotationRepository,
-                        settings = platformSettings,
-                    )
-                }
-                DisposableEffect(annotationEditorViewModel) {
-                    onDispose { annotationEditorViewModel.close() }
-                }
-                DisposableEffect(annotationEditorViewModel, editorDiagnosticsSink) {
-                    editorDiagnosticsSink?.start(annotationEditorViewModel.diagnosticsSource)
-                    onDispose { editorDiagnosticsSink?.stop() }
-                }
-                // depth-model-download-stall: safe cast — only Android's OnnxMonocularDepthEstimator
-                // implements DownloadableDepthModel (ADR-002); NoOp/iOS estimators don't, so the
-                // depth-estimation panel simply doesn't render there.
-                val downloadableDepthModel = SensorModule.monocularDepthEstimator as?
-                    dev.stapler.stelekit.platform.ml.DownloadableDepthModel
-                LaunchedEffect(downloadableDepthModel) {
-                    downloadableDepthModel?.modelState?.collect { uiState ->
-                        annotationEditorViewModel.updateDepthModelUiState(uiState)
-                    }
-                }
-                val depthModelScope = rememberCoroutineScope()
-                // Collect the annotation reactively; initialize the viewModel once on first non-null load.
-                var initialized by remember(imageAnnotationUuid) { mutableStateOf(false) }
-                var resolvedAnnotation by remember(imageAnnotationUuid) {
-                    mutableStateOf<dev.stapler.stelekit.model.ImageAnnotation?>(null)
-                }
-                LaunchedEffect(imageAnnotationUuid) {
-                    repos.imageAnnotationRepository.getImageAnnotationByUuid(imageAnnotationUuid.value)
-                        .collect { either ->
-                            either.onRight { annotation ->
-                                resolvedAnnotation = annotation
-                                if (!initialized && annotation != null) {
-                                    initialized = true
-                                    annotationEditorViewModel.initialize(annotation)
-                                    // The DB row has no lens record; the sidecar does (Task 3.9c).
-                                    annotationEditorViewModel.setLensRecord(
-                                        fileSystem?.let { dev.stapler.stelekit.db.sidecar.ImageSidecarManager(it).lensRecordFor(annotation) },
-                                    )
+                    val annotateScope = rememberCoroutineScope()
+                    dev.stapler.stelekit.ui.assets.AssetDetailScreen(
+                        viewModel = assetDetailViewModel,
+                        onNavigateBack = { viewModel.goBack() },
+                        onNavigateToPage = { pageUuid -> viewModel.navigateToPageByUuid(pageUuid) },
+                        onAnnotate = { asset ->
+                            annotateScope.launch {
+                                assetDetailViewModel.resolveOrCreateAnnotation(asset)?.let { annotationUuid ->
+                                    viewModel.navigateToAnnotationEditor(annotationUuid, asset.pageUuids.firstOrNull())
                                 }
                             }
-                        }
-                }
-                resolvedAnnotation?.let { annotation ->
-                    val driveExport = rememberGraphContentDriveExportActions(google, annotationEditorViewModel, annotation)
-                    AnnotationEditorScreen(
-                        viewModel = annotationEditorViewModel,
-                        imageAnnotation = annotation,
-                        platformSettings = platformSettings,
-                        onExportToDrive = driveExport?.onExport,
-                        driveExportState = driveExport?.state ?: dev.stapler.stelekit.ui.annotate.DriveExportUiState.Idle,
-                        onCancelDriveExport = driveExport?.onCancel,
-                        onOpenDriveLink = if (driveExport != null) ::openInBrowser else null,
-                        driveExportDisabledReason = driveExport?.disabledReason,
-                        onNavigateBack = {
-                            if (currentScreen.pageUuid != null) {
-                                viewModel.navigateToPageByUuid(currentScreen.pageUuid)
-                            } else {
-                                viewModel.goBack()
-                            }
                         },
-                        onDownloadDepthModel = downloadableDepthModel?.let {
-                            { depthModelScope.launch { it.downloadModel() } }
-                        },
-                        onCancelDownloadDepthModel = downloadableDepthModel?.let {
-                            { it.cancelDownload() }
-                        },
-                        onDownloadDepthModelAnyway = downloadableDepthModel?.let {
-                            { depthModelScope.launch { it.downloadNowAnyway() } }
-                        },
-                        // Real depth estimation (running inference on a captured bitmap) is
-                        // unrelated to the download-stall bug this wiring exists for and needs its
-                        // own bitmap-sourcing work — left null so the panel shows "coming soon"
-                        // instead of a silently-dead button (see project_plans/
-                        // depth-model-download-stall/implementation/adversarial-review.md Blocker 3).
-                        onEstimateDepth = null,
                     )
+                }
+
+                is Screen.AnnotationEditor -> {
+                    NavigationTracingEffect("AnnotationEditor")
+                    val imageAnnotationUuid = currentScreen.imageAnnotationUuid
+                    val annotationEditorViewModel = remember(imageAnnotationUuid) {
+                        AnnotationEditorViewModel(
+                            measurementRepository = repos.measurementAnnotationRepository,
+                            imageAnnotationRepository = repos.imageAnnotationRepository,
+                            settings = platformSettings,
+                        )
+                    }
+                    DisposableEffect(annotationEditorViewModel) {
+                        onDispose { annotationEditorViewModel.close() }
+                    }
+                    DisposableEffect(annotationEditorViewModel, editorDiagnosticsSink) {
+                        editorDiagnosticsSink?.start(annotationEditorViewModel.diagnosticsSource)
+                        onDispose { editorDiagnosticsSink?.stop() }
+                    }
+                    // depth-model-download-stall: safe cast — only Android's OnnxMonocularDepthEstimator
+                    // implements DownloadableDepthModel (ADR-002); NoOp/iOS estimators don't, so the
+                    // depth-estimation panel simply doesn't render there.
+                    val downloadableDepthModel = SensorModule.monocularDepthEstimator as?
+                        dev.stapler.stelekit.platform.ml.DownloadableDepthModel
+                    LaunchedEffect(downloadableDepthModel) {
+                        downloadableDepthModel?.modelState?.collect { uiState ->
+                            annotationEditorViewModel.updateDepthModelUiState(uiState)
+                        }
+                    }
+                    val depthModelScope = rememberCoroutineScope()
+                    // Collect the annotation reactively; initialize the viewModel once on first non-null load.
+                    var initialized by remember(imageAnnotationUuid) { mutableStateOf(false) }
+                    var resolvedAnnotation by remember(imageAnnotationUuid) {
+                        mutableStateOf<dev.stapler.stelekit.model.ImageAnnotation?>(null)
+                    }
+                    LaunchedEffect(imageAnnotationUuid) {
+                        repos.imageAnnotationRepository.getImageAnnotationByUuid(imageAnnotationUuid.value)
+                            .collect { either ->
+                                either.onRight { annotation ->
+                                    resolvedAnnotation = annotation
+                                    if (!initialized && annotation != null) {
+                                        initialized = true
+                                        annotationEditorViewModel.initialize(annotation)
+                                        // The DB row has no lens record; the sidecar does (Task 3.9c).
+                                        annotationEditorViewModel.setLensRecord(
+                                            fileSystem?.let { dev.stapler.stelekit.db.sidecar.ImageSidecarManager(it).lensRecordFor(annotation) },
+                                        )
+                                    }
+                                }
+                            }
+                    }
+                    resolvedAnnotation?.let { annotation ->
+                        val driveExport = rememberGraphContentDriveExportActions(google, annotationEditorViewModel, annotation)
+                        AnnotationEditorScreen(
+                            viewModel = annotationEditorViewModel,
+                            imageAnnotation = annotation,
+                            platformSettings = platformSettings,
+                            onExportToDrive = driveExport?.onExport,
+                            driveExportState = driveExport?.state ?: dev.stapler.stelekit.ui.annotate.DriveExportUiState.Idle,
+                            onCancelDriveExport = driveExport?.onCancel,
+                            onOpenDriveLink = if (driveExport != null) ::openInBrowser else null,
+                            driveExportDisabledReason = driveExport?.disabledReason,
+                            onNavigateBack = {
+                                if (currentScreen.pageUuid != null) {
+                                    viewModel.navigateToPageByUuid(currentScreen.pageUuid)
+                                } else {
+                                    viewModel.goBack()
+                                }
+                            },
+                            onDownloadDepthModel = downloadableDepthModel?.let {
+                                { depthModelScope.launch { it.downloadModel() } }
+                            },
+                            onCancelDownloadDepthModel = downloadableDepthModel?.let {
+                                { it.cancelDownload() }
+                            },
+                            onDownloadDepthModelAnyway = downloadableDepthModel?.let {
+                                { depthModelScope.launch { it.downloadNowAnyway() } }
+                            },
+                            // Real depth estimation (running inference on a captured bitmap) is
+                            // unrelated to the download-stall bug this wiring exists for and needs its
+                            // own bitmap-sourcing work — left null so the panel shows "coming soon"
+                            // instead of a silently-dead button (see project_plans/
+                            // depth-model-download-stall/implementation/adversarial-review.md Blocker 3).
+                            onEstimateDepth = null,
+                        )
+                    }
                 }
             }
         }

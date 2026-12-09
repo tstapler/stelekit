@@ -203,8 +203,11 @@ private fun ImageThumb(item: LibraryItem) {
         imageLoader = imageLoader,
         contentScale = ContentScale.Crop,
         modifier = Modifier.fillMaxSize(),
+        onError = { e -> thumbLogger.warn("Library thumbnail failed for ${item.relativePath} (model=${tiered.model}): ${e.result.throwable}") },
     )
 }
+
+private val thumbLogger = dev.stapler.stelekit.logging.Logger("LibraryThumbnail")
 
 private fun typeIcon(c: LibraryMediaClass) = when (c) {
     LibraryMediaClass.PDFS -> Icons.Default.PictureAsPdf
