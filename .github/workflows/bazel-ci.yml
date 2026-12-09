@@ -210,6 +210,7 @@ jobs:
         shell: bash
     env:
       BAZELISK_SKIP_WRAPPER: "true"  # tools/bazel is a shell script that bazelisk cannot exec on Windows
+      ANDROID_HOME: ""  # the profgen repo rule needs `unzip` on PATH when an SDK is present; desktop does not use it
     steps:
       - uses: actions/checkout@v7
 
