@@ -156,6 +156,23 @@ class ImageTiersTest {
     }
 
     @Test
+    fun anEmptyDerivativeLeftByAnInterruptedWriteIsRegenerated() = runTest {
+        val fs = fsWithOriginal()
+        val thumb = ImageDerivativePaths.pathFor(graph, original, ImageTier.THUMBNAIL)!!
+        val display = ImageDerivativePaths.pathFor(graph, original, ImageTier.DISPLAY)!!
+        fs.writeFileBytes(thumb, ByteArray(0))
+        fs.writeFileBytes(display, ByteArray(0))
+        val scaler = CountingDownscaler { listOf(byteArrayOf(1, 1), byteArrayOf(2)) }
+        val service = ImageDerivativeService(scaler, Dispatchers.Unconfined)
+
+        assertEquals(ImageDerivativeSet.NONE, service.existing(fs, graph, original))
+        service.ensure(fs, graph, original)
+
+        assertEquals(listOf<Byte>(2), fs.readFileBytes(thumb)!!.toList())
+        assertEquals(1, scaler.calls)
+    }
+
+    @Test
     fun existingDoesNotDecode() = runTest {
         val fs = fsWithOriginal()
         val scaler = CountingDownscaler { listOf(byteArrayOf(1), byteArrayOf(2)) }

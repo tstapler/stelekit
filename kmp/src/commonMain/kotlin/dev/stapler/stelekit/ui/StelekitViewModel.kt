@@ -642,6 +642,7 @@ class StelekitViewModel(
 
     // Declared above init, which loads: a later initializer would reset it.
     private var loadStarted = false
+    private val graphLoadDeferred: () -> Boolean = deps.graphLoadDeferred
 
     init {
         blockStateManager?.let { graphLoader.setActivePageUuids(it.activePageUuids) }
@@ -656,7 +657,7 @@ class StelekitViewModel(
         val path = _uiState.value.currentGraphPath
         val onboarded = _uiState.value.onboardingCompleted
         logger.info("init: graphPath='$path' onboardingCompleted=$onboarded")
-        if (path != null && onboarded) {
+        if (path != null && onboarded && !deps.graphLoadDeferred()) {
             loadGraph(path)
         }
         
@@ -843,6 +844,12 @@ class StelekitViewModel(
     }
 
     fun loadGraph(notesPath: dev.stapler.stelekit.model.EffectiveNotesPath) = loadGraph(notesPath.value)
+
+    /** Loads the current graph if the constructor deferred it ([StelekitViewModelDependencies.graphLoadDeferred]). */
+    fun loadGraphOnceUnlocked() {
+        if (loadStarted || !_uiState.value.onboardingCompleted) return
+        _uiState.value.currentGraphPath?.let { loadGraph(it) }
+    }
 
     @OptIn(DirectRepositoryWrite::class)
     fun loadGraph(path: String) {
@@ -2147,6 +2154,7 @@ class StelekitViewModel(
     fun finishOnboarding() {
         setOnboardingCompleted(true)
         if (loadStarted) return // "Switch Graph" reopens onboarding over a graph that is already loaded
+        if (graphLoadDeferred()) return // a locked vault graph loads on unlock
         val path = _uiState.value.currentGraphPath
         if (path != null) loadGraph(path) else _uiState.update { it.copy(isLoading = false) }
     }

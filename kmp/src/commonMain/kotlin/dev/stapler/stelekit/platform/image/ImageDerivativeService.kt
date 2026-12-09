@@ -63,6 +63,8 @@ class ImageDerivativeService(
         val originalMtime = runCatching { fs.getLastModifiedTime(original) }.getOrNull()
         fun fresh(path: String?): String? {
             if (path == null || !fs.fileExists(path)) return null
+            // A write cut short (process killed mid-write) leaves an empty file that would otherwise count as done forever.
+            if (fs.getFileSize(path) == 0L) return null
             val m = runCatching { fs.getLastModifiedTime(path) }.getOrNull()
             return path.takeIf { m == null || originalMtime == null || m >= originalMtime }
         }

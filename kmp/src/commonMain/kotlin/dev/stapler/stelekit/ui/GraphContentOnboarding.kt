@@ -6,6 +6,7 @@ package dev.stapler.stelekit.ui
 
 import androidx.compose.runtime.Composable
 import dev.stapler.stelekit.db.GraphManager
+import dev.stapler.stelekit.model.GraphId
 import dev.stapler.stelekit.platform.FileSystem
 import dev.stapler.stelekit.ui.onboarding.Onboarding
 import kotlinx.coroutines.CancellationException
@@ -25,14 +26,14 @@ internal fun GraphContentOnboarding(
         onComplete = { viewModel.finishOnboarding() },
         onGraphSelect = { path ->
             scope.launch {
-                val graphId = graphManager.addGraph(path)
-                // Persist BEFORE switchGraph — switchGraph updates activeGraphId which
-                // triggers key(activeGraphId) to destroy and recreate GraphContent
-                // along with its scope. The new ViewModel reads these persisted values
-                // in its init block and calls loadGraph automatically.
-                viewModel.setGraphPath(path)
-                viewModel.setOnboardingCompleted(true)
-                graphManager.switchGraph(graphId)
+                completeOnboardingWithGraph(
+                    path = path,
+                    addGraph = { graphManager.addGraph(it) },
+                    activeGraphId = { graphManager.getActiveGraphId() },
+                    loadInPlace = viewModel::setGraphPath,
+                    markOnboarded = { viewModel.setOnboardingCompleted(true) },
+                    switchTo = { graphManager.switchGraph(it) },
+                )
             }
         },
         onDemoSelect = {
@@ -49,4 +50,23 @@ internal fun GraphContentOnboarding(
             }
         }
     )
+}
+
+/**
+ * Registers the chosen folder and switches to it. A switch to a different graph recreates GraphContent, whose
+ * new view model loads the folder from the registry, so the old view model must not load it into the
+ * previous graph's database. Only a re-pick of the graph already active has no recreation to load it.
+ */
+internal suspend fun completeOnboardingWithGraph(
+    path: String,
+    addGraph: suspend (String) -> GraphId,
+    activeGraphId: () -> GraphId?,
+    loadInPlace: (String) -> Unit,
+    markOnboarded: () -> Unit,
+    switchTo: (GraphId) -> Unit,
+) {
+    val graphId = addGraph(path)
+    if (graphId == activeGraphId()) loadInPlace(path)
+    markOnboarded()
+    switchTo(graphId)
 }

@@ -82,6 +82,11 @@ data class StelekitViewModelDependencies(
      * tests) — the registry is the source of truth whenever a real graph is active.
      */
     val initialGraphPathProvider: () -> String? = { null },
+    /**
+     * True while the graph's files are encrypted and the vault is locked: the constructor then does not load
+     * the graph (it would parse ciphertext). [StelekitViewModel.loadGraphOnceUnlocked] loads it after unlock.
+     */
+    val graphLoadDeferred: () -> Boolean = { false },
     val onDismissGitDetection: (suspend (graphId: String) -> Unit)? = null,
     val onDismissBrowserOnlySyncBanner: (suspend (graphId: String) -> Unit)? = null,
     val onDismissContentMismatchBanner: (suspend (graphId: String) -> Unit)? = null,

@@ -179,9 +179,13 @@ private fun BootstrapGraphLoad(vaultSetup: GraphContentVaultSetup, viewModel: St
     // After successful vault unlock, inject CryptoLayer into loader/writer then load graph.
     val vaultState = vaultSetup.vaultStateState.value
     LaunchedEffect(vaultState) {
-        if (vaultState is VaultState.Unlocked && isParanoidMode && viewModel.uiState.value.currentGraphPath == null) {
-            val path = vaultSetup.activeGraphPath.ifEmpty { null } ?: return@LaunchedEffect
-            viewModel.setGraphPath(path)
+        if (vaultState is VaultState.Unlocked && isParanoidMode) {
+            if (viewModel.uiState.value.currentGraphPath == null) {
+                val path = vaultSetup.activeGraphPath.ifEmpty { null } ?: return@LaunchedEffect
+                viewModel.setGraphPath(path)
+            } else {
+                viewModel.loadGraphOnceUnlocked()
+            }
         }
     }
 }
