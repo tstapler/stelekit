@@ -231,7 +231,7 @@ jobs:
       - name: Install unzip
         run: |
           choco install unzip -y --no-progress
-          which unzip; unzip -v | head -2
+          which -a unzip
 
       - name: Build fat jar
         run: bazel --output_user_root=C:/b build --verbose_failures --action_env=PATH --host_action_env=PATH //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar
