@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.11](https://github.com/tstapler/stelekit/compare/v0.127.10...v0.127.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* Library delete and thumbnails, onboarding and vault loading, asset run marker ([#818](https://github.com/tstapler/stelekit/issues/818)) ([e291b04](https://github.com/tstapler/stelekit/commit/e291b04139a7c063b549b75ac7686c31e3d95174))
+
 ## [0.127.10](https://github.com/tstapler/stelekit/compare/v0.127.9...v0.127.10) (2026-12-08)
 
 
