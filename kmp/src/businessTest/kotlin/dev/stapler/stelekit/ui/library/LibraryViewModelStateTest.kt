@@ -64,6 +64,24 @@ class LibraryViewModelStateTest {
     }
 
     @Test
+    fun aWalkThatFindsNothingNew_keepsTheLoadedPages() = runBlocking {
+        seed()
+        val progress = kotlinx.coroutines.flow.MutableStateFlow<AssetIndexProgress>(AssetIndexProgress.Finished(3))
+        val v = LibraryViewModel(fx.library, null, pageSize = 2, searchDebounceMs = 20, indexProgress = progress).also { toClose += it }
+        await(v) { !it.isLoading && it.totalCount == 3L }
+        v.loadMore()
+        await(v) { it.items.size == 3 }
+
+        progress.value = AssetIndexProgress.Indexing(0, 3)
+        progress.value = AssetIndexProgress.Finished(3)
+        await(v) { !it.indexing }
+
+        val reloaded = kotlinx.coroutines.withTimeoutOrNull(1_500) { v.state.first { it.isLoading } }
+        assertEquals(null, reloaded, "an unchanged Library was reloaded back to its first page")
+        assertEquals(3, v.state.value.items.size)
+    }
+
+    @Test
     fun initialLoad_showsAllItems_countAndTags() = runBlocking {
         seed()
         val v = vm()
