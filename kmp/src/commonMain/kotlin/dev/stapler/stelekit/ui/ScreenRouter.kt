@@ -155,7 +155,7 @@ internal fun ScreenRouter(
             repos.libraryRepository,
             platformSettings,
             fileExists = fileSystem?.let { fs -> { path: String -> fs.fileExists(path) } },
-            deleteAsset = libraryAssetDeleter(repos.assetRepository, repos.writeActor),
+            deleteAsset = libraryAssetDeleter(repos.assetRepository, repos.writeActor, fileSystem),
             indexProgress = assetPlugins?.indexing?.progress,
         )
     }

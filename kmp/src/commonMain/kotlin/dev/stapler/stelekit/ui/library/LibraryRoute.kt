@@ -5,7 +5,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import arrow.core.left
 import dev.stapler.stelekit.platform.Settings
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withContext
 import dev.stapler.stelekit.repository.LibraryRepository
 
 /**
@@ -66,12 +69,21 @@ fun LibraryRoute(
     )
 }
 
-/** The Library's delete action: one asset row removed through the write actor (or directly where none exists). */
+/**
+ * The Library's delete action: removes the file, then its asset row (through the write actor, or directly
+ * where none exists). A file that cannot be removed keeps the row, or the next scan would bring it back.
+ */
 @OptIn(dev.stapler.stelekit.repository.DirectRepositoryWrite::class)
 fun libraryAssetDeleter(
     assets: dev.stapler.stelekit.repository.AssetRepository,
     actor: dev.stapler.stelekit.db.DatabaseWriteActor?,
+    fileSystem: dev.stapler.stelekit.platform.FileSystem? = null,
 ): suspend (String) -> arrow.core.Either<dev.stapler.stelekit.error.DomainError, Unit> = { id ->
     val uuid = dev.stapler.stelekit.asset.AssetUuid(id)
-    if (actor != null) actor.execute { assets.deleteAsset(uuid) } else assets.deleteAsset(uuid)
+    val path = if (fileSystem == null) null else assets.getAssetByUuid(uuid).first().getOrNull()?.filePath
+    val stuck = path != null && fileSystem != null &&
+        withContext(dev.stapler.stelekit.coroutines.PlatformDispatcher.IO) { fileSystem.fileExists(path) && !fileSystem.deleteFile(path) }
+    if (stuck) {
+        dev.stapler.stelekit.error.DomainError.FileSystemError.DeleteFailed(path.orEmpty(), "could not delete the file").left()
+    } else if (actor != null) actor.execute { assets.deleteAsset(uuid) } else assets.deleteAsset(uuid)
 }

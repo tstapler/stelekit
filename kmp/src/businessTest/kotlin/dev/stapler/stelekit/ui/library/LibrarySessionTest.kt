@@ -5,12 +5,15 @@ package dev.stapler.stelekit.ui.library
 import dev.stapler.stelekit.asset.AssetEntry
 import dev.stapler.stelekit.asset.AssetMediaType
 import dev.stapler.stelekit.asset.AssetUuid
+import dev.stapler.stelekit.db.sidecar.FakeFileSystem
 import dev.stapler.stelekit.repository.InMemoryAssetRepository
 import dev.stapler.stelekit.ui.assets.assetIcon
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.test.assertNotNull
 import kotlin.test.assertSame
 
@@ -42,6 +45,42 @@ class LibrarySessionTest {
         val assets = InMemoryAssetRepository()
         assets.saveAsset(entry("a1"))
         libraryAssetDeleter(assets, null)("a1")
+        assertEquals(null, assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull())
+    }
+
+    @Test
+    fun deleterRemovesTheFileAsWellAsTheRow() = runBlocking {
+        val assets = InMemoryAssetRepository()
+        assets.saveAsset(entry("a1"))
+        val fs = FakeFileSystem().also { it.writeFile("/g/a1.png", "x") }
+
+        val result = libraryAssetDeleter(assets, null, fs)("a1")
+
+        assertTrue(result.isRight())
+        assertFalse(fs.fileExists("/g/a1.png"), "the dialog promises the file is removed")
+        assertEquals(null, assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull())
+    }
+
+    @Test
+    fun deleterKeepsTheRowWhenTheFileCannotBeRemoved() = runBlocking {
+        val assets = InMemoryAssetRepository()
+        assets.saveAsset(entry("a1"))
+        val stuck = object : FakeFileSystem() {
+            override fun deleteFile(path: String) = false
+        }.also { it.writeFile("/g/a1.png", "x") }
+
+        val result = libraryAssetDeleter(assets, null, stuck)("a1")
+
+        assertTrue(result.isLeft())
+        assertTrue(assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull() != null, "a surviving file must keep its row or the next scan resurrects it")
+    }
+
+    @Test
+    fun deleterToleratesAFileAlreadyGone() = runBlocking {
+        val assets = InMemoryAssetRepository()
+        assets.saveAsset(entry("a1"))
+
+        assertTrue(libraryAssetDeleter(assets, null, FakeFileSystem())("a1").isRight())
         assertEquals(null, assets.getAssetByUuid(AssetUuid("a1")).first().getOrNull())
     }
 
