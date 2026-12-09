@@ -15,6 +15,9 @@ import dev.stapler.stelekit.repository.InMemoryAssetRepository
 import dev.stapler.stelekit.repository.InMemoryBlockRepository
 import dev.stapler.stelekit.repository.InMemoryPageRepository
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -70,6 +73,39 @@ class AssetPipelineProgressTest {
         assertEquals(PipelineProgress.Finished(done = 30, failed = 0), end)
         assertEquals(1, probe.maxActive.get(), "at most one processAsset is active")
         assertTrue(probe.threadNames.all { it.startsWith("DefaultDispatcher-worker") }, "plugin work runs off the DB dispatcher: ${probe.threadNames}")
+        service.shutdown()
+    }
+
+    @Test
+    fun backToBackSchedules_neverRunTwoDrainsAtOnce() = runBlocking<Unit> {
+        seed(3)
+        val release = CompletableDeferred<Unit>()
+        val probe = object : AssetPipelinePlugin {
+            override val id = "sticky"
+            val active = AtomicInteger()
+            val maxActive = AtomicInteger()
+            val entered = CompletableDeferred<Unit>()
+            override fun canProcess(asset: AssetEntry) = true
+            override suspend fun processAsset(asset: AssetEntry): Either<DomainError, AssetPipelineResult> {
+                maxActive.updateAndGet { maxOf(it, active.incrementAndGet()) }
+                entered.complete(Unit)
+                // Work that does not notice a cancel, like a native call in the middle of a decode.
+                withContext(NonCancellable) { release.await() }
+                active.decrementAndGet()
+                return AssetPipelineResult.Labels(emptyList()).right()
+            }
+        }
+        val service = service(probe)
+
+        service.scheduleBackfill()
+        probe.entered.await()
+        service.scheduleBackfill()
+        service.scheduleBackfill()
+        withTimeoutOrNull(1_500) { while (probe.maxActive.get() < 2) yield() }
+        release.complete(Unit)
+        withTimeout(30_000) { service.progress.first { it is PipelineProgress.Finished } }
+
+        assertEquals(1, probe.maxActive.get(), "a replaced drain overlapped the next one")
         service.shutdown()
     }
 

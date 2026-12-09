@@ -17,7 +17,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
-import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharedFlow
@@ -60,6 +59,7 @@ class AssetPipelineService(
             }
     )
     private val attemptedMutex = Mutex()
+    private val drainLock = Mutex()
     private val attemptedUuids = mutableSetOf<String>()
     private val inFlight = Semaphore(1)
     private val consecutiveFailures = mutableMapOf<String, Int>()
@@ -235,15 +235,19 @@ class AssetPipelineService(
         }
         val previous = backfillJob
         backfillJob = scope.launch {
-            previous?.cancelAndJoin()
-            try {
-                drainUnprocessed()
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Throwable) {
-                logger.error("Backfill drain failed: ${e.message}")
-            } finally {
-                runMarker?.end(MARKER_OWNER)
+            previous?.cancel()
+            // Cancelling is cooperative, and joining only the previous run is not transitive across back-to-back
+            // calls; the FIFO lock keeps a replaced run from overlapping the next one.
+            drainLock.withLock {
+                try {
+                    drainUnprocessed()
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Throwable) {
+                    logger.error("Backfill drain failed: ${e.message}")
+                } finally {
+                    runMarker?.end(MARKER_OWNER)
+                }
             }
         }
     }
