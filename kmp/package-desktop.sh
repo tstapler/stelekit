@@ -57,7 +57,7 @@ mkdir -p "$work/input" "$out"
 cp "$jar" "$work/input/stelekit.jar"
 # The fat jar also carries the Linux Skia natives; drop every native that is not for this OS (python: no zip on Windows).
 "$py" - "$work/input/stelekit.jar" "$ostag" <<'PY'
-import re, shutil, sys, zipfile
+import os, re, sys, zipfile
 jar, keep = sys.argv[1:3]
 other = re.compile(r"^(lib)?skiko-(linux|macos|windows)-[^/]*$")
 tmp = jar + ".tmp"
@@ -66,7 +66,8 @@ with zipfile.ZipFile(jar) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED
         m = other.match(i.filename)
         if not (m and m.group(2) != keep):
             dst.writestr(i, src.read(i.filename))
-shutil.move(tmp, jar)
+os.chmod(jar, 0o644)
+os.replace(tmp, jar)
 PY
 
 # Runtime image modules: what the fat jar needs (jdeps warns about split packages on stdout, so keep only the

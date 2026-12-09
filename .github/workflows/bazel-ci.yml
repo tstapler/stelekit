@@ -172,10 +172,11 @@ jobs:
           hdiutil detach /tmp/stelekit-smoke -quiet || true
 
       - name: Compare contents with the latest release dmg
+        continue-on-error: true  # informational
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          list() { hdiutil attach "$1" -mountpoint "$2" -nobrowse -quiet
+          list() { for _ in 1 2 3; do hdiutil attach "$1" -mountpoint "$2" -nobrowse -quiet && break; sleep 5; done
             (cd "$2" && find . -type f -exec stat -f '%z %N' {} + | sort -k2) > "$3"; hdiutil detach "$2" -quiet; }
           mkdir -p "$RUNNER_TEMP/cmp"
           cd "$RUNNER_TEMP/cmp"
@@ -270,6 +271,7 @@ jobs:
           Stop-Process -Id $proc.Id -Force
 
       - name: Compare contents with the latest release msi
+        continue-on-error: true  # informational
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
