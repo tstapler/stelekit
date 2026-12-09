@@ -30,7 +30,7 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+      - uses: tstapler/gha-actions/gradle-ci-memory@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
 
       - uses: gradle/actions/setup-gradle@v6
         with:

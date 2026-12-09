@@ -334,11 +334,11 @@ jobs:
           # main pushes save the same repository/external keys, which PRs can read.
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - uses: tstapler/gha-actions/mem-sampler@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+      - uses: tstapler/gha-actions/mem-sampler@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
 
       - name: Bazel profile (trace + memory profile + resource flags)
         id: bazel-profile
-        uses: tstapler/gha-actions/bazel-profile@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+        uses: tstapler/gha-actions/bazel-profile@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
 
       - name: Build Android APK
         # nick-fields/retry absorbs transient Bazel external-repository fetch
@@ -372,7 +372,7 @@ jobs:
       # Main saves its numbers; PRs diff against the latest main run. Advisory only.
       - name: Report CI memory
         if: always()
-        uses: tstapler/gha-actions/mem-sampler/report@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+        uses: tstapler/gha-actions/mem-sampler/report@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
         with:
           metrics: ci-mem-head/metrics.json
           title: CI memory (Bazel Android build, 16 GB runner)
@@ -380,7 +380,7 @@ jobs:
 
       - name: Bazel profile report
         if: always()
-        uses: tstapler/gha-actions/bazel-profile/report@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+        uses: tstapler/gha-actions/bazel-profile/report@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
         with:
           profile-path: ${{ steps.bazel-profile.outputs.profile-path }}
           name: bazel-android-build-profile
