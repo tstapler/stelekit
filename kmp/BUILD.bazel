@@ -112,8 +112,9 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# Installers: bazel run //kmp:package_desktop -- --type deb|rpm|app-image --version X.Y.Z --out /abs/dir
+# Installers: bazel run //kmp:package_desktop -- --type deb|rpm|dmg|msi|app-image --version X.Y.Z --out /abs/dir
 # jpackage runs on the host (needs a JDK 21+ and the native tools for the format); see kmp/package-desktop.sh.
+# icon.icns is built with sips/iconutil, so it is only a dependency on macOS; icon.ico is checked in.
 sh_binary(
     name = "package_desktop",
     srcs = ["package-desktop.sh"],
@@ -122,11 +123,19 @@ sh_binary(
         "$(rootpath //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar)",
         "--icon",
         "$(rootpath //kmp/src/jvmMain/resources/icons:icon.png)",
-    ],
+    ] + select({
+        "@platforms//os:macos": ["--icon-icns", "$(rootpath //kmp/src/jvmMain/resources/icons:icon_icns)"],
+        "@platforms//os:windows": ["--icon-ico", "$(rootpath //kmp/src/jvmMain/resources/icons:icon.ico)"],
+        "//conditions:default": [],
+    }),
     data = [
         "//kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar",
         "//kmp/src/jvmMain/resources/icons:icon.png",
-    ],
+    ] + select({
+        "@platforms//os:macos": ["//kmp/src/jvmMain/resources/icons:icon_icns"],
+        "@platforms//os:windows": ["//kmp/src/jvmMain/resources/icons:icon.ico"],
+        "//conditions:default": [],
+    }),
 )
 
 alias(

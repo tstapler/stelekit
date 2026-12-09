@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
-# Package the Bazel-built desktop fat jar with jpackage (Linux; macOS and Windows still use Gradle). Run through Bazel so the jar is built first:
+# Package the Bazel-built desktop fat jar with jpackage. Run through Bazel so the jar is built first:
 #   bazel run //kmp:package_desktop -- --type deb --version 0.127.6 --out /abs/dir
-# --type: app-image | deb | rpm. Needs a JDK 21+ with jpackage on PATH or JAVA_HOME, plus the native tools
-# jpackage itself needs (dpkg-deb/fakeroot, rpmbuild).
+# --type: app-image (any OS) | deb, rpm (Linux) | dmg (macOS) | msi (Windows). Needs a JDK 21+ with jpackage on PATH
+# or JAVA_HOME, plus the tools jpackage itself needs (dpkg-deb/fakeroot, rpmbuild, hdiutil, WiX 3 on Windows).
+# The icon is chosen by OS: icon.png (Linux), icon.icns (macOS, --icon-icns), icon.ico (Windows, --icon-ico).
 set -euo pipefail
 
-type="" version="" out="" commit="${GIT_COMMIT:-dev}" jar="${DESKTOP_DEPLOY_JAR:-}" icon="${DESKTOP_ICON:-}"
+type="" version="" out="" commit="${GIT_COMMIT:-dev}" jar="${DESKTOP_DEPLOY_JAR:-}" icon="${DESKTOP_ICON:-}" icon_icns="" icon_ico="" prebuilt=""
 while [ $# -gt 0 ]; do
   case "$1" in
     --type) type=$2; shift 2 ;;
@@ -14,16 +15,25 @@ while [ $# -gt 0 ]; do
     --commit) commit=$2; shift 2 ;;
     --jar) jar=$2; shift 2 ;;
     --icon) icon=$2; shift 2 ;;
+    --icon-icns) icon_icns=$2; shift 2 ;;
+    --icon-ico) icon_ico=$2; shift 2 ;;
+    --prebuilt-app-image) prebuilt=$2; shift 2 ;;  # wrap an already built (and signed) image, e.g. into a dmg
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
 done
-[ -n "$type" ] && [ -n "$version" ] && [ -n "$out" ] && [ -n "$jar" ] && [ -n "$icon" ] || {
+[ -n "$type" ] && [ -n "$version" ] && [ -n "$out" ] && { [ -n "$jar" ] || [ -n "$prebuilt" ]; } && [ -n "$icon" ] || {
   echo "usage: package-desktop.sh --type T --version X.Y.Z --out DIR [--commit SHA] (jar/icon come from bazel run)" >&2
   exit 2
 }
-# The Bazel graph only has the Linux Skia natives and a PNG icon, so other targets would package a broken app.
-case "$type" in app-image|deb|rpm) ;; *) echo "unsupported --type: $type (app-image, deb or rpm)" >&2; exit 2 ;; esac
-[ "$(uname -s)" = Linux ] || { echo "package-desktop.sh only packages on Linux" >&2; exit 2; }
+os=$(uname -s)
+case "$os" in
+  Linux) ostag=linux; case "$type" in app-image|deb|rpm) ;; *) echo "unsupported --type on Linux: $type" >&2; exit 2 ;; esac ;;
+  Darwin) ostag=macos; case "$type" in app-image|dmg) ;; *) echo "unsupported --type on macOS: $type" >&2; exit 2 ;; esac
+    [ -n "$icon_icns" ] || { echo "--icon-icns required on macOS" >&2; exit 2; }; icon=$icon_icns ;;
+  MINGW*|MSYS*|CYGWIN*) ostag=windows; case "$type" in app-image|msi) ;; *) echo "unsupported --type on Windows: $type" >&2; exit 2 ;; esac
+    [ -n "$icon_ico" ] || { echo "--icon-ico required on Windows" >&2; exit 2; }; icon=$icon_ico ;;
+  *) echo "unsupported OS: $os" >&2; exit 2 ;;
+esac
 case "$out" in /*) ;; *) echo "--out must be absolute (bazel run changes directory)" >&2; exit 2 ;; esac
 
 version=${version#v}
@@ -33,12 +43,31 @@ pkg_version=$version
 pkg_version=${pkg_version%%-*}
 
 jpackage=${JAVA_HOME:+$JAVA_HOME/bin/}jpackage
+if [ -n "$prebuilt" ]; then
+  mkdir -p "$out"
+  exec "$jpackage" --type "$type" --name stelekit --app-version "$pkg_version" --dest "$out" --app-image "$prebuilt" \
+    --mac-package-identifier dev.stapler.stelekit --mac-package-name stelekit
+fi
 jdeps=${JAVA_HOME:+$JAVA_HOME/bin/}jdeps
 
+py=$(command -v python3 || command -v python) || { echo "python is required" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/input" "$out"
 cp "$jar" "$work/input/stelekit.jar"
+# The fat jar also carries the Linux Skia natives; drop every native that is not for this OS (python: no zip on Windows).
+"$py" - "$work/input/stelekit.jar" "$ostag" <<'PY'
+import re, shutil, sys, zipfile
+jar, keep = sys.argv[1:3]
+other = re.compile(r"^(lib)?skiko-(linux|macos|windows)-[^/]*$")
+tmp = jar + ".tmp"
+with zipfile.ZipFile(jar) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
+    for i in src.infolist():
+        m = other.match(i.filename)
+        if not (m and m.group(2) != keep):
+            dst.writestr(i, src.read(i.filename))
+shutil.move(tmp, jar)
+PY
 
 # Runtime image modules: what the fat jar needs (jdeps warns about split packages on stdout, so keep only the
 # last line and drop JDK-internal modules jlink cannot resolve), plus the ones found only by reflection/ServiceLoader.
@@ -63,5 +92,9 @@ case "$type" in
 esac
 # jpackage derives deb Depends from the unpacked image; Skia's native library stays inside the jar.
 [ "$type" != deb ] || args+=(--linux-package-deps "libgl1, libfontconfig1, libstdc++6")
+
+case "$ostag" in
+  macos) args+=(--mac-package-identifier dev.stapler.stelekit --mac-package-name stelekit) ;;
+esac
 
 "$jpackage" "${args[@]}"

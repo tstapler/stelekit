@@ -103,7 +103,15 @@ java_binary(
     name = "desktop_app_fat",
     main_class = "dev.stapler.stelekit.desktop.MainKt",
     visibility = ["//kmp:__pkg__"],
-    runtime_deps = [":jvm_main_lib"],
+    # jvm_main_lib carries the Linux Skia natives; macOS/Windows packaging adds its own (package-desktop.sh drops the Linux ones).
+    runtime_deps = [":jvm_main_lib"] + select({
+        "@platforms//os:macos": select({
+            "@platforms//cpu:x86_64": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_macos_x64"],
+            "//conditions:default": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_macos_arm64"],
+        }),
+        "@platforms//os:windows": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_windows_x64"],
+        "//conditions:default": [],
+    }),
 )
 
 # Headless sketch CLI for agents (render, validate, describe, canonicalize, build, place); docs/reference/sketch-format-v2.md.

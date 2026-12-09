@@ -111,6 +111,182 @@ jobs:
           test -s opt/stelekit/lib/app/stelekit.cfg
           test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
 
+  # ── macOS dmg / Windows msi (candidate builds; release.yml still uses Gradle) ──
+  bazel-desktop-package-macos:
+    name: Bazel desktop dmg (macOS)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build fat jar and icon
+        run: bazel build //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar //kmp/src/jvmMain/resources/icons:icon_icns
+
+      - name: Package app image, ad-hoc codesign, wrap in dmg
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-macos"
+          args=(--jar "$PWD/bazel-bin/kmp/src/jvmMain/kotlin/desktop_app_fat_deploy.jar"
+                --icon-icns "$PWD/bazel-bin/kmp/src/jvmMain/resources/icons/icon.icns" --icon unused
+                --version v0.0.1 --commit "$(git rev-parse --short=8 HEAD)")
+          kmp/package-desktop.sh --type app-image --out "$RUNNER_TEMP/app" "${args[@]}"
+          codesign --sign - --force --deep "$RUNNER_TEMP/app/stelekit.app"
+          kmp/package-desktop.sh --type dmg --out "$out" --prebuilt-app-image "$RUNNER_TEMP/app/stelekit.app" "${args[@]}"
+          mv "$out"/*.dmg "$out/SteleKit-v0.0.1-macos.dmg"
+          ls -l "$out"
+
+      - name: Smoke-test DMG startup
+        run: |
+          DMG="$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg"
+          hdiutil attach "$DMG" -mountpoint /tmp/stelekit-smoke -nobrowse -quiet
+          sudo xattr -rd com.apple.quarantine /tmp/stelekit-smoke/stelekit.app 2>/dev/null || true
+          /tmp/stelekit-smoke/stelekit.app/Contents/MacOS/stelekit >/tmp/stelekit-smoke.log 2>&1 &
+          APP_PID=$!
+          sleep 2
+          ELAPSED=2
+          while [ $ELAPSED -lt 30 ]; do
+            kill -0 $APP_PID 2>/dev/null || { echo "app exited early"; cat /tmp/stelekit-smoke.log; hdiutil detach /tmp/stelekit-smoke -quiet || true; exit 1; }
+            sleep 2
+            ELAPSED=$((ELAPSED + 2))
+          done
+          echo "Smoke test passed: app still running after ${ELAPSED}s"
+          kill $APP_PID 2>/dev/null || true
+          hdiutil detach /tmp/stelekit-smoke -quiet || true
+
+      - name: Compare contents with the latest release dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          list() { hdiutil attach "$1" -mountpoint "$2" -nobrowse -quiet
+            (cd "$2" && find . -type f -exec stat -f '%z %N' {} + | sort -k2) > "$3"; hdiutil detach "$2" -quiet; }
+          mkdir -p "$RUNNER_TEMP/cmp"
+          cd "$RUNNER_TEMP/cmp"
+          gh release download -R "$GITHUB_REPOSITORY" -p '*macos.dmg' -O release.dmg
+          list release.dmg /tmp/m-rel release.txt
+          list "$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg" /tmp/m-new candidate.txt
+          ls -l release.dmg "$RUNNER_TEMP"/release-macos/*.dmg
+          echo "--- native libs, release vs candidate"
+          grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' release.txt || true
+          echo "---"
+          grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' candidate.txt || true
+          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true
+          echo "files only in one side: $(wc -l < names.diff) lines (names.diff artifact)"
+          cp release.txt candidate.txt names.diff "$RUNNER_TEMP/release-macos/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-release-candidate
+          path: ${{ runner.temp }}/release-macos/*
+          retention-days: 7
+
+  bazel-desktop-package-windows:
+    name: Bazel desktop msi (Windows)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build fat jar
+        run: bazel --output_user_root=C:/b build //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar
+
+      - name: Package msi
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/release-windows"
+          mkdir -p "$out"
+          kmp/package-desktop.sh --type msi --out "$(cygpath -u "$out")" --version v0.0.1 --commit "$(git rev-parse --short=8 HEAD)" \
+            --jar "$PWD/bazel-bin/kmp/src/jvmMain/kotlin/desktop_app_fat_deploy.jar" \
+            --icon unused --icon-ico "$PWD/kmp/src/jvmMain/resources/icons/icon.ico"
+          mv "$out"/*.msi "$out/SteleKit-v0.0.1-windows.msi"
+          ls -l "$out"
+
+      - name: Smoke-test installed msi
+        shell: pwsh
+        run: |
+          $msi = Get-ChildItem "$env:RUNNER_TEMP\release-windows" -Filter *.msi | Select-Object -First 1
+          $p = Start-Process msiexec -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v $env:RUNNER_TEMP\msi.log" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\msi.log" -Tail 40; exit 1 }
+          $exe = Get-ChildItem -Recurse "C:\Program Files\stelekit" -Filter "stelekit.exe" | Select-Object -First 1
+          if (-not $exe) { Write-Error "stelekit.exe not found"; exit 1 }
+          $proc = Start-Process -FilePath $exe.FullName -RedirectStandardError "$env:TEMP\stelekit-smoke.log" -PassThru
+          $elapsed = 0
+          while ($elapsed -lt 30) {
+            Start-Sleep 2
+            $elapsed += 2
+            if ($proc.HasExited) {
+              Write-Host "Smoke test FAILED: app exited (code $($proc.ExitCode))"
+              Get-Content "$env:TEMP\stelekit-smoke.log" -ErrorAction SilentlyContinue
+              exit 1
+            }
+          }
+          Write-Host "Smoke test passed: app still running after ${elapsed}s"
+          Stop-Process -Id $proc.Id -Force
+
+      - name: Compare contents with the latest release msi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cmp="$RUNNER_TEMP/cmp"; mkdir -p "$cmp"; cd "$cmp"
+          gh release download -R "$GITHUB_REPOSITORY" -p '*windows*' -O release.msi
+          cand="$RUNNER_TEMP/release-windows/SteleKit-v0.0.1-windows.msi"
+          for f in release candidate; do
+            src=release.msi; [ $f = candidate ] && src=$cand
+            msiexec //a "$(cygpath -w "$(realpath "$src")")" //qn TARGETDIR="$(cygpath -w "$cmp/$f")" || true
+            (cd "$f" && find . -type f -printf '%s %p\n' | sort -k2) > $f.txt
+          done
+          ls -l release.msi "$cand"
+          echo "--- native libs, release vs candidate"
+          grep -iE '\.(dll|exe|ico)$|skiko|stelekit\.jar' release.txt || true
+          echo "---"
+          grep -iE '\.(dll|exe|ico)$|skiko|stelekit\.jar' candidate.txt || true
+          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true
+          cp release.txt candidate.txt names.diff "$RUNNER_TEMP/release-windows/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-candidate
+          path: ${{ runner.temp }}/release-windows/*
+          retention-days: 7
+
   # ── JVM / Desktop tests ────────────────────────────────────────────────────
   bazel-jvm:
     name: Bazel JVM tests

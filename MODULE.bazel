@@ -650,6 +650,10 @@ maven.install(
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.6",
         "org.jetbrains.compose.components:components-resources-desktop:1.10.3",
         "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.10.3",
+        # Packaging-only: macOS/Windows jpackage builds pick one of these (kmp/BUILD.bazel fat jars).
+        "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.10.3",
+        "org.jetbrains.compose.desktop:desktop-jvm-macos-x64:1.10.3",
+        "org.jetbrains.compose.desktop:desktop-jvm-windows-x64:1.10.3",
         "org.jetbrains.compose.foundation:foundation-desktop:1.10.3",
         "org.jetbrains.compose.material3:material3-desktop:1.9.0",
         "org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3",
