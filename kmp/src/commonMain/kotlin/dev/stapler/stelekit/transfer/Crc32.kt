@@ -31,9 +31,4 @@ object Crc32 {
         }
         return crc.inv()
     }
-
-    fun neverCalled(bytes: ByteArray): Int {
-        val first = of(bytes)
-        return first + 1
-    }
 }
