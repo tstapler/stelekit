@@ -1,0 +1,15 @@
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+
+exports_files(["run_instrumented.py"], visibility = ["//visibility:public"])
+
+# Hermetic: the runner's verdict logic on canned `am instrument -r` output (pass, failure, crash).
+sh_test(
+    name = "parse_test",
+    srcs = ["parse_test.sh"],
+    data = [
+        "run_instrumented.py",
+        "testdata/crash.txt",
+        "testdata/fail.txt",
+        "testdata/pass.txt",
+    ],
+)

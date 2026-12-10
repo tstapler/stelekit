@@ -13,6 +13,7 @@ Developer command: bazel build //androidApp:android_app
 """
 
 load("@rules_android//rules:rules.bzl", "android_binary", "android_library", "android_local_test")
+load("//third_party/android_instrumented:defs.bzl", "android_instrumented_test")
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
 load("//third_party/android_baseline:defs.bzl", "aar_baseline_profiles")
 
@@ -156,6 +157,68 @@ android_local_test(
         "//kmp/src/androidUnitTest/kotlin:robolectric_config",
         "@maven//:org_robolectric_robolectric",
     ],
+)
+
+# Instrumented (emulator) tests. rules_android 0.7.3 has no android_instrumentation_test and Bazel 9
+# dropped the native one, so android_instrumented_test installs both APKs with adb and runs
+# `am instrument`. Run: bazel test //androidApp:android_app_instrumented_tests --config=android
+# on a machine with one connected device (tags: manual, local, exclusive).
+# ComponentActivity (createComposeRule) comes from ui-test-manifest; Gradle adds it to debug builds only.
+android_binary(
+    name = "android_app_for_test",
+    testonly = True,
+    manifest = ":app_manifest",
+    custom_package = "dev.stapler.stelekit.app",
+    deps = [
+        ":android_app_lib",
+        ":baseline_profiles",
+        "@maven//:androidx_compose_ui_ui_test_manifest",
+    ],
+)
+
+kt_android_library(
+    name = "android_app_instrumented_lib",
+    testonly = True,
+    srcs = glob(["src/androidTest/kotlin/**/*.kt"]),
+    manifest = ":library_manifest",
+    custom_package = "dev.stapler.stelekit.app",
+    associates = [":android_app_lib"],
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = ["//:compose_compiler_plugin"],
+    deps = [
+        "//kmp/src/androidMain/kotlin:android_main",
+        "@maven//:androidx_compose_ui_ui",
+        "@maven//:androidx_compose_ui_ui_test_junit4",
+        "@maven//:androidx_test_core",
+        "@maven//:androidx_test_ext_junit",
+        "@maven//:androidx_test_runner",
+        "@maven//:androidx_test_rules",
+        "@maven//:io_arrow_kt_arrow_core_jvm",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+android_binary(
+    name = "android_app_instrumented_apk",
+    testonly = True,
+    manifest = "src/androidTest/BazelAndroidTestManifest.xml",
+    custom_package = "dev.stapler.stelekit.test",
+    instruments = ":android_app_for_test",
+    # The associate is listed too: the dex aspect follows deps, not associates, and the app's classes are filtered out anyway.
+    deps = [
+        ":android_app_instrumented_lib",
+        ":android_app_lib",
+    ],
+)
+
+android_instrumented_test(
+    name = "android_app_instrumented_tests",
+    app = ":android_app_for_test",
+    test_apk = ":android_app_instrumented_apk",
+    app_package = "dev.stapler.stelekit",
+    test_package = "dev.stapler.stelekit.test",
 )
 
 # Sources bundled as classpath resources by //kmp/src/businessTest/kotlin:wiring_androidapp_sources_as_resources

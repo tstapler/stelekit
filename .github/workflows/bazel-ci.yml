@@ -480,6 +480,79 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-android-tests.log
 
+  # ── Instrumented tests on an emulator ──────────────────────────────────────
+  # Bazel path for ci.yml's android-smoke and android-benchmark.yml's connectedDebugAndroidTest (Gradle stays
+  # until this is green and equivalent). rules_android 0.7.3 has no android_instrumentation_test, so
+  # third_party/android_instrumented installs the APKs with adb and runs `am instrument`.
+  bazel-android-emulator:
+    name: Bazel Android emulator tests
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true  # until proven green on CI
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: "platform-tools"
+
+      - name: Install host tools required by aar_import
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Enable KVM for hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Build the app and test APKs
+        run: |
+          bazel build --config=android --config=remote-cache \
+            //androidApp:android_app_for_test //androidApp:android_app_instrumented_apk \
+            //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_apk
+
+      - name: Run instrumented tests on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
+          disable-animations: true
+          script: |
+            bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests
+            bazel test --config=android-device --config=remote-cache --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.testing.SqliteCapabilityTest //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-android-emulator-logs
+          path: |
+            bazel-testlogs/androidApp/android_app_instrumented_tests/
+            bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests/
+          retention-days: 14
+
   # ── WASM/JS web build ─────────────────────────────────────────────────────
   # //kmp:web_app, built by Bazel alone (third_party/rules_kotlin_wasm, third_party/web_bundler).
   bazel-web:

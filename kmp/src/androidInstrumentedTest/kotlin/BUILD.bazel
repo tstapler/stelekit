@@ -1,4 +1,4 @@
-# Not built by Bazel (runs on the Pixel_Fold AVD via Gradle); stages sources for TestHygieneAuditTest only.
+# Built by Bazel as kmp_instrumented_tests (needs a device); also stages sources for TestHygieneAuditTest.
 # All androidInstrumentedTest sources for TestHygieneAuditTest.
 # Bundled as classpath resources by //kmp/src/businessTest/kotlin:wiring_kmp_sources_as_resources so
 # the wiring and test-audit gates (businessTest/.../wiring, .../audit) can read sources under Bazel's
@@ -7,4 +7,62 @@ filegroup(
     name = "test_audit_sources",
     srcs = glob(["**/*.kt"]),
     visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)
+
+# Instrumented tests of the kmp library, self-instrumenting like Gradle's :kmp:connectedDebugAndroidTest.
+# Run on one connected device: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android
+# Limit to a class with --test_env=INSTRUMENT_CLASS=<fqcn> (the benchmark workflow does this).
+load("@rules_android//rules:rules.bzl", "android_binary")
+load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
+load("//third_party/android_instrumented:defs.bzl", "android_instrumented_test")
+
+kt_android_library(
+    name = "kmp_instrumented_lib",
+    testonly = True,
+    srcs = glob(["**/*.kt"]) + ["//kmp/src/commonTest/kotlin:fixture_graph_seeds"],
+    custom_package = "dev.stapler.stelekit",
+    associates = ["//kmp/src/androidMain/kotlin:android_main"],
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    deps = [
+        "@maven//:androidx_activity_activity_compose",
+        "@maven//:androidx_compose_foundation_foundation",
+        "@maven//:androidx_compose_material3_material3",
+        "@maven//:androidx_compose_ui_ui",
+        "@maven//:androidx_compose_ui_ui_test_junit4",
+        "@maven//:androidx_compose_ui_ui_test_manifest",
+        "@maven//:androidx_core_core_ktx",
+        "@maven//:androidx_test_core",
+        "@maven//:androidx_test_ext_junit",
+        "@maven//:androidx_test_runner",
+        "@maven//:io_arrow_kt_arrow_core_jvm",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+android_binary(
+    name = "kmp_instrumented_apk",
+    testonly = True,
+    manifest = "AndroidManifest.xml",
+    custom_package = "dev.stapler.stelekit",
+    # The associate is listed too: the dex aspect follows deps, not associates.
+    deps = [
+        ":kmp_instrumented_lib",
+        "//kmp/src/androidMain/kotlin:android_main",
+    ],
+)
+
+android_instrumented_test(
+    name = "kmp_instrumented_tests",
+    app = ":kmp_instrumented_apk",
+    test_apk = ":kmp_instrumented_apk",
+    app_package = "dev.stapler.stelekit.test",
+    test_package = "dev.stapler.stelekit.test",
 )

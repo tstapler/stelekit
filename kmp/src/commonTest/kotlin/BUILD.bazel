@@ -709,3 +709,10 @@ filegroup(
     srcs = glob(["**/*.kt"]),
     visibility = ["//kmp:__pkg__"],
 )
+
+# FixtureGraphSeeds.kt, compiled into the instrumented test APK (Gradle adds this directory to androidInstrumentedTest).
+filegroup(
+    name = "fixture_graph_seeds",
+    srcs = ["dev/stapler/stelekit/fixtures/FixtureGraphSeeds.kt"],
+    visibility = ["//kmp/src/androidInstrumentedTest/kotlin:__pkg__"],
+)
