@@ -8,7 +8,9 @@ load("@bazel_skylib//rules:native_binary.bzl", "native_binary")
 
 cc_binary(
     name = "zip",
-    srcs = [
+    srcs = select({
+        "@platforms//os:windows": [":win_stub.c"],
+        "//conditions:default": [
         "zip.c",
         "zipfile.c",
         "zipup.c",
@@ -23,7 +25,10 @@ cc_binary(
         "trees.c",
         "unix/unix.c",
     ] + glob(["*.h", "unix/*.h"]),
-    copts = [
+    }),
+    copts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": [
         "-DUNIX",
         "-DUSE_ZLIB",
         "-DNO_ASM",
@@ -33,6 +38,17 @@ cc_binary(
         "-Wno-error=implicit-int",
         "-w",
     ],
-    linkopts = ["-lz"],
+    }),
+    linkopts = select({
+        "@platforms//os:windows": [],
+        "//conditions:default": ["-lz"],
+    }),
     visibility = ["//visibility:public"],
+)
+
+# InfoZip is Unix-only; Windows only needs the label to resolve (Android tooling is never run there).
+genrule(
+    name = "win_stub",
+    outs = ["win_stub.c"],
+    cmd = "echo 'int main(void) { return 1; }' > $@",
 )

@@ -1,7 +1,7 @@
 load("@rules_java//java:defs.bzl", "java_library")
 
 # icon.png as a classpath resource so painterResource("icons/icon.png") resolves at runtime.
-exports_files(["icon.png"], visibility = ["//kmp:__pkg__"])
+exports_files(["icon.png", "icon.ico"], visibility = ["//kmp:__pkg__"])
 
 java_library(
     name = "icon_resource",
@@ -12,6 +12,7 @@ java_library(
 
 genrule(
     name = "icon_icns",
+    visibility = ["//kmp:__pkg__"],
     srcs = ["icon.png"],
     outs = ["icon.icns"],
     # sips and iconutil exist only on macOS; this lets `bazel build //...` skip it elsewhere.
