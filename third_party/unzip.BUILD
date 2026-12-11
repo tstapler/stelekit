@@ -6,29 +6,30 @@ This file is the build_file for the @unzip_src http_archive in MODULE.bazel.
 load("@rules_cc//cc:defs.bzl", "cc_binary")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
+# Core sources (OBJS1-3 in unix/Makefile and win32/Makefile).
+_CORE_SRCS = [
+    "unzip.c",
+    "crc32.c",
+    "crypt.c",
+    "envargs.c",
+    "explode.c",
+    "extract.c",
+    "fileio.c",
+    "globals.c",
+    "inflate.c",
+    "list.c",
+    "match.c",
+    "process.c",
+    "ttyio.c",
+    "ubz2err.c",
+    "unreduce.c",
+    "unshrink.c",
+    "zipinfo.c",
+]
+
 cc_binary(
     name = "unzip_unix",
-    srcs = [
-        # Core sources (from unix/Makefile OBJS1-3 + unix platform module)
-        "unzip.c",
-        "crc32.c",
-        "crypt.c",
-        "envargs.c",
-        "explode.c",
-        "extract.c",
-        "fileio.c",
-        "globals.c",
-        "inflate.c",
-        "list.c",
-        "match.c",
-        "process.c",
-        "ttyio.c",
-        "ubz2err.c",
-        "unreduce.c",
-        "unshrink.c",
-        "zipinfo.c",
-        "unix/unix.c",
-    ] + glob(["*.h", "unix/*.h"]),  # all headers needed by the above sources
+    srcs = _CORE_SRCS + ["unix/unix.c"] + glob(["*.h", "unix/*.h"]),
     copts = [
         "-DUNIX",
         "-DUSE_ZLIB",
@@ -41,19 +42,37 @@ cc_binary(
         "-w",  # suppress all warnings from third-party C code
     ],
     linkopts = ["-lz"],
+    target_compatible_with = select({
+        "@platforms//os:windows": ["@platforms//:incompatible"],
+        "//conditions:default": [],
+    }),
     visibility = ["//visibility:private"],
 )
 
-# InfoZip is Unix-only: on Windows the system unzip (on PATH; CI uses Git for Windows') is wrapped instead.
-genrule(
-    name = "unzip_win_sh",
-    outs = ["unzip_win.sh"],
-    cmd = "printf '#!/bin/sh\\nexec unzip \"$$@\"\\n' > $@",
-)
-
-sh_binary(
+# Built with MSVC, following win32/Makefile (built-in inflate, so no zlib). Never fall back to a host
+# unzip: aar_import actions do not see the client PATH, and only some Git for Windows builds ship one.
+cc_binary(
     name = "unzip_win",
-    srcs = [":unzip_win_sh"],
+    srcs = _CORE_SRCS + [
+        "win32/nt.c",
+        "win32/win32.c",
+        "win32/win32i64.c",
+    ] + glob(["*.h", "win32/*.h"]),
+    copts = [
+        "/J",  # unsigned char
+        "/DWIN32",
+        "/DNO_ASM",
+        "/D_MBCS",
+        "/DUNICODE_SUPPORT",
+        "/w",
+    ],
+    includes = ["."],
+    linkopts = [
+        "advapi32.lib",
+        "user32.lib",
+    ],
+    target_compatible_with = ["@platforms//os:windows"],
+    visibility = ["//visibility:private"],
 )
 
 alias(
