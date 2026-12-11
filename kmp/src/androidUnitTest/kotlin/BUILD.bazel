@@ -128,3 +128,9 @@ filegroup(
     srcs = glob(["**/*.kt"]),
     visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
 )
+
+# Read by TestRegistrationAuditTest.
+exports_files(
+    ["BUILD.bazel"],
+    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)

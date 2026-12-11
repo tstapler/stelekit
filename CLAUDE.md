@@ -26,6 +26,12 @@ are migrated (Epic 7).
 | `./gradlew :androidApp:testDebugUnitTest` | `bazel test //androidApp:android_app_unit_tests --config=android` |
 | `./gradlew :androidApp:assembleDebug` | `bazel build //androidApp:android_app --config=android` (the real app: `androidApp/src/main`, version from `version.txt`, `--define=git_commit=<sha>`) |
 | `./gradlew wasmJsBrowserDistribution` | `bazel build //kmp:web_app` |
+| `./gradlew :kmp:jvmBenchmark` | `bazel run -c opt //kmp:jvm_benchmark -- [regex] [JMH flags]` |
+| `./gradlew :kmp:graphStats -PgraphPath=P` | `bazel run //kmp:graph_stats -- P` |
+| `./gradlew :kmp:runSync -Pargs=...` | `bazel run //kmp:run_sync -- --graph P` |
+| `-PrecompositionReport` | `bazel build --config=recomposition //kmp:recomposition_report` (output: `/tmp/stelekit-recomposition`) |
+| `./gradlew run` with JFR, `:kmp:convertLastProfile` | `./dev.sh`, `scripts/convert-jfr.sh` |
+| `./gradlew detektBaseline` | `bazel run //kmp:detekt_baseline` |
 
 ```bash
 # Launch desktop app
@@ -76,7 +82,6 @@ bazel build //kmp:android_app --config=android
 
 # Build web (WASM/JS) bundle — output: bazel-bin/kmp/web_dist.tar.gz
 # Bazel alone (third_party/rules_kotlin_wasm, third_party/web_bundler); this is what the site deploys.
-# `bazel build //kmp:web_dist_gradle` is the temporary Gradle fallback.
 bazel build //kmp:web_app
 
 # Run all Bazel tests

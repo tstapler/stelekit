@@ -42,6 +42,11 @@ define_kt_toolchain(
     language_version = "2.1",
 )
 
+_COMPOSE_OPTIONS = {
+    "suppressKotlinVersionCompatibilityCheck": "2.4.10",
+    "sourceInformation": "true",
+}
+
 # ── Compose compiler plugin ────────────────────────────────────────────────────
 # Uses the embeddable compiler plugin jar from Maven.
 # suppressKotlinVersionCompatibilityCheck is required because the Compose
@@ -52,9 +57,20 @@ kt_compiler_plugin(
     id = "androidx.compose.compiler.plugins.kotlin",
     target_embedded_compiler = True,
     visibility = ["//visibility:public"],
-    options = {
-        "suppressKotlinVersionCompatibilityCheck": "2.4.10",
-        "sourceInformation": "true",
+    options = _COMPOSE_OPTIONS,
+    deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
+)
+
+# Only for //kmp:recomposition_report, which is one compile: every module of the split shares one Kotlin module
+# name, so per-module reports would overwrite each other.
+kt_compiler_plugin(
+    name = "compose_compiler_report_plugin",
+    id = "androidx.compose.compiler.plugins.kotlin",
+    target_embedded_compiler = True,
+    visibility = ["//kmp:__pkg__"],
+    options = _COMPOSE_OPTIONS | {
+        "metricsDestination": "/tmp/stelekit-recomposition",
+        "reportsDestination": "/tmp/stelekit-recomposition",
     },
     deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
 )
@@ -146,18 +162,3 @@ toolchain(
 )
 
 exports_files(["version.txt"], visibility = ["//kmp:__pkg__", "//androidApp:__pkg__"])
-
-# Gradle inputs of //kmp:web_dist_gradle.
-filegroup(
-    name = "web_build_files",
-    srcs = [
-        "build.gradle.kts",
-        "gradle.properties",
-        "gradle/wrapper/gradle-wrapper.jar",
-        "gradle/wrapper/gradle-wrapper.properties",
-        "gradlew",
-        "settings.gradle.kts",
-        "version.txt",
-    ],
-    visibility = ["//kmp:__pkg__"],
-)

@@ -14,6 +14,7 @@ import org.junit.runners.Suite
 /** jvmTest classes that drive commonTest/businessTest fixtures (`//kmp/src/jvmTest/kotlin:jvm_scenario_tests`). */
 @RunWith(Suite::class)
 @Suite.SuiteClasses(
+    AllJvmScenarioTestsCompletenessTest::class,
     ArchitectureScenarioTest::class,
     DeterminismSpikeJvmTest::class,
     LargeSceneDegradationTest::class,

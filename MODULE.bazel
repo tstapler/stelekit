@@ -781,6 +781,27 @@ maven.install(
 
 use_repo(maven, "codegen_maven")
 
+# JMH for //kmp:jvm_benchmark. A separate hub so it cannot move a version on the app classpath; the Kotlin
+# stdlib comes from @maven_desktop. kotlinx-benchmark's annotations are typealiases of JMH's.
+# Repin: REPIN=1 bazel run @jmh_maven//:pin
+maven.install(
+    name = "jmh_maven",
+    artifacts = [
+        "org.jetbrains.kotlinx:kotlinx-benchmark-runtime-jvm:0.4.13",
+        "org.openjdk.jmh:jmh-core:1.37",
+        "org.openjdk.jmh:jmh-generator-annprocess:1.37",
+    ],
+    excluded_artifacts = [
+        "org.jetbrains.kotlin:kotlin-stdlib",
+        "org.jetbrains.kotlin:kotlin-stdlib-common",
+        "org.jetbrains:annotations",
+    ],
+    fetch_sources = False,
+    lock_file = "//:rules_jvm_external++maven+jmh_maven_install.json",
+    repositories = _MIRRORED_REPOSITORIES,
+)
+use_repo(maven, "jmh_maven")
+
 bazel_dep(name = "rules_detekt", version = "0.8.1.13", repo_name = "bazel_rules_detekt")
 
 # The rules default to -Xmx128m, too small for this source tree.

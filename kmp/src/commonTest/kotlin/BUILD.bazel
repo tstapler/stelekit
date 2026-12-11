@@ -748,3 +748,9 @@ filegroup(
     srcs = ["dev/stapler/stelekit/fixtures/FixtureGraphSeeds.kt"],
     visibility = ["//kmp/src/androidInstrumentedTest/kotlin:__pkg__"],
 )
+
+# Read by TestRegistrationAuditTest.
+exports_files(
+    ["BUILD.bazel"],
+    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)

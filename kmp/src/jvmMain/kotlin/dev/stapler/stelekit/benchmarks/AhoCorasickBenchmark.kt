@@ -2,9 +2,15 @@ package dev.stapler.stelekit.benchmarks
 
 import dev.stapler.stelekit.domain.AhoCorasickMatcher
 import kotlinx.benchmark.*
+import org.openjdk.jmh.annotations.Fork
+import org.openjdk.jmh.annotations.Measurement
 import org.openjdk.jmh.annotations.Scope
+import org.openjdk.jmh.annotations.Warmup
 
 @State(Scope.Benchmark)
+@Fork(1)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
 @BenchmarkMode(Mode.AverageTime)
 @OutputTimeUnit(BenchmarkTimeUnit.MICROSECONDS)
 open class AhoCorasickBenchmark {
