@@ -2,6 +2,7 @@
 
 import collections
 import hashlib
+import http.client
 import os
 import pathlib
 import re
@@ -50,7 +51,7 @@ class Repository:
                 try:
                     with urllib.request.urlopen(f"{url}/{path}", timeout=60) as response:
                         return response.read()
-                except OSError as e:
+                except (OSError, http.client.HTTPException) as e:  # the latter: a truncated body
                     errors.append(f"{url}: {e}")
                     missing += _is_missing(e)
             if missing == len(self.urls):
@@ -72,9 +73,10 @@ def sha256_of(data):
 
 def artifact_path(module, version, file_name):
     group, name = module.split(":")
-    for part in (group, name, version, file_name):
-        # These come from downloaded metadata and become URL and cache paths.
-        if not re.fullmatch(r"[\w.+\-]+", part) or ".." in part:
+    # These come from downloaded metadata and become URL and cache paths. An empty group segment
+    # (a leading dot) would make the path absolute.
+    for part in (*group.split("."), name, version, file_name):
+        if not re.fullmatch(r"[\w.+\-]+", part) or part.startswith(".") or ".." in part:
             raise ResolveError(f"{module}:{version}: unsafe path component {part!r}")
     return f"{group.replace('.', '/')}/{name}/{version}/{file_name}"
 

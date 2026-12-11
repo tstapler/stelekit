@@ -1,5 +1,5 @@
 {
-    "_comment": "Direct dependencies of the wasmJs target; the source of truth for wasmjs.lock.json. After editing, run scripts/ci/check-klib-lock.sh --write. List order sets the order the compiler sees the klibs.",
+    "_comment": "Direct dependencies of the wasmJs target; the source of truth for wasmjs.lock.json. After editing, run scripts/ci/check-klib-lock.sh --write. List order sets the order the compiler sees the klibs. The sqldelight entries under api are the version the SQLDelight plugin uses. The first repository is a mirror: Central answers 429 to shared CI addresses.",
     "repositories": [
         "https://maven-central.storage-download.googleapis.com/maven2",
         "https://maven.google.com",

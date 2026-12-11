@@ -7,13 +7,6 @@ scripts/ci/check-klib-lock.sh --write
 
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive", "http_file")
 
-# Mirror first: Central answers 429 to shared CI addresses.
-_REPOSITORIES = [
-    "https://maven-central.storage-download.googleapis.com/maven2",
-    "https://maven.google.com",
-    "https://repo1.maven.org/maven2",
-]
-
 def _repo_name(gav):
     return "kmp_klib_" + gav.replace(":", "_").replace(".", "_").replace("-", "_")
 
@@ -36,12 +29,13 @@ _hub = repository_rule(
 
 def _kmp_klibs_impl(module_ctx):
     lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.lock.json")))
+    repositories = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.deps.json")))["repositories"]
     files = {}
     for artifact in lock["artifacts"]:
         name = _repo_name(artifact["gav"])
         http_file(
             name = name,
-            urls = [repository + "/" + artifact["path"] for repository in _REPOSITORIES],
+            urls = [repository + "/" + artifact["path"] for repository in repositories],
             sha256 = artifact["sha256"],
             downloaded_file_path = artifact["path"].split("/")[-1],
         )
@@ -49,7 +43,7 @@ def _kmp_klibs_impl(module_ctx):
     skiko = lock["skiko_runtime"]
     http_archive(
         name = "skiko_wasm_runtime",
-        urls = [repository + "/" + skiko["path"] for repository in _REPOSITORIES],
+        urls = [repository + "/" + skiko["path"] for repository in repositories],
         sha256 = skiko["sha256"],
         type = "zip",
         build_file_content = 'filegroup(name = "files", srcs = glob(["*.mjs", "*.wasm"]), visibility = ["//visibility:public"])',

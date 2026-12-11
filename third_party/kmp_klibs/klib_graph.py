@@ -254,7 +254,9 @@ class Graph:
                 if not entry["name"].endswith(".klib"):
                     continue
                 path = artifact_path(name, version, entry["url"])
-                data = self.repository.fetch(path, entry.get("sha256"))
+                if not entry.get("sha256"):
+                    raise ResolveError(f"{name}:{version}: {entry['name']} is published without a sha256")
+                data = self.repository.fetch(path, entry["sha256"])
                 # Some publications ship an empty placeholder klib, which the Kotlin plugin leaves off.
                 with zipfile.ZipFile(io.BytesIO(data)) as klib:
                     if "default/manifest" not in klib.namelist():

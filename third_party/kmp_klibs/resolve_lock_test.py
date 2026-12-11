@@ -211,8 +211,67 @@ class GraphTest(ResolverTest):
             self.resolve("g:lib:1.0")
 
     def test_path_traversal_in_metadata_is_an_error(self):
+        unsafe = [
+            ("g:lib", "1.0", "../../etc/passwd"),
+            ("g:lib", "1.0", "a/b"),
+            ("g:lib", "1.0", ".."),
+            ("g:lib", ".ssh", "key"),
+            (".etc:cron.d", "x", "y"),  # would be the absolute path /etc/cron.d/x/y
+            ("g..h:lib", "1.0", "f"),
+        ]
+        for arguments in unsafe:
+            with self.subTest(arguments), self.assertRaisesRegex(ResolveError, "unsafe path"):
+                artifact_path(*arguments)
+
+    def test_unsafe_dependency_in_downloaded_metadata_is_never_fetched(self):
+        self.maven.library("g:lib:1.0", api=[{"group": ".tmp", "module": "x", "version": {"requires": "1.0"}}])
         with self.assertRaisesRegex(ResolveError, "unsafe path"):
-            artifact_path("g:lib", "1.0", "../../etc/passwd")
+            self.resolve("g:lib:1.0")
+
+    def test_klib_published_without_a_sha256_is_an_error(self):
+        self.maven.library("g:lib:1.0")
+        path = self.maven.root / "g/lib/1.0/lib-1.0.module"
+        metadata = json.loads(path.read_text())
+        for variant in metadata["variants"]:
+            del variant["files"][0]["sha256"]
+        path.write_text(json.dumps(metadata))
+        with self.assertRaisesRegex(ResolveError, "without a sha256"):
+            self.resolve("g:lib:1.0")
+
+    def test_corrupt_cached_klib_is_downloaded_again(self):
+        self.maven.library("g:lib:1.0")
+        self.resolve("g:lib:1.0")
+        (self.dir / "cache/g/lib/1.0/lib-1.0.klib").write_bytes(b"corrupt")
+        self.assertEqual(self.resolve("g:lib:1.0"), ["g:lib:1.0"])
+
+    def test_a_missing_file_is_taken_from_the_next_repository(self):
+        self.maven.library("g:lib:1.0")
+        repository = Repository([(self.dir / "empty").as_uri(), self.url], self.dir / "cache")
+        graph = Graph(repository, API, [resolve_lock.coordinate("g:lib:1.0")], [])
+        self.assertEqual(len(graph.resolve().klibs()), 1)
+
+    def test_rejects_and_requested_capabilities_are_errors(self):
+        rejecting = {"group": "g", "module": "x", "version": {"requires": "1.0", "rejects": ["2.0"]}}
+        for number, (bad, message) in enumerate(
+            [(rejecting, "rejects"), (dep("g:x:1.0", requestedCapabilities=[{}]), "capabilities")]
+        ):
+            self.maven.library(f"g:bad{number}:1.0", api=[bad])
+            with self.subTest(message), self.assertRaisesRegex(ResolveError, message):
+                self.resolve(f"g:bad{number}:1.0")
+
+    def test_pom_runtime_scope_only_reaches_the_runtime_classpath(self):
+        self.maven.library("g:lib:1.0")
+        entry = "<dependency><groupId>g</groupId><artifactId>{}</artifactId><version>1.0</version>{}</dependency>"
+        self.maven.pom(
+            "g:plain:1.0",
+            "<dependencies>"
+            + entry.format("lib", "<scope>runtime</scope>")
+            + entry.format("absent", "<scope>test</scope>")
+            + entry.format("absent", "<optional>true</optional>")
+            + "</dependencies>",
+        )
+        self.assertEqual(self.resolve("g:plain:1.0"), [])
+        self.assertEqual(self.resolve("g:plain:1.0", usage=RUNTIME), ["g:lib:1.0"])
 
 
 class VersionTest(unittest.TestCase):
@@ -289,6 +348,23 @@ class LockTest(ResolverTest):
         self.assertEqual((self.dir / "lock.json").read_text(), before, "--check must not write")
         self.run_tool("--write")
         self.assertEqual(self.run_tool("--check")[0], 0)
+
+    def test_check_fails_when_resolution_fails(self):
+        self.run_tool("--write")
+        self.deps["api"] = ["g:missing:1.0"]
+        code, output = self.run_tool("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("error:", output)
+
+    def test_conflicting_npm_versions_fail(self):
+        self.deps["npm"] = {"ws": "9.0.0"}
+        self.assertIn("npm package ws", self.run_tool("--write")[1])
+
+    def test_android_and_desktop_pins_are_compared_too(self):
+        for suffix in ("-android", "-desktop"):
+            self.module_bazel = f'"g:app{suffix}:2.0"'
+            with self.subTest(suffix):
+                self.assertEqual(self.run_tool("--write")[0], 1)
 
     def test_version_that_disagrees_with_module_bazel_fails(self):
         self.run_tool("--write")
