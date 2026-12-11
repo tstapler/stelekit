@@ -49,7 +49,8 @@ class Module:
 
 
 class Graph:
-    def __init__(self, repository, usage, roots, excludes):
+    def __init__(self, repository, usage, roots, excludes, target="wasmJs"):
+        self.target = target
         self.repository = repository
         self.usage = usage
         self.excludes = frozenset(excludes)
@@ -78,7 +79,7 @@ class Graph:
         metadata = self.metadata(module, self.modules[module].version)
         if metadata.get("pom"):
             return metadata["variants"][0]
-        return select_variant(metadata, self.usage, self.platform(module), module)
+        return select_variant(metadata, self.usage, self.platform(module), module, self.target)
 
     def requests(self, name):
         if name == ROOT:

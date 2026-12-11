@@ -41,7 +41,7 @@ class FakeMaven:
         path.write_bytes(data)
 
     def library(self, coordinate, api=(), runtime=None, constraints=(), manifest=True, npm=None):
-        """A wasmJs library with an api and a runtime variant sharing one klib."""
+        """A library with wasmJs api and runtime variants and an iOS api variant, sharing one klib."""
         name, version = coordinate.split(":")[1:]
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as klib:
@@ -62,6 +62,8 @@ class FakeMaven:
             }
             for usage, deps in ((API, api), (RUNTIME, api if runtime is None else runtime))
         ]
+        ios = {"org.jetbrains.kotlin.platform.type": "native", "org.jetbrains.kotlin.native.target": "ios_simulator_arm64"}
+        variants.append(dict(variants[0], name="ios", attributes={"org.gradle.usage": API, **ios}))
         self.module(coordinate, variants)
 
     def module(self, coordinate, variants):
@@ -416,14 +418,17 @@ class LockTest(ResolverTest):
             "differs_from_module_bazel": {},
         }
         self.module_bazel = ""
+        self.ios = {"ios": []}
 
     def run_tool(self, mode):
+        (self.dir / "ios.deps.json").write_text(json.dumps(self.ios))
         (self.dir / "deps.json").write_text(json.dumps(self.deps))
         (self.dir / "MODULE.bazel").write_text(self.module_bazel)
         output = io.StringIO()
         with contextlib.redirect_stdout(output):
             code = resolve_lock.main(
                 [mode, "--deps", str(self.dir / "deps.json"), "--lock", str(self.dir / "lock.json")]
+                + ["--ios-deps", str(self.dir / "ios.deps.json"), "--ios-lock", str(self.dir / "ios.lock.json")]
                 + ["--module-bazel", str(self.dir / "MODULE.bazel"), "--cache", str(self.dir / "cache")]
             )
         return code, output.getvalue()
@@ -449,6 +454,17 @@ class LockTest(ResolverTest):
         self.run_tool("--write")
         self.assertEqual(self.run_tool("--check")[0], 0)
 
+    def test_ios_lock_adds_its_own_dependencies_and_is_checked(self):
+        self.maven.library("g:driver:1.0")
+        self.run_tool("--write")
+        self.ios["ios"] = ["g:driver:1.0"]
+        code, output = self.run_tool("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("ios.lock.json is out of date", output)
+        self.run_tool("--write")
+        artifacts = json.loads((self.dir / "ios.lock.json").read_text())["artifacts"]
+        self.assertEqual([a["name"] for a in artifacts], ["app-1.0", "driver-1.0", "skiko-1.0"])
+
     def test_check_fails_when_resolution_fails(self):
         self.run_tool("--write")
         self.deps["api"] = ["g:missing:1.0"]
@@ -472,6 +488,14 @@ class LockTest(ResolverTest):
         code, output = self.run_tool("--check")
         self.assertEqual(code, 1)
         self.assertIn("g:app: wasmjs.deps.json has 1.0, MODULE.bazel has ['2.0']", output)
+
+    def test_ios_version_that_disagrees_with_module_bazel_fails(self):
+        self.maven.library("g:driver:1.0")
+        self.ios["ios"] = ["g:driver:1.0"]
+        self.module_bazel = '"g:driver:2.0"'
+        code, output = self.run_tool("--write")
+        self.assertEqual(code, 1)
+        self.assertIn("g:driver: ios_simulator_arm64.deps.json has 1.0", output)
 
     def test_one_of_two_pins_drifting_fails(self):
         self.module_bazel = '"g:app:1.0", "g:app-jvm:2.0"'

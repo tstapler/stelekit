@@ -145,3 +145,12 @@ build --worker_max_multiplex_instances=KotlinCompile=3
 # --config=remote-cache to any bazel command.
 build:remote-cache --remote_cache=http://127.0.0.1:9090
 build:remote-cache --remote_upload_local_results
+
+# ── iOS simulator (//kmp/ios, macOS only) ─────────────────────────────────────
+build:ios-sim --platforms=@build_bazel_apple_support//platforms:ios_sim_arm64
+build:ios-sim --ios_minimum_os=15.0
+# The default JVM heap (a quarter of RAM) is too small for the Kotlin/Native worker; the
+# framework link ran out at 5 GB.
+build:ios-sim --worker_extra_flag=KotlinNativeCompile=--jvm_flag=-Xmx5g
+build:ios-sim --worker_extra_flag=KotlinNativeLink=--jvm_flag=-Xmx10g
+build:ios-sim --worker_quit_after_build

@@ -1,0 +1,10 @@
+{
+    "_comment": "Direct dependencies of the iOS target beyond the api and common lists in wasmjs.deps.json, which it shares along with the repositories and excludes. After editing, run scripts/ci/check-klib-lock.sh --write.",
+    "ios": [
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2",
+        "app.cash.sqldelight:native-driver:2.3.2",
+        "io.ktor:ktor-client-darwin:3.1.3",
+        "com.juul.kable:core:0.32.0",
+        "com.akuleshov7:ktoml-core:0.7.1"
+    ]
+}

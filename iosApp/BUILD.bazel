@@ -1,0 +1,7 @@
+exports_files(
+    [
+        "FoundationModelsShim/FoundationModelsShim.swift",
+        "PingShim/PingShim.swift",
+    ],
+    visibility = ["//kmp/ios:__pkg__"],
+)

@@ -1,7 +1,9 @@
 """Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile, //:link,
-//:test_compile and //:test_link.
+//:test_compile and //:test_link, and the iOS simulator klibs as the kt_native_import targets
+listed in @kmp_ios_sim//:deps.bzl.
 
-wasmjs.deps.json lists the direct dependencies. After changing it, regenerate the lock:
+wasmjs.deps.json and ios_simulator_arm64.deps.json list the direct dependencies. After changing
+one, regenerate the locks:
 scripts/ci/check-klib-lock.sh --write
 """
 
@@ -27,9 +29,47 @@ _hub = repository_rule(
     attrs = {name: attr.label_list() for name in ["compile", "link", "test_compile", "test_link"]},
 )
 
+def _native_hub_impl(ctx):
+    lines = ['load("%s", "kt_native_import")' % ctx.attr.defs, 'package(default_visibility = ["//visibility:public"])', ""]
+    for name, klib in zip(ctx.attr.names, ctx.attr.klibs):
+        lines.append('kt_native_import(name = "%s", klib = "%s", tags = ["manual"])' % (name, klib))
+    ctx.file("BUILD.bazel", "\n".join(lines) + "\n")
+    ctx.file("deps.bzl", "KLIBS = [%s]\n" % ", ".join(['Label("//:%s")' % n for n in ctx.attr.names]))
+
+_native_hub = repository_rule(
+    implementation = _native_hub_impl,
+    attrs = {
+        "defs": attr.string(mandatory = True),
+        "names": attr.string_list(),
+        "klibs": attr.label_list(),
+    },
+)
+
+def _ios_klibs(module_ctx, repositories):
+    lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:ios_simulator_arm64.lock.json")))
+    names = []
+    klibs = []
+    for artifact in lock["artifacts"]:
+        name = "ios_" + _repo_name(artifact["name"])
+        http_file(
+            name = name,
+            urls = [repository + "/" + artifact["path"] for repository in repositories],
+            sha256 = artifact["sha256"],
+            downloaded_file_path = artifact["name"] + ".klib",
+        )
+        names.append(artifact["name"])
+        klibs.append("@%s//file" % name)
+    _native_hub(
+        name = "kmp_ios_sim",
+        defs = str(Label("@rules_kotlin_native//kotlin_native:kt_native_import.bzl")),
+        names = names,
+        klibs = klibs,
+    )
+
 def _kmp_klibs_impl(module_ctx):
     lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.lock.json")))
     repositories = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.deps.json")))["repositories"]
+    _ios_klibs(module_ctx, repositories)
     files = {}
     for artifact in lock["artifacts"]:
         name = _repo_name(artifact["gav"])

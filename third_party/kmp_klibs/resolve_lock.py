@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes or checks wasmjs.lock.json from wasmjs.deps.json, without Gradle.
+"""Writes or checks the wasmJs and iOS klib locks from their .deps.json files, without Gradle.
 
-Reads Gradle Module Metadata (.module) from the Maven repositories, picks the wasmJs variants and
+Reads Gradle Module Metadata (.module) from the Maven repositories, picks each target's variants and
 resolves versions the way Gradle does (highest wins), listing klibs in Gradle's order. Metadata
 features these dependencies do not use (version ranges, rejects, capabilities, POM parents) are
 errors, not guesses.
@@ -81,6 +81,17 @@ def build_lock(deps, repository):
     }
 
 
+def build_ios_lock(deps, ios, repository):
+    """The iOS compile classpath; it takes the shared dependencies and repositories from `deps`."""
+    roots = [coordinate(c) for c in deps["api"] + deps["common"] + ios["ios"]]
+    graph = Graph(repository, "kotlin-api", roots, deps["excludes"], target="ios_simulator_arm64")
+    artifacts = {
+        path: {"name": path.rsplit("/", 1)[1].removesuffix(".klib"), "path": path, "sha256": sha}
+        for _, path, sha, _ in graph.resolve().klibs()
+    }
+    return {"artifacts": [artifacts[path] for path in sorted(artifacts)]}
+
+
 def render(lock):
     return json.dumps(lock, indent=4) + "\n"
 
@@ -90,19 +101,19 @@ def render(lock):
 _PLATFORM_SUFFIXES = ("", "-jvm", "-android", "-desktop")
 
 
-def module_bazel_drift(deps, module_bazel):
-    """Direct wasm dependencies for which any JVM or Android pin in MODULE.bazel is another version."""
+def module_bazel_drift(deps, module_bazel, ios=()):
+    """Direct wasm or iOS dependencies for which any JVM or Android pin in MODULE.bazel is another version."""
     pinned = collections.defaultdict(set)
     code = "\n".join(line.split("#", 1)[0] for line in module_bazel.splitlines())
     for group, name, version in re.findall(r'"([\w.\-]+):([\w.\-]+):([\w.\-]+)"', code):
         pinned[f"{group}:{name}"].add(version)
 
     declared = {}
-    for key in ("test_wasm", "api", "wasm", "common", "common_test", "test_constraints"):
-        for text in deps[key]:
-            r = coordinate(text)
-            if r.version:
-                declared[r.module] = r.version
+    lists = [deps[k] for k in ("test_wasm", "api", "wasm", "common", "common_test", "test_constraints")]
+    for text in [t for texts in [*lists, ios] for t in texts]:
+        r = coordinate(text)
+        if r.version:
+            declared[r.module] = r.version
 
     allowed = deps["differs_from_module_bazel"]
     problems, differing = [], set()
@@ -112,7 +123,8 @@ def module_bazel_drift(deps, module_bazel):
             differing.add(module)
             recorded = allowed.get(module, {})
             if (recorded.get("wasm"), recorded.get("module_bazel")) != (version, sorted(theirs)):
-                problems.append(f"{module}: wasmjs.deps.json has {version}, MODULE.bazel has {sorted(theirs)}")
+                source = "ios_simulator_arm64.deps.json" if any(t.startswith(module + ":") for t in ios) else "wasmjs.deps.json"
+                problems.append(f"{module}: {source} has {version}, MODULE.bazel has {sorted(theirs)}")
     problems += [f"{m}: listed in differs_from_module_bazel but no longer differs" for m in sorted(set(allowed) - differing)]
     return problems
 
@@ -124,36 +136,43 @@ def main(argv=None):
     mode.add_argument("--write", action="store_true", help="rewrite the lock")
     parser.add_argument("--deps", default=HERE / "wasmjs.deps.json", type=pathlib.Path)
     parser.add_argument("--lock", default=HERE / "wasmjs.lock.json", type=pathlib.Path)
+    parser.add_argument("--ios-deps", default=HERE / "ios_simulator_arm64.deps.json", type=pathlib.Path)
+    parser.add_argument("--ios-lock", default=HERE / "ios_simulator_arm64.lock.json", type=pathlib.Path)
     parser.add_argument("--module-bazel", default=HERE.parents[1] / "MODULE.bazel", type=pathlib.Path)
     cache = os.environ.get("KLIB_LOCK_CACHE") or pathlib.Path.home() / ".cache/stelekit-klib-lock"
     parser.add_argument("--cache", default=cache)
     args = parser.parse_args(argv)
 
     deps = json.loads(args.deps.read_text())
-    drift = module_bazel_drift(deps, args.module_bazel.read_text())
+    ios = json.loads(args.ios_deps.read_text())
+    drift = module_bazel_drift(deps, args.module_bazel.read_text(), ios["ios"])
     if drift:
-        print("Versions differ between wasmjs.deps.json and MODULE.bazel:\n  " + "\n  ".join(drift))
+        print("Versions differ between the .deps.json files and MODULE.bazel:\n  " + "\n  ".join(drift))
         print("Align them, or record a deliberate difference in differs_from_module_bazel.")
         return 1
     try:
-        text = render(build_lock(deps, Repository(deps["repositories"], args.cache)))
+        repository = Repository(deps["repositories"], args.cache)
+        locks = [(args.lock, render(build_lock(deps, repository)))]
+        locks.append((args.ios_lock, render(build_ios_lock(deps, ios, repository))))
     except ResolveError as e:
         print(f"error: {e}")
         return 1
 
-    current = args.lock.read_text() if args.lock.is_file() else ""
-    if args.write:
-        args.lock.write_text(text)
-        print(f"{args.lock}: {'unchanged' if text == current else 'updated'}")
-        return 0
-    if text != current:
-        sys.stdout.writelines(
-            difflib.unified_diff(current.splitlines(True), text.splitlines(True), "committed", "resolved")
-        )
-        print(f"{args.lock} is out of date. Run scripts/ci/check-klib-lock.sh --write and commit the result.")
-        return 1
-    print(f"{args.lock} is up to date.")
-    return 0
+    stale = False
+    for path, text in locks:
+        current = path.read_text() if path.is_file() else ""
+        if args.write:
+            path.write_text(text)
+            print(f"{path}: {'unchanged' if text == current else 'updated'}")
+        elif text != current:
+            stale = True
+            sys.stdout.writelines(
+                difflib.unified_diff(current.splitlines(True), text.splitlines(True), "committed", "resolved")
+            )
+            print(f"{path} is out of date. Run scripts/ci/check-klib-lock.sh --write and commit the result.")
+        else:
+            print(f"{path} is up to date.")
+    return 1 if stale else 0
 
 
 if __name__ == "__main__":

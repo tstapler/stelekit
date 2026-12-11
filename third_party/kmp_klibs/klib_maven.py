@@ -159,8 +159,20 @@ def intersect_excludes(left, right):
     return frozenset(both)
 
 
-def select_variant(metadata, usage, platform, module):
-    """The variant a wasmJs compile ('kotlin-api') or runtime ('kotlin-runtime') classpath gets."""
+# Kotlin target -> (name in errors, {attribute: (required value, value assumed when absent)}).
+# kotlin-stdlib's native variant names no native target.
+TARGETS = {
+    "wasmJs": ("wasmJs", {"org.jetbrains.kotlin.platform.type": ("wasm", None), "org.jetbrains.kotlin.wasm.target": ("js", "js")}),
+    "ios_simulator_arm64": (
+        "iOS simulator",
+        {"org.jetbrains.kotlin.platform.type": ("native", None), "org.jetbrains.kotlin.native.target": ("ios_simulator_arm64", "ios_simulator_arm64")},
+    ),
+}
+
+
+def select_variant(metadata, usage, platform, module, target="wasmJs"):
+    """The variant a compile ('kotlin-api') or runtime ('kotlin-runtime') classpath of `target` gets."""
+    label, required = TARGETS[target]
     matches = []
     for variant in metadata.get("variants", []):
         attributes = variant.get("attributes", {})
@@ -171,9 +183,7 @@ def select_variant(metadata, usage, platform, module):
             if category == "platform" and offered == wanted:
                 matches.append((0, variant))
             continue
-        if category != "library" or attributes.get("org.jetbrains.kotlin.platform.type") != "wasm":
-            continue
-        if attributes.get("org.jetbrains.kotlin.wasm.target", "js") != "js":
+        if category != "library" or any(attributes.get(k, default) != v for k, (v, default) in required.items()):
             continue
         if offered == usage:
             matches.append((0, variant))
@@ -185,7 +195,7 @@ def select_variant(metadata, usage, platform, module):
     if len(matches) != 1:
         found = [v["name"] for v in matches] or [v["name"] for v in metadata.get("variants", [])]
         problem = "several" if matches else "no"
-        raise ResolveError(f"{module}: {problem} wasmJs variant for {usage}; candidates {found}")
+        raise ResolveError(f"{module}: {problem} {label} variant for {usage}; candidates {found}")
     return matches[0]
 
 

@@ -9,6 +9,7 @@ import arrow.core.left
 import arrow.core.right
 import dev.stapler.stelekit.error.DomainError
 import dev.stapler.stelekit.export.ShareProvider
+import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import platform.Foundation.NSString
@@ -49,6 +50,7 @@ class IosShareProvider : ShareProvider {
         shareText(plainFallback, "text/plain")
     }
 
+    @OptIn(ExperimentalForeignApi::class)
     override suspend fun saveToFile(
         content: String,
         suggestedName: String,
@@ -68,7 +70,7 @@ class IosShareProvider : ShareProvider {
                 error = null
             )
             if (!written) {
-                return@withContext DomainError.ExportError.ShareFailed(
+                return DomainError.ExportError.ShareFailed(
                     "Failed to write temp file for sharing"
                 ).left()
             }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Fails when third_party/kmp_klibs/wasmjs.lock.json does not match wasmjs.deps.json, or when that
-# file's versions drift from MODULE.bazel. `--write` regenerates the lock. Needs python3 and network.
+# Fails when a lock in third_party/kmp_klibs (wasmJs, iOS) does not match its .deps.json, or when
+# wasmjs.deps.json drifts from MODULE.bazel. `--write` regenerates them. Needs python3 and network.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ $# -gt 0 ] || set -- --check

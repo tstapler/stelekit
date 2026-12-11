@@ -39,3 +39,10 @@ filegroup(
     srcs = glob(["**/*.kt"]),
     visibility = ["//kmp:__pkg__"],
 )
+
+# Sources for the Kotlin/Native compile (//kmp/ios:kmp_klib).
+filegroup(
+    name = "ios_srcs",
+    srcs = glob(["**/*.kt"], allow_empty = False),
+    visibility = ["//kmp/ios:__pkg__"],
+)

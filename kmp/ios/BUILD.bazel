@@ -1,0 +1,99 @@
+"""iOS (arm64 simulator) under Bazel; macOS hosts only. See docs/adr/ADR-021-ios-bazel-feasibility.md.
+
+    bazel build --config=ios-sim //kmp/ios:kmp_framework
+"""
+
+load("@build_bazel_rules_swift//swift:swift_library.bzl", "swift_library")
+load("@kmp_ios_sim//:deps.bzl", "KLIBS")
+load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
+load("@rules_kotlin_native//kotlin_native:kt_native_cinterop.bzl", "kt_native_cinterop")
+load("@rules_kotlin_native//kotlin_native:kt_native_library.bzl", "kt_native_library")
+load("@rules_kotlin_native//kotlin_native:kt_native_static_framework.bzl", "kt_native_static_framework")
+
+# manual: needs Xcode, so `//...` skips these on Linux.
+_TAGS = [
+    "ios",
+    "manual",
+]
+
+_SHIMS = [
+    "FoundationModelsShim",
+    "PingShim",
+]
+
+[
+    swift_library(
+        name = shim,
+        srcs = ["//iosApp:%s/%s.swift" % (shim, shim)],
+        generated_header_name = "%s-Swift.h" % shim,
+        generates_header = True,
+        module_name = shim,
+        tags = _TAGS,
+    )
+    for shim in _SHIMS
+]
+
+[
+    kt_native_cinterop(
+        name = "%s_cinterop" % shim,
+        src = "//kmp/src/nativeInterop/cinterop:%s.def" % shim,
+        # The shim's headers are a Clang module. Each action gets its own module cache: with the
+        # shared default one, cinterop died at random with a NullPointerException.
+        copts = [
+            "-fmodules",
+            "-fmodules-cache-path=clang-modules-%s" % shim,
+        ],
+        tags = _TAGS,
+        deps = [":" + shim],
+    )
+    for shim in _SHIMS
+]
+
+# Not //:compose_compiler_plugin and friends: those are relocated for rules_kotlin's compiler, while
+# Kotlin/Native ships the embeddable one (NoClassDefFoundError: com/intellij/psi/PsiElement).
+kt_compiler_plugin(
+    name = "compose_compiler_plugin",
+    id = "androidx.compose.compiler.plugins.kotlin",
+    options = {"sourceInformation": "true"},
+    tags = ["manual"],
+    deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
+)
+
+kt_compiler_plugin(
+    name = "serialization_compiler_plugin",
+    id = "org.jetbrains.kotlinx.serialization",
+    tags = ["manual"],
+    deps = ["@maven//:org_jetbrains_kotlin_kotlin_serialization_compiler_plugin_embeddable"],
+)
+
+# commonMain + iosMain. The Compose resource collectors are left out, as in the JVM build.
+kt_native_library(
+    name = "kmp_klib",
+    srcs = [
+        "//kmp/src/commonMain/kotlin:ios_srcs",
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:ios_srcs",
+        "//kmp/src/generated/compose-resources:font_srcs",
+        "//kmp/src/generated/sqldelight:ios_srcs",
+        "//kmp/src/generated/sqldelight-telemetry:ios_srcs",
+    ],
+    kotlinc_opts = [
+        "-opt-in=kotlin.time.ExperimentalTime",
+        "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+    ],
+    module_name = "stelekit:kmp",
+    platform_srcs = ["//kmp/src/iosMain/kotlin:ios_srcs"],
+    plugins = [
+        ":compose_compiler_plugin",
+        ":serialization_compiler_plugin",
+    ],
+    tags = _TAGS,
+    deps = KLIBS + [":%s_cinterop" % shim for shim in _SHIMS],
+)
+
+# Static, unlike Gradle's dynamic `binaries.framework` (the ruleset has no dynamic rule).
+kt_native_static_framework(
+    name = "kmp_framework",
+    bundle_name = "kmp",
+    tags = _TAGS,
+    deps = [":kmp_klib"],
+)

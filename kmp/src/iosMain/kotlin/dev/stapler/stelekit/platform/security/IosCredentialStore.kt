@@ -8,12 +8,23 @@ import kotlinx.cinterop.alloc
 import kotlinx.cinterop.memScoped
 import kotlinx.cinterop.ptr
 import kotlinx.cinterop.value
+import platform.CoreFoundation.CFDictionaryAddValue
+import platform.CoreFoundation.CFDictionaryCreateMutable
+import platform.CoreFoundation.CFDictionaryRef
+import platform.CoreFoundation.CFRelease
+import platform.CoreFoundation.CFStringRef
+import platform.CoreFoundation.CFTypeRef
 import platform.CoreFoundation.CFTypeRefVar
+import platform.CoreFoundation.kCFBooleanTrue
+import platform.CoreFoundation.kCFTypeDictionaryKeyCallBacks
+import platform.CoreFoundation.kCFTypeDictionaryValueCallBacks
+import platform.Foundation.CFBridgingRelease
+import platform.Foundation.CFBridgingRetain
 import platform.Foundation.NSData
-import platform.Foundation.NSMutableDictionary
 import platform.Foundation.NSString
 import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
+import platform.Foundation.dataUsingEncoding
 import platform.Security.SecItemAdd
 import platform.Security.SecItemCopyMatching
 import platform.Security.SecItemDelete
@@ -33,49 +44,54 @@ actual class CredentialStore actual constructor() : CredentialAccess {
     private val service = "dev.stapler.stelekit.credentials"
 
     actual override fun store(key: String, value: String) {
-        val valueBytes = value.encodeToByteArray()
-        val valueData = valueBytes.usePinned { pinned ->
-            NSData.dataWithBytes(pinned.addressOf(0), valueBytes.size.toULong())
+        delete(key)
+        @Suppress("CAST_NEVER_SUCCEEDS")
+        val data = (value as NSString).dataUsingEncoding(NSUTF8StringEncoding) ?: return
+        withRetained(data) { valueData ->
+            withQuery(key, kSecValueData to valueData) { SecItemAdd(it, null) }
         }
-
-        val deleteQuery = baseQuery(key)
-        @Suppress("UNCHECKED_CAST")
-        SecItemDelete(deleteQuery as platform.CoreFoundation.CFDictionaryRef)
-
-        val addQuery = NSMutableDictionary(dictionary = deleteQuery)
-        @Suppress("UNCHECKED_CAST")
-        addQuery[kSecValueData as Any] = valueData
-        @Suppress("UNCHECKED_CAST")
-        SecItemAdd(addQuery as platform.CoreFoundation.CFDictionaryRef, null)
     }
 
     actual override fun retrieve(key: String): String? = memScoped {
-        val query = NSMutableDictionary(dictionary = baseQuery(key))
-        @Suppress("UNCHECKED_CAST")
-        query[kSecReturnData as Any] = true
-        @Suppress("UNCHECKED_CAST")
-        query[kSecMatchLimit as Any] = kSecMatchLimitOne
-
         val result = alloc<CFTypeRefVar>()
-        @Suppress("UNCHECKED_CAST")
-        val status = SecItemCopyMatching(query as platform.CoreFoundation.CFDictionaryRef, result.ptr)
+        val status = withQuery(key, kSecReturnData to kCFBooleanTrue, kSecMatchLimit to kSecMatchLimitOne) {
+            SecItemCopyMatching(it, result.ptr)
+        }
         if (status != errSecSuccess) return@memScoped null
 
-        val data = result.value as? NSData ?: return@memScoped null
-        NSString.create(data, NSUTF8StringEncoding) as? String
+        val data = CFBridgingRelease(result.value) as? NSData ?: return@memScoped null
+        NSString.create(data = data, encoding = NSUTF8StringEncoding)?.toString()
     }
 
     actual override fun delete(key: String) {
-        @Suppress("UNCHECKED_CAST")
-        SecItemDelete(baseQuery(key) as platform.CoreFoundation.CFDictionaryRef)
+        withQuery(key) { SecItemDelete(it) }
     }
 
-    private fun baseQuery(key: String): NSMutableDictionary = NSMutableDictionary().apply {
-        @Suppress("UNCHECKED_CAST")
-        this[kSecClass as Any] = kSecClassGenericPassword
-        @Suppress("UNCHECKED_CAST")
-        this[kSecAttrService as Any] = service
-        @Suppress("UNCHECKED_CAST")
-        this[kSecAttrAccount as Any] = key
+    /** Runs [block] with the generic-password query for [key] plus [extra], then releases it. */
+    private fun <T> withQuery(key: String, vararg extra: Pair<CFStringRef?, CFTypeRef?>, block: (CFDictionaryRef?) -> T): T =
+        withRetained(service) { serviceRef ->
+            withRetained(key) { account ->
+                val query = CFDictionaryCreateMutable(
+                    null, 0, kCFTypeDictionaryKeyCallBacks.ptr, kCFTypeDictionaryValueCallBacks.ptr,
+                )
+                try {
+                    CFDictionaryAddValue(query, kSecClass, kSecClassGenericPassword)
+                    CFDictionaryAddValue(query, kSecAttrService, serviceRef)
+                    CFDictionaryAddValue(query, kSecAttrAccount, account)
+                    extra.forEach { (name, ref) -> CFDictionaryAddValue(query, name, ref) }
+                    block(query)
+                } finally {
+                    CFRelease(query)
+                }
+            }
+        }
+
+    private fun <T> withRetained(value: Any, block: (CFTypeRef?) -> T): T {
+        val ref = CFBridgingRetain(value)
+        try {
+            return block(ref)
+        } finally {
+            CFRelease(ref)
+        }
     }
 }
