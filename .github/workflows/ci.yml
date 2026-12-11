@@ -96,7 +96,7 @@ jobs:
       # shrink" for a removed one (ADR-002 layer 2). --allowlist ties it to wiring-allowlist.txt.
       - name: Reachability and CI-script Python tests
         if: ${{ !cancelled() }}
-        run: python3 -m unittest scripts/ci/reachability_scan_test.py scripts/ci/coverage_baseline_workflow_test.py scripts/ci/coverage-map_test.py scripts/ci/changed_paths_test.py scripts/ci/release_proof_test.py -v
+        run: python3 -m unittest scripts/ci/reachability_scan_test.py scripts/ci/coverage_baseline_workflow_test.py scripts/ci/coverage-map_test.py scripts/ci/changed_paths_test.py scripts/ci/release_proof_test.py scripts/ci/bazel_diff_coverage_test.py -v
 
       - name: Previous wiring allowlist (pull requests only)
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}

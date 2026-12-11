@@ -26,7 +26,8 @@ class DemoGraphIntegrationTest {
         runBlocking {
             val graphDir = getClasspathDirectory(javaClass.classLoader, "demo-graph")
 
-            val fileSystem = PlatformFileSystem()
+            // Extracted under TEST_TMPDIR, which need not be inside user.home.
+            val fileSystem = PlatformFileSystem.withRoot(graphDir.absolutePath)
             val pageRepository = InMemoryPageRepository()
             val blockRepository = DatalogBlockRepository()
             val graphLoader = GraphLoader(fileSystem, pageRepository, blockRepository)
