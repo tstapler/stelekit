@@ -15,7 +15,7 @@ runs:
       uses: actions/cache/restore@v6
       with:
         path: .klib-lock-passed
-        key: klib-lock-passed-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/**', 'buildSrc/src/**', 'kotlin-js-store/**', 'third_party/kmp_klibs/**', 'third_party/web_bundler/package.json', 'scripts/ci/check-klib-lock.sh') }}
+        key: klib-lock-passed-${{ hashFiles('**/*.gradle.kts', '**/gradle.properties', 'gradle/**', 'buildSrc/src/**', 'kotlin-js-store/**', 'third_party/kmp_klibs/**', 'third_party/web_bundler/package.json', 'scripts/ci/check-klib-lock.sh') }}
         lookup-only: true
 
     - uses: actions/setup-java@v6
