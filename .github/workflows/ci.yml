@@ -210,29 +210,34 @@ jobs:
   # Detekt runs in bazel-ci.yml (job bazel-detekt).
 
   # Story 6.2.2: the sketch engine's JVM performance budgets. No draft-PR `if:` here, so it also runs on push to
-  # main (BUG-002 only affects benchmark.yml and android-benchmark.yml).
+  # main (BUG-002 only affects benchmark.yml and android-benchmark.yml). A breach fails the test, so the job.
   sketch-engine-budgets:
     name: Sketch engine budgets
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - uses: tstapler/gha-actions/gradle-ci-memory@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      # A breach of benchmarks/budgets/sketch-engine-budgets.json fails the test, so it fails the job.
+      # Wall-clock gate: --cache_test_results=no so a cached pass is never reported as a measurement.
       - name: Run SketchEngineBenchmark
-        run: ./gradlew :kmp:jvmTest --tests "dev.stapler.stelekit.sketch.v2.SketchEngineBenchmark" --no-daemon --build-cache -i
+        run: |
+          set -o pipefail
+          bazel test //kmp/src/jvmTest/kotlin:sketch_engine_budgets --config=remote-cache \
+            --cache_test_results=no --test_output=all 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/sketch-budgets.log"
+          grep -c '^SKETCH-BENCH ' "$RUNNER_TEMP/sketch-budgets.log"
 
   # ── Change-scoped quality gate: incremental coverage + mutation ──────────
   # Runs only the tests tied to the PR's changed files (see kmp/build.gradle.kts) under JaCoCo:
