@@ -1,7 +1,7 @@
 """Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile, //:link,
 //:test_compile and //:test_link.
 
-Regenerate the lock after a dependency change: ./gradlew :kmp:dumpWasmJsKlibLock -PenableJs=true
+Regenerate the lock after a dependency change: scripts/ci/check-klib-lock.sh
 """
 
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive", "http_file")

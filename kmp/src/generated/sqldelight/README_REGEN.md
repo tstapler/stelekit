@@ -9,9 +9,8 @@ Re-run whenever you change any `.sq` file under `kmp/src/commonMain/sqldelight/`
 ## Regeneration command
 
 ```bash
-./gradlew :kmp:generateCommonMainSteleDatabase
-rsync -a kmp/build/generated/sqldelight/code/SteleDatabase/commonMain/ kmp/src/generated/sqldelight/
-git add kmp/src/generated/sqldelight/
+scripts/ci/check-generated-sources.sh
+git add kmp/src/generated/
 ```
 
 ## Rationale

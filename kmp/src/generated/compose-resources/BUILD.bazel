@@ -1,6 +1,6 @@
-"""Checked-in Compose resource accessors (the `Res` class), which only the Compose Gradle plugin can generate.
+"""Checked-in Compose resource accessors (the `Res` class).
 
-Regenerate with scripts/ci/sync-compose-resources.sh after changing kmp/src/commonMain/composeResources.
+Regenerate with scripts/ci/check-generated-sources.sh after changing kmp/src/commonMain/composeResources.
 """
 
 filegroup(

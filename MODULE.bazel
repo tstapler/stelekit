@@ -747,6 +747,38 @@ maven.install(
 )
 use_repo(maven, "detekt_maven")
 
+# Generators behind //tools/codegen: the SQLDelight and Compose resource code the Gradle plugins run.
+# Keep versions equal to settings.gradle.kts. Repin: REPIN=1 bazel run @codegen_maven//:pin
+maven.install(
+    name = "codegen_maven",
+    artifacts = [
+        "app.cash.sqldelight:compiler-env:2.3.2",
+        "app.cash.sqldelight:core:2.3.2",
+        "app.cash.sqldelight:sqlite-3-18-dialect:2.3.2",
+        "app.cash.sql-psi:environment:0.7.3",
+    ],
+    lock_file = "//:rules_jvm_external++maven+codegen_maven_install.json",
+    fetch_sources = False,
+    repositories = _MIRRORED_REPOSITORIES,
+)
+
+# Only the plugin jars: their dependencies are Gradle itself and the Kotlin Gradle plugin.
+[
+    maven.artifact(
+        name = "codegen_maven",
+        artifact = artifact,
+        exclusions = ["*:*"],
+        group = group,
+        version = version,
+    )
+    for group, artifact, version in [
+        ("app.cash.sqldelight", "gradle-plugin", "2.3.2"),
+        ("org.jetbrains.compose", "compose-gradle-plugin", "1.10.3"),
+    ]
+]
+
+use_repo(maven, "codegen_maven")
+
 bazel_dep(name = "rules_detekt", version = "0.8.1.13", repo_name = "bazel_rules_detekt")
 
 # The rules default to -Xmx128m, too small for this source tree.
