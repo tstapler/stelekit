@@ -3,12 +3,8 @@ import kotlin.math.max
 
 // ─── Entry point ─────────────────────────────────────────────────────────────
 //
-// CLI:    java -jar flamegraph.jar [--width N] [--title T] [--colors SCHEME]
-//                                  [--output file.svg] [input.collapsed]
-//
-// Gradle: ./gradlew -q :tools:flamegraph:run \
-//           -Pfg.width=1800 -Pfg.title="My Graph" -Pfg.colors=mem \
-//           -Pfg.input=alloc.collapsed -Pfg.output=flamegraph.svg
+// CLI:    bazel run //tools/flamegraph -- [--width N] [--title T] [--colors SCHEME]
+//                                         [--output file.svg] [input.collapsed]
 //
 // Color schemes: hot (default), mem, java, io
 

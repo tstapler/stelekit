@@ -210,19 +210,16 @@ actionlint -color
 # Security audit all workflow files (uses uvx — no persistent install required)
 uvx 'zizmor==1.25.2' .
 
-# Run benchmark locally — mirrors CI, generates flamegraph PNGs (requires async-profiler + librsvg)
+# Run benchmark locally (Bazel) — mirrors CI, generates flamegraph PNGs (requires async-profiler + librsvg)
 ./scripts/benchmark-local.sh /path/to/your/graph   # real graph (recommended — most representative)
-./scripts/benchmark-local.sh                        # synthetic XLARGE only (7978 pages, matches real graph scale)
-# BENCH_CONFIG=SMALL ./scripts/benchmark-local.sh  # quick smoke (200 pages, same as CI)
-
-# Or run the Gradle task directly (flamegraph PNGs require flamegraph.pl + rsvg-convert separately)
-./gradlew :kmp:jvmTestProfile -PgraphPath=/path/to/your/graph
+./scripts/benchmark-local.sh                        # synthetic SMALL (200 pages, same as CI)
+# BENCH_CONFIG=MEDIUM ./scripts/benchmark-local.sh # bigger synthetic graph; XLARGE exceeds the 900s test timeout
 # Outputs to kmp/build/reports/:
 #   graph-load.jfr              — raw JFR recording (alloc events)
 #   graph-load-wall.jfr         — async-profiler wall-clock recording (all thread states)
 #   graph-load-alloc.collapsed  — allocation stacks (collapsed, flamegraph-ready)
 #   graph-load-cpu.collapsed    — wall-clock stacks filtered to DefaultDispatcher-worker-*
-#                                 (Kotlin coroutine pool, Gradle/Kryo noise excluded)
+#                                 (Kotlin coroutine pool only)
 #                                 Falls back to JFR CPU samples if async-profiler not found.
 #   flamegraph.html             — interactive allocation flamegraph
 #

@@ -12,17 +12,17 @@ concurrency:
   cancel-in-progress: true
 
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
 
+# PR code only runs in `benchmark`, which has a read-only token. The two writing jobs consume its artifact as data.
 jobs:
-  # Bazel port of `benchmark` below, run in parallel (no commit, no PR comment) until its outputs are shown to match.
-  benchmark-bazel:
-    name: Load Benchmark (Bazel)
+  benchmark:
+    name: Load Benchmark
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    permissions:
-      contents: read
+    outputs:
+      alloc_url: ${{ steps.flamegraph-alloc.outputs.artifact-url }}
+      cpu_url: ${{ steps.flamegraph-cpu.outputs.artifact-url }}
 
     steps:
       - uses: actions/checkout@v7
@@ -59,7 +59,7 @@ jobs:
 
       - name: Run benchmark
         run: |
-          BAZEL_ARGS="--config=remote-cache" scripts/bench/graph-load-profile.sh \
+          BAZEL_ARGS="--config=remote-cache" scripts/bench/graph-load-profile.sh --config SMALL \
             --ap-lib "$PWD/async-profiler-4.4-linux-x64/lib/libasyncProfiler.so"
 
       - name: Generate flamegraph PNGs
@@ -76,142 +76,39 @@ jobs:
           rsvg-convert -w 1800 flamegraph-cpu.svg -o flamegraph-cpu.png
           ls -l flamegraph-alloc.png flamegraph-cpu.png
 
-      # The Gradle job's history file is the reference: same top-level keys, same queryStats/hotspot shapes.
-      - name: Check summary schema against committed history
+      - name: Check summary and prepare results
         run: |
-          python3 - <<'PY'
-          import glob, json, subprocess
-          new = max(glob.glob("benchmarks/history/*.json"))
-          tracked = set(subprocess.check_output(["git", "ls-files", "benchmarks/history"], text=True).split())
-          untracked = [f for f in glob.glob("benchmarks/history/*.json") if f not in tracked]
-          assert untracked, "bazel run wrote no new history file"
-          head = json.load(open(max(untracked)))
-          ref = json.load(open(max(tracked)))
-          print("bazel keys:", sorted(head)); print("ref keys:   ", sorted(ref))
-          missing = set(ref) - set(head)
-          assert not missing, f"missing keys vs committed history: {sorted(missing)}"
-          for k in ("queryStats", "allocHotspots", "cpuHotspots"):
+          HEAD_FILE=$(git ls-files --others --exclude-standard benchmarks/history)
+          [ -f "$HEAD_FILE" ] || { echo "::error::expected one new history file, got: '$HEAD_FILE'"; exit 1; }
+          python3 - "$HEAD_FILE" <<'PY'
+          import json, sys
+          head = json.load(open(sys.argv[1]))
+          for k in ("totalMs", "queryStats", "allocHotspots", "cpuHotspots"):
               assert head.get(k), f"{k} is empty"
-              if ref.get(k):
-                  assert set(ref[k][0]) == set(head[k][0]), (k, ref[k][0], head[k][0])
           PY
+          mkdir -p bench-publish/history
+          cp "$HEAD_FILE" bench-publish/history/
+          cp "$HEAD_FILE" bench-publish/head-summary.json
+          node scripts/benchdiff-export.js --kind jvm --in "$HEAD_FILE" --out bench-publish/bench-head.json
+          BASE_FILE=$(python3 scripts/bench/select-baseline.py benchmarks/history "$HEAD_FILE")
+          if [ -n "$BASE_FILE" ]; then
+            echo "Baseline: $BASE_FILE"
+            node scripts/benchdiff-export.js --kind jvm --in "$BASE_FILE" --out bench-publish/bench-base.json
+          else
+            echo "No comparable baseline (same benchEpoch and graphConfig)"
+          fi
 
-      - name: Upload profiling data
+      - name: Upload results for the publishing jobs
         uses: actions/upload-artifact@v7
-        if: always()
         with:
-          name: profiling-data-bazel-${{ github.sha }}
-          path: |
-            flamegraph-alloc.png
-            flamegraph-cpu.png
-            kmp/build/reports/graph-load-alloc.collapsed
-            kmp/build/reports/graph-load-cpu.collapsed
-            kmp/build/reports/flamegraph.html
-            kmp/build/reports/benchmark-query-stats.json
-            kmp/build/reports/graph-load-wall.jfr
-            kmp/build/reports/graph-load.jfr
-            benchmarks/history/*.json
+          name: bench-publish-${{ github.sha }}
+          path: bench-publish/
           retention-days: 30
 
-  benchmark:
-    name: Load Benchmark
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
-          fetch-depth: 0
-
-      - uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          gradle-home-cache-cleanup: true
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Cache async-profiler
-        id: cache-ap
-        uses: actions/cache@v6
-        with:
-          path: async-profiler-4.4-linux-x64
-          key: async-profiler-4.4-linux-x64
-
-      - name: Install tools
-        run: |
-          if [ "${{ steps.cache-ap.outputs.cache-hit }}" != "true" ]; then
-            wget -q -O ap.tar.gz https://github.com/async-profiler/async-profiler/releases/download/v4.4/async-profiler-4.4-linux-x64.tar.gz
-            tar xf ap.tar.gz
-          fi
-          echo "$PWD/async-profiler-4.4-linux-x64/bin" >> $GITHUB_PATH
-          sudo apt-get update -qq && sudo apt-get install -y librsvg2-bin
-
-      - name: Run benchmark
-        run: |
-          ./gradlew :kmp:jvmTestProfile --no-daemon \
-            -PapLib="$PWD/async-profiler-4.4-linux-x64/lib/libasyncProfiler.so"
-
-      - name: Generate flamegraph PNGs
-        if: always()
-        run: |
-          SHORT_SHA="${{ github.sha }}"
-          SHORT_SHA="${SHORT_SHA:0:9}"
-
-          ALLOC_COLLAPSED=kmp/build/reports/graph-load-alloc.collapsed
-          if [ -f "$ALLOC_COLLAPSED" ]; then
-            ./gradlew -q --no-daemon :tools:flamegraph:run \
-              -Pfg.width=1800 \
-              "-Pfg.title=Alloc flamegraph (${SHORT_SHA})" \
-              -Pfg.colors=mem \
-              "-Pfg.input=${ALLOC_COLLAPSED}" \
-              -Pfg.output=flamegraph-alloc.svg
-            rsvg-convert -w 1800 flamegraph-alloc.svg -o flamegraph-alloc.png
-            echo "ALLOC_PNG_GENERATED=true" >> $GITHUB_ENV
-          else
-            echo "ALLOC_PNG_GENERATED=false" >> $GITHUB_ENV
-          fi
-
-          CPU_COLLAPSED=kmp/build/reports/graph-load-cpu.collapsed
-          if [ -f "$CPU_COLLAPSED" ]; then
-            ./gradlew -q --no-daemon :tools:flamegraph:run \
-              -Pfg.width=1800 \
-              "-Pfg.title=CPU flamegraph (${SHORT_SHA})" \
-              -Pfg.colors=java \
-              "-Pfg.input=${CPU_COLLAPSED}" \
-              -Pfg.output=flamegraph-cpu.svg
-            rsvg-convert -w 1800 flamegraph-cpu.svg -o flamegraph-cpu.png
-            echo "CPU_PNG_GENERATED=true" >> $GITHUB_ENV
-          else
-            echo "CPU_PNG_GENERATED=false" >> $GITHUB_ENV
-          fi
-
-      - name: Upload flamegraph PNGs to GitHub
-        if: github.event_name == 'pull_request'
-        run: |
-          upload_png() {
-            local file="$1"
-            local env_var="$2"
-            if [ -f "$file" ]; then
-              RESPONSE=$(curl -s \
-                -X POST \
-                -H "Authorization: Bearer ${{ github.token }}" \
-                -H "Accept: application/vnd.github+json" \
-                -F "data=@${file}" \
-                "https://uploads.github.com/repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/assets")
-              IMAGE_URL=$(echo "$RESPONSE" | jq -r '.url // empty')
-              echo "${env_var}=${IMAGE_URL}" >> $GITHUB_ENV
-            fi
-          }
-          upload_png flamegraph-alloc.png FLAMEGRAPH_ALLOC_URL
-          upload_png flamegraph-cpu.png FLAMEGRAPH_CPU_URL
-
       - name: Upload alloc flamegraph
+        id: flamegraph-alloc
         uses: actions/upload-artifact@v7
-        if: always() && env.ALLOC_PNG_GENERATED == 'true'
+        if: always() && hashFiles('flamegraph-alloc.png') != ''
         with:
           name: flamegraph-alloc-${{ github.sha }}
           path: flamegraph-alloc.png
@@ -219,8 +116,9 @@ jobs:
           retention-days: 30
 
       - name: Upload CPU flamegraph
+        id: flamegraph-cpu
         uses: actions/upload-artifact@v7
-        if: always() && env.CPU_PNG_GENERATED == 'true'
+        if: always() && hashFiles('flamegraph-cpu.png') != ''
         with:
           name: flamegraph-cpu-${{ github.sha }}
           path: flamegraph-cpu.png
@@ -241,60 +139,72 @@ jobs:
             kmp/build/reports/graph-load.jfr
           retention-days: 30
 
-      - name: Commit benchmark summary (main only)
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+  commit-history:
+    name: Commit benchmark summary
+    needs: benchmark
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-publish-${{ github.sha }}
+          path: ${{ runner.temp }}/bench
+
+      - name: Commit benchmark summary
         run: |
+          cp "$RUNNER_TEMP"/bench/history/*.json benchmarks/history/
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add benchmarks/history/
           git diff --cached --quiet && exit 0
-          git commit -m "chore(bench): benchmark summary ${{ github.sha }}"
+          git commit -m "chore(bench): benchmark summary ${GITHUB_SHA}"
           for i in 1 2 3 4 5; do
-            git push && break
+            git push && exit 0
             echo "Push attempt $i failed — rebasing and retrying..."
             git pull --rebase origin main
           done
+          exit 1
 
-      - name: Select head and baseline summaries
-        id: pick
-        if: github.event_name == 'pull_request'
-        run: |
-          SHA7="${GITHUB_SHA:0:7}"
-          # Same selection as the old inline script: head = this commit's summary (else newest), base = newest other.
-          HEAD_FILE=""; BASE_FILE=""; NEWEST=""
-          for f in benchmarks/history/*.json; do   # glob sorts by name, i.e. by timestamp
-            [ -e "$f" ] || continue
-            NEWEST="$f"
-            case "$f" in *"$SHA7"*) HEAD_FILE="$f" ;; *) BASE_FILE="$f" ;; esac
-          done
-          [ -n "$HEAD_FILE" ] || HEAD_FILE="$NEWEST"
-          if [ -z "$HEAD_FILE" ]; then echo "No benchmark summary produced"; exit 0; fi
-          node scripts/benchdiff-export.js --kind jvm --in "$HEAD_FILE" --out bench-head.json
-          echo "head_file=$HEAD_FILE" >> "$GITHUB_OUTPUT"
-          if [ -n "$BASE_FILE" ]; then
-            node scripts/benchdiff-export.js --kind jvm --in "$BASE_FILE" --out bench-base.json
-            echo "has_base=true" >> "$GITHUB_OUTPUT"
-          fi
+  pr-comment:
+    name: Post benchmark comment
+    needs: benchmark
+    # Fork PRs get a read-only token, so they have nowhere to comment.
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pull-requests: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: bench-publish-${{ github.sha }}
+          path: bench
 
       - name: Compare to baseline and post PR comment
-        if: github.event_name == 'pull_request' && steps.pick.outputs.head_file != ''
         uses: tstapler/benchdiff@51fb90dd2a167281f7cef393701006fcda135d23 # v0.2.0
         with:
-          head: bench-head.json
-          base: ${{ steps.pick.outputs.has_base == 'true' && 'bench-base.json' || '' }}
+          head: bench/bench-head.json
+          base: ${{ hashFiles('bench/bench-base.json') != '' && 'bench/bench-base.json' || '' }}
           format: benchdiff
           title: JVM Load Benchmark (Desktop)
           tag: jvm-load-benchmark
 
       - name: Post flamegraphs and query stats comment
-        if: github.event_name == 'pull_request' && steps.pick.outputs.head_file != ''
         uses: actions/github-script@v9
         env:
-          HEAD_FILE: ${{ steps.pick.outputs.head_file }}
+          FLAMEGRAPH_ALLOC_URL: ${{ needs.benchmark.outputs.alloc_url }}
+          FLAMEGRAPH_CPU_URL: ${{ needs.benchmark.outputs.cpu_url }}
         with:
           script: |
             const fs = require('fs');
-            const curr = JSON.parse(fs.readFileSync(process.env.HEAD_FILE));
+            const curr = JSON.parse(fs.readFileSync('bench/head-summary.json'));
 
             const allocHotspots = (curr.allocHotspots || []).slice(0, 5)
               .map(h => `\`${h.pct}%\` ${h.frame}`)
@@ -307,11 +217,11 @@ jobs:
             const allocUrl = process.env.FLAMEGRAPH_ALLOC_URL || '';
             const cpuUrl = process.env.FLAMEGRAPH_CPU_URL || '';
             const allocSection = allocUrl
-              ? `\n![Allocation flamegraph](${allocUrl})\n`
-              : '\n_Alloc flamegraph not available_\n';
+              ? `[Allocation flamegraph](${allocUrl}): object allocation pressure`
+              : '_Alloc flamegraph not available_';
             const cpuSection = cpuUrl
-              ? `\n![CPU flamegraph](${cpuUrl})\n`
-              : '\n_CPU flamegraph not available_\n';
+              ? `[CPU flamegraph](${cpuUrl}): method-level hotspots by on-CPU time`
+              : '_CPU flamegraph not available_';
 
             const queryStats = curr.queryStats || [];
             const queryStatsRows = queryStats.slice(0, 15).map(q =>
@@ -325,10 +235,9 @@ jobs:
               '<details>',
               '<summary>Flamegraphs (this PR)</summary>',
               '',
-              '**Allocation** — object allocation pressure (JDBC/SQLite churn)',
-              allocSection,
-              '**CPU** — method-level hotspots by on-CPU time',
-              cpuSection,
+              '\n',
+              `- ${allocSection}`,
+              `- ${cpuSection}`,
               '</details>',
               '',
               queryStats.length > 0 ? '<details>' : '',
