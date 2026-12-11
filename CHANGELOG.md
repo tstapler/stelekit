@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.127.12](https://github.com/tstapler/stelekit/compare/v0.127.11...v0.127.12) (2026-12-11)
+
+
+### Bug Fixes
+
+* **bench:** match Gradle JVM flags and fail on empty Bazel benchmark output ([#829](https://github.com/tstapler/stelekit/issues/829)) ([fcb546e](https://github.com/tstapler/stelekit/commit/fcb546e8e2148756c899da397ee96ca208bd60b6))
+* **build:** stop the Bazel instrumented-test runner reporting false greens ([#827](https://github.com/tstapler/stelekit/issues/827)) ([4970a45](https://github.com/tstapler/stelekit/commit/4970a45b0b467ed456ce99a8aa0cd65f0ca261f2))
+* **desktop:** follow-ups to Bazel dmg/msi packaging ([#822](https://github.com/tstapler/stelekit/issues/822)) ([#826](https://github.com/tstapler/stelekit/issues/826)) ([a5ebdc6](https://github.com/tstapler/stelekit/commit/a5ebdc64239d3e525cf6c5edfc50ace7aa7210a4))
+
 ## [0.127.11](https://github.com/tstapler/stelekit/compare/v0.127.10...v0.127.11) (2026-12-09)
 
 
