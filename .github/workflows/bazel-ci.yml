@@ -89,10 +89,10 @@ jobs:
           # The postinst registers a menu entry; the runner image lacks the directories any desktop install has.
           sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories /usr/share/applications
           sudo apt-get install -y "$RUNNER_TEMP"/release-linux/*.deb  # also checks Depends and the maintainer scripts
-          scripts/ci/smoke-linux-app.sh /opt/stelekit/bin/stelekit
+          scripts/ci/smoke-desktop-app.sh /opt/stelekit/bin/stelekit
 
       - name: Smoke-test the AppImage
-        run: scripts/ci/smoke-linux-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
+        run: scripts/ci/smoke-desktop-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
 
       # Download these to compare a packaging change with the last release's files.
       - uses: actions/upload-artifact@v7
@@ -140,44 +140,43 @@ jobs:
       - name: Build fat jar and icon
         run: bazel build //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar //kmp/src/jvmMain/resources/icons:icon_icns
 
-      - name: Package app image, ad-hoc codesign, wrap in dmg
+      - name: Package dmg (ad-hoc signed)
         run: |
           set -euo pipefail
           out="$RUNNER_TEMP/release-macos"
-          args=(--jar "$PWD/bazel-bin/kmp/src/jvmMain/kotlin/desktop_app_fat_deploy.jar"
-                --icon-icns "$PWD/bazel-bin/kmp/src/jvmMain/resources/icons/icon.icns" --icon unused
-                --version v0.0.1 --commit "$(git rev-parse --short=8 HEAD)")
-          kmp/package-desktop.sh --type app-image --out "$RUNNER_TEMP/app" "${args[@]}"
-          codesign --sign - --force --deep "$RUNNER_TEMP/app/stelekit.app"
-          kmp/package-desktop.sh --type dmg --out "$out" --prebuilt-app-image "$RUNNER_TEMP/app/stelekit.app" "${args[@]}"
+          kmp/package-desktop.sh --type dmg --out "$out" --version v0.0.1 --commit "$(git rev-parse --short=8 HEAD)" \
+            --jar "$PWD/bazel-bin/kmp/src/jvmMain/kotlin/desktop_app_fat_deploy.jar" \
+            --icon-icns "$PWD/bazel-bin/kmp/src/jvmMain/resources/icons/icon.icns" --icon unused
           mv "$out"/*.dmg "$out/SteleKit-v0.0.1-macos.dmg"
           ls -l "$out"
 
-      - name: Smoke-test DMG startup
+      - name: Smoke-test DMG
         run: |
-          DMG="$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg"
-          hdiutil attach "$DMG" -mountpoint /tmp/stelekit-smoke -nobrowse -quiet
-          sudo xattr -rd com.apple.quarantine /tmp/stelekit-smoke/stelekit.app 2>/dev/null || true
-          /tmp/stelekit-smoke/stelekit.app/Contents/MacOS/stelekit >/tmp/stelekit-smoke.log 2>&1 &
-          APP_PID=$!
-          sleep 2
-          ELAPSED=2
-          while [ $ELAPSED -lt 30 ]; do
-            kill -0 $APP_PID 2>/dev/null || { echo "app exited early"; cat /tmp/stelekit-smoke.log; hdiutil detach /tmp/stelekit-smoke -quiet || true; exit 1; }
-            sleep 2
-            ELAPSED=$((ELAPSED + 2))
-          done
-          echo "Smoke test passed: app still running after ${ELAPSED}s"
-          kill $APP_PID 2>/dev/null || true
-          hdiutil detach /tmp/stelekit-smoke -quiet || true
+          set -euo pipefail
+          mnt=/tmp/stelekit-smoke
+          hdiutil attach "$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg" -mountpoint "$mnt" -nobrowse -quiet
+          # The comparison step cannot attach this image again while it is still mounted here.
+          detach() { for _ in 1 2 3 4 5; do hdiutil detach "$mnt" -quiet && return; sleep 3; done; hdiutil detach "$mnt" -force; }
+          trap detach EXIT
+          test "$(plutil -extract NSSupportsAutomaticGraphicsSwitching raw "$mnt/stelekit.app/Contents/Info.plist")" = true
+          scripts/ci/smoke-desktop-app.sh "$mnt/stelekit.app/Contents/MacOS/stelekit"
 
       - name: Compare contents with the latest release dmg
-        continue-on-error: true  # informational
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          list() { for _ in 1 2 3; do hdiutil attach "$1" -mountpoint "$2" -nobrowse -quiet && break; sleep 5; done
-            (cd "$2" && find . -type f -exec stat -f '%z %N' {} + | sort -k2) > "$3"; hdiutil detach "$2" -quiet; }
+          set -euo pipefail
+          list() { # <dmg> <mountpoint> <listing>
+            local attached=
+            for _ in 1 2 3; do
+              if hdiutil attach "$1" -mountpoint "$2" -nobrowse -quiet; then attached=1; break; fi
+              sleep 5
+            done
+            [ -n "$attached" ] || { echo "::error::could not attach $1"; exit 1; }
+            (cd "$2" && find . -type f -exec stat -f '%z %N' {} + | sort -k2) > "$3"
+            hdiutil detach "$2" -quiet || hdiutil detach "$2" -force
+            [ -s "$3" ] || { echo "::error::empty listing for $1"; exit 1; }
+          }
           mkdir -p "$RUNNER_TEMP/cmp"
           cd "$RUNNER_TEMP/cmp"
           gh release download -R "$GITHUB_REPOSITORY" -p '*macos.dmg' -O release.dmg
@@ -188,7 +187,7 @@ jobs:
           grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' release.txt || true
           echo "---"
           grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' candidate.txt || true
-          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true
+          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true  # informational
           echo "files only in one side: $(wc -l < names.diff) lines (names.diff artifact)"
           cp release.txt candidate.txt names.diff "$RUNNER_TEMP/release-macos/"
 
@@ -228,11 +227,11 @@ jobs:
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      # The Android profgen repository rule shells out to `unzip` whenever an SDK is present.
-      - name: Install unzip
+      # The Android profgen repository rule shells out to `unzip`; Git for Windows ships one.
+      - name: Put Git's unzip on PATH
         run: |
-          choco install unzip -y --no-progress
-          which -a unzip
+          test -x /usr/bin/unzip
+          cygpath -w /usr/bin >> "$GITHUB_PATH"
 
       - name: Build fat jar
         run: bazel --output_user_root=C:/b build --verbose_failures --action_env=PATH --host_action_env=PATH //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar
@@ -248,47 +247,36 @@ jobs:
           mv "$out"/*.msi "$out/SteleKit-v0.0.1-windows.msi"
           ls -l "$out"
 
-      - name: Smoke-test installed msi
+      - name: Install msi
         shell: pwsh
         run: |
           $msi = Get-ChildItem "$env:RUNNER_TEMP\release-windows" -Filter *.msi | Select-Object -First 1
           $p = Start-Process msiexec -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v $env:RUNNER_TEMP\msi.log" -Wait -PassThru
           if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\msi.log" -Tail 40; exit 1 }
-          $exe = Get-ChildItem -Recurse "C:\Program Files\stelekit" -Filter "stelekit.exe" | Select-Object -First 1
-          if (-not $exe) { Write-Error "stelekit.exe not found"; exit 1 }
-          $proc = Start-Process -FilePath $exe.FullName -RedirectStandardError "$env:TEMP\stelekit-smoke.log" -PassThru
-          $elapsed = 0
-          while ($elapsed -lt 30) {
-            Start-Sleep 2
-            $elapsed += 2
-            if ($proc.HasExited) {
-              Write-Host "Smoke test FAILED: app exited (code $($proc.ExitCode))"
-              Get-Content "$env:TEMP\stelekit-smoke.log" -ErrorAction SilentlyContinue
-              exit 1
-            }
-          }
-          Write-Host "Smoke test passed: app still running after ${elapsed}s"
-          Stop-Process -Id $proc.Id -Force
+
+      - name: Smoke-test installed app
+        run: scripts/ci/smoke-desktop-app.sh "/c/Program Files/stelekit/stelekit.exe"
 
       - name: Compare contents with the latest release msi
-        continue-on-error: true  # informational
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          set -euo pipefail
           cmp="$RUNNER_TEMP/cmp"; mkdir -p "$cmp"; cd "$cmp"
           gh release download -R "$GITHUB_REPOSITORY" -p '*windows*' -O release.msi
           cand="$RUNNER_TEMP/release-windows/SteleKit-v0.0.1-windows.msi"
           for f in release candidate; do
             src=release.msi; [ $f = candidate ] && src=$cand
-            msiexec //a "$(cygpath -w "$(realpath "$src")")" //qn TARGETDIR="$(cygpath -w "$cmp/$f")" || true
+            msiexec //a "$(cygpath -w "$(realpath "$src")")" //qn TARGETDIR="$(cygpath -w "$cmp/$f")"
             (cd "$f" && find . -type f -printf '%s %p\n' | sort -k2) > $f.txt
+            [ -s $f.txt ] || { echo "::error::empty listing for $src"; exit 1; }
           done
           ls -l release.msi "$cand"
           echo "--- native libs, release vs candidate"
-          grep -iE '\.(dll|exe|ico)$|skiko|stelekit\.jar' release.txt || true
+          grep -iE '/app/.*\.(dll|dat)$|\.(exe|ico)$|skiko|stelekit\.jar' release.txt || true
           echo "---"
-          grep -iE '\.(dll|exe|ico)$|skiko|stelekit\.jar' candidate.txt || true
-          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true
+          grep -iE '/app/.*\.(dll|dat)$|\.(exe|ico)$|skiko|stelekit\.jar' candidate.txt || true
+          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true  # informational
           cp release.txt candidate.txt names.diff "$RUNNER_TEMP/release-windows/"
 
       - uses: actions/upload-artifact@v7

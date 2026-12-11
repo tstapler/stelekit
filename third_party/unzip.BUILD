@@ -44,7 +44,7 @@ cc_binary(
     visibility = ["//visibility:private"],
 )
 
-# InfoZip is Unix-only: on Windows the system unzip (on PATH; CI installs one) is wrapped instead.
+# InfoZip is Unix-only: on Windows the system unzip (on PATH; CI uses Git for Windows') is wrapped instead.
 genrule(
     name = "unzip_win_sh",
     outs = ["unzip_win.sh"],

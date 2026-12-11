@@ -43,10 +43,14 @@ pkg_version=$version
 pkg_version=${pkg_version%%-*}
 
 jpackage=${JAVA_HOME:+$JAVA_HOME/bin/}jpackage
+wrap_app_image() { # <app image>: macOS installer around an already built (and signed) image
+  "$jpackage" --type "$type" --name stelekit --app-version "$pkg_version" --dest "$out" --app-image "$1" \
+    --mac-package-identifier dev.stapler.stelekit --mac-package-name stelekit
+}
 if [ -n "$prebuilt" ]; then
   mkdir -p "$out"
-  exec "$jpackage" --type "$type" --name stelekit --app-version "$pkg_version" --dest "$out" --app-image "$prebuilt" \
-    --mac-package-identifier dev.stapler.stelekit --mac-package-name stelekit
+  wrap_app_image "$prebuilt"
+  exit
 fi
 jdeps=${JAVA_HOME:+$JAVA_HOME/bin/}jdeps
 
@@ -56,16 +60,29 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$work/input" "$out"
 cp "$jar" "$work/input/stelekit.jar"
 # The fat jar also carries the Linux Skia natives; drop every native that is not for this OS (python: no zip on Windows).
-"$py" - "$work/input/stelekit.jar" "$ostag" <<'PY'
+# macOS and Windows load Skia from beside the jar (-Dskiko.library.path below), as the Gradle release does.
+case "$(uname -m)" in arm64|aarch64) arch=arm64 ;; *) arch=x64 ;; esac
+"$py" - "$work/input/stelekit.jar" "$ostag" "$arch" <<'PY'
 import os, re, sys, zipfile
-jar, keep = sys.argv[1:3]
+jar, keep, arch = sys.argv[1:4]
 other = re.compile(r"^(lib)?skiko-(linux|macos|windows)-[^/]*$")
+beside = {
+    "macos": [f"libskiko-macos-{arch}.dylib", f"libskiko-macos-{arch}.dylib.sha256"],
+    "windows": ["skiko-windows-x64.dll", "skiko-windows-x64.dll.sha256", "icudtl.dat"],
+}.get(keep, [])
 tmp = jar + ".tmp"
+found = set()
 with zipfile.ZipFile(jar) as src, zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as dst:
     for i in src.infolist():
         m = other.match(i.filename)
-        if not (m and m.group(2) != keep):
+        if i.filename in beside:
+            found.add(i.filename)
+            with open(os.path.join(os.path.dirname(jar), i.filename), "wb") as f:
+                f.write(src.read(i.filename))
+        elif not (m and (m.group(2) != keep or beside)):
             dst.writestr(i, src.read(i.filename))
+if set(beside) - found:
+    sys.exit(f"missing Skia natives in the jar: {sorted(set(beside) - found)}")
 os.chmod(jar, 0o644)
 os.replace(tmp, jar)
 PY
@@ -79,9 +96,9 @@ mods=$(printf '%s' "$detected" | tr ',' '\n' | grep -v '^jdk\.internal\.' | past
 mods="$mods,java.sql,java.logging,java.management,java.net.http,java.xml,jdk.unsupported,jdk.crypto.ec,jdk.zipfs"
 
 args=(
-  --type "$type" --name stelekit --app-version "$pkg_version"
+  --name stelekit --app-version "$pkg_version"
   --input "$work/input" --main-jar stelekit.jar --main-class dev.stapler.stelekit.desktop.MainKt
-  --dest "$out" --icon "$icon" --add-modules "$mods"
+  --icon "$icon" --add-modules "$mods"
   --java-options "-Dapp.version=$version"
   --java-options "-Dapp.gitCommit=$commit"
   --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED"
@@ -91,11 +108,24 @@ args=(
 case "$type" in
   deb|rpm) args+=(--linux-app-category office --description "Markdown-based outliner and note-taking app") ;;
 esac
-# jpackage derives deb Depends from the unpacked image; Skia's native library stays inside the jar.
+# jpackage derives deb Depends from the unpacked image; on Linux Skia's native library stays inside the jar.
 [ "$type" != deb ] || args+=(--linux-package-deps "libgl1, libfontconfig1, libstdc++6")
+[ "$type" != msi ] || args+=(--win-dir-chooser)
 
-case "$ostag" in
-  macos) args+=(--mac-package-identifier dev.stapler.stelekit --mac-package-name stelekit) ;;
-esac
+# shellcheck disable=SC2016  # the jpackage launcher expands $APPDIR
+[ "$ostag" = linux ] || args+=(--java-options '-Dskiko.library.path=$APPDIR')
 
-"$jpackage" "${args[@]}"
+if [ "$ostag" != macos ]; then
+  "$jpackage" --type "$type" --dest "$out" "${args[@]}"
+  exit
+fi
+
+# macOS: always build the app image first, because Info.plist must be edited before signing and wrapping.
+args+=(--mac-package-identifier dev.stapler.stelekit --mac-package-name stelekit --java-options "-Xdock:name=stelekit")
+image_dir=$out
+[ "$type" = app-image ] || image_dir="$work/image"
+"$jpackage" --type app-image --dest "$image_dir" "${args[@]}"
+app="$image_dir/stelekit.app"
+plutil -replace NSSupportsAutomaticGraphicsSwitching -bool true "$app/Contents/Info.plist"
+codesign --sign - --force --deep "$app"
+[ "$type" = app-image ] || wrap_app_image "$app"
