@@ -25,6 +25,7 @@ import shutil
 import shlex
 import subprocess
 import sys
+import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -114,6 +115,12 @@ def fetch_pinned(home, name, maven_dir, sha):
     return dst
 
 
+def throwaway_home():
+    """An empty user.home under TMPDIR for tests, so they cannot touch the real one (~/.stelekit)."""
+    # Short prefix: tests put Unix sockets under user.home, and their paths are limited to ~108 bytes.
+    return tempfile.TemporaryDirectory(prefix="slk-", ignore_cleanup_errors=True)
+
+
 def fetch_jacoco(home):
     return {key: fetch_pinned(home, name, f"org/jacoco/{artifact}/{JACOCO}", sha)
             for key, (artifact, name, sha) in JACOCO_JARS.items()}
@@ -125,14 +132,16 @@ def run_tests(bazel, flags, targets, agent, exec_file, extra, android):
     opts = f"destfile={exec_file},append=true,includes=dev.stapler.*"
     if android:
         opts += ",inclnolocationclasses=true,excludes=jdk.internal.*"
-    # Tests create graphs under user.home (DesktopFileSystem rejects paths outside it), which the
-    # linux-sandbox mounts read-only. Gradle runs them with a writable home too.
-    cmd = [bazel, "test", *flags, *extra, "--build_tests_only", "--keep_going", "--nocache_test_results",
-           "--flaky_test_attempts=3",
-           f"--sandbox_writable_path={os.path.dirname(exec_file)}",
-           f"--sandbox_writable_path={os.path.expanduser('~')}",
-           f"--test_env=JAVA_TOOL_OPTIONS=-javaagent:{agent}={opts}", "--test_output=errors", *targets]
-    return run(cmd).returncode
+    # Tests create graphs under user.home (DesktopFileSystem rejects paths outside it), and the
+    # linux-sandbox mounts the real one read-only.
+    with throwaway_home() as home:
+        cmd = [bazel, "test", *flags, *extra, "--build_tests_only", "--keep_going", "--nocache_test_results",
+               "--flaky_test_attempts=3",
+               f"--sandbox_writable_path={os.path.dirname(exec_file)}", f"--sandbox_writable_path={home}",
+               f"--test_env=HOME={home}",
+               f"--test_env=JAVA_TOOL_OPTIONS=-javaagent:{agent}={opts} -Duser.home={home}",
+               "--test_output=errors", *targets]
+        return run(cmd).returncode
 
 
 def class_jars(bazel, flags, builds, extra, patterns):
@@ -361,8 +370,13 @@ def mutation(a, bazel, flags, files, jvm_targets):
            "--timeoutConst", "2000", "--timeoutFactor", "1.25", "--maxMutationsPerClass",
            os.environ.get("MUTATE_MAX_PER_CLASS", "50"), "--mutationThreshold", "0",
            "--failWhenNoMutations", "false", "--jvmArgs", jvm_args]
-    # Report-only: PIT scores whole classes, so a one-line change is judged on mutants it never touched.
-    return run(["timeout", os.environ.get("MUTATE_TIMEOUT", "25m")] + cmd).returncode
+    # PIT runs the tests unsandboxed, so it needs the throwaway home too.
+    with throwaway_home() as test_home:
+        cmd[cmd.index("--jvmArgs") + 1] += f",-Duser.home={test_home}"
+        env = {k: v for k, v in os.environ.items() if not k.startswith("XDG_")}
+        env["HOME"] = test_home
+        # Report-only: PIT scores whole classes, so a one-line change is judged on mutants it never touched.
+        return run(["timeout", os.environ.get("MUTATE_TIMEOUT", "25m")] + cmd, env=env).returncode
 
 
 def diff_cover(a, reports):

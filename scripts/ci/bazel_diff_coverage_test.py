@@ -101,10 +101,39 @@ class SelectionTest(InTempDir):
 
 
 class RunTestsTest(InTempDir):
-    def test_the_sandbox_leaves_user_home_writable(self):
-        with mock.patch.object(cov, "run", return_value=Namespace(returncode=0)) as run:
+    def test_tests_get_a_throwaway_home_and_never_the_real_one(self):
+        seen = {}
+
+        def fake(cmd, **kw):
+            home = re.search(r"-Duser\.home=(\S+)", " ".join(cmd)).group(1)
+            seen.update(home=home, existed=os.path.isdir(home), cmd=cmd)
+            return Namespace(returncode=0)
+
+        with mock.patch.object(cov, "run", side_effect=fake):
             cov.run_tests("bazel", [], ["//t"], "agent.jar", os.path.abspath("x.exec"), [], False)
-        self.assertIn(f"--sandbox_writable_path={os.path.expanduser('~')}", run.call_args.args[0])
+        home, real = seen["home"], os.path.expanduser("~")
+        self.assertNotEqual(real, home)
+        self.assertEqual(tempfile.gettempdir(), os.path.dirname(home))
+        self.assertTrue(seen["existed"])
+        self.assertIn(f"--sandbox_writable_path={home}", seen["cmd"])
+        self.assertIn(f"--test_env=HOME={home}", seen["cmd"])
+        self.assertNotIn(f"--sandbox_writable_path={real}", seen["cmd"])
+        self.assertFalse(os.path.exists(home))
+
+
+class MutationHomeTest(InTempDir):
+    def test_pit_runs_with_a_throwaway_home(self):
+        self.write(SRC)
+        with mock.patch.object(cov, "relevant_tests", return_value={"p.FooTest": "t.kt"}), \
+                mock.patch.object(cov, "fetch_pinned", return_value="pit.jar"), \
+                mock.patch.dict(os.environ, {"XDG_DATA_HOME": "/real/data"}), \
+                mock.patch.object(cov, "run", return_value=Namespace(returncode=0)) as run:
+            cov.mutation(Namespace(out="o"), "bazel", [], [SRC], [])
+        cmd, env = run.call_args.args[0], run.call_args.kwargs["env"]
+        home = env["HOME"]
+        self.assertNotEqual(os.path.expanduser("~"), home)
+        self.assertIn(f"-Duser.home={home}", cmd[cmd.index("--jvmArgs") + 1].split(","))
+        self.assertNotIn("XDG_DATA_HOME", env)
 
 
 class MainTest(InTempDir):
