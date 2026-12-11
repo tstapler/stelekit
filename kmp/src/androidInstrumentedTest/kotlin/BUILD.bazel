@@ -10,7 +10,7 @@ filegroup(
 )
 
 # Instrumented tests of the kmp library, self-instrumenting like Gradle's :kmp:connectedDebugAndroidTest.
-# Run on one connected device: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android
+# Run on one connected device: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device
 # Limit to a class with --test_env=INSTRUMENT_CLASS=<fqcn> (the benchmark workflow does this).
 load("@rules_android//rules:rules.bzl", "android_binary")
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")

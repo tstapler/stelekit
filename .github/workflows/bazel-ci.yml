@@ -926,6 +926,11 @@ jobs:
       - name: Run Detekt
         run: bazel test //kmp:detekt --config=remote-cache --config=ci --test_output=errors
 
+      # Hermetic; here because this job is the quickest that runs bazel test.
+      - name: Test the instrumented-test runner
+        if: always()
+        run: bazel test //third_party/android_instrumented:parse_test --config=remote-cache --config=ci --test_output=errors
+
       - name: Test the custom Detekt rules
         if: always()
         run: bazel test //buildSrc:detekt_rules_test --config=remote-cache --config=ci --test_output=errors
