@@ -12,7 +12,9 @@ mkdir -p "$data"
 if [[ ! -d "$graph" ]]; then
   if [[ -d "$HOME/Documents/stelekit" ]]; then
     echo "Seeding dev graph from $HOME/Documents/stelekit"
-    cp -R "$HOME/Documents/stelekit" "$graph.tmp"
+    rm -rf "$graph.tmp" # left by an interrupted copy
+    # -L: copy what symlinks point at, so a dev run cannot write through one into the real notes.
+    cp -RL "$HOME/Documents/stelekit" "$graph.tmp"
     mv "$graph.tmp" "$graph"
   else
     mkdir -p "$graph"

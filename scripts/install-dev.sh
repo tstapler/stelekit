@@ -53,6 +53,7 @@ if [[ "$os" == Darwin ]]; then
   echo "    Launch: open ~/Applications/stelekit-dev.app"
 else
   prefix=${STELEKIT_DEV_PREFIX:-$HOME/.local}
+  [[ "$prefix" == /* ]] || prefix="$root/$prefix" # a relative symlink target would dangle
   dest="$prefix/opt/stelekit-dev"
   mkdir -p "$prefix/opt" "$prefix/bin"
   rm -rf "$dest"

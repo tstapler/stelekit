@@ -236,7 +236,7 @@ jobs:
       # version, so the upgrade test below installs a newer msi over a released one.
       - name: Use the next patch version
         run: |
-          IFS=. read -r major minor patch < version.txt
+          IFS=. read -r major minor patch < <(tr -d '\r' < version.txt)  # CRLF checkout on Windows
           echo "VERSION=v$major.$minor.$((patch + 1))" >> "$GITHUB_ENV"
 
       - name: Package msi
