@@ -55,7 +55,7 @@ jobs:
     name: iOS Framework Link Check
     # The framework link needs more than the 7 GB of the arm64 runner; this one has 14 GB.
     runs-on: macos-26-intel
-    timeout-minutes: 90
+    timeout-minutes: 120  # a cold run takes about an hour, mostly the link
 
     steps:
       - uses: actions/checkout@v7
@@ -93,13 +93,16 @@ jobs:
       - name: Check the framework contains iOS simulator code
         run: |
           set -euo pipefail
-          out=$(bazel info --config=ci --config=ios-sim bazel-bin)/kmp/ios
+          # Not `bazel info bazel-bin`: info cannot resolve the repo name in --platforms.
+          out=bazel-bin/kmp/ios
           binary=$out/kmp_framework_/kmp.framework/kmp
           header=$out/kmp_framework/kmp.framework/Headers/kmp.h
           ls -l "$out"/*.klib "$binary" "$header"
+          lipo -info "$binary"
           lipo -info "$binary" | grep -w arm64
           # LC_BUILD_VERSION platform 7 is the iOS simulator.
           otool -l "$binary" > "$RUNNER_TEMP/load-commands.txt"
+          { grep -E '^ +platform ' "$RUNNER_TEMP/load-commands.txt" || true; } | sort | uniq -c
           grep -qE '^ +platform (7|IOSSIMULATOR)$' "$RUNNER_TEMP/load-commands.txt"
           # An exported iosMain class proves our sources are in it.
           grep -m3 'IosOnDeviceLlmProvider' "$header"
