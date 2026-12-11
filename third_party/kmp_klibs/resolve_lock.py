@@ -101,19 +101,19 @@ def render(lock):
 _PLATFORM_SUFFIXES = ("", "-jvm", "-android", "-desktop")
 
 
-def module_bazel_drift(deps, module_bazel):
-    """Direct wasm dependencies for which any JVM or Android pin in MODULE.bazel is another version."""
+def module_bazel_drift(deps, module_bazel, ios=()):
+    """Direct wasm or iOS dependencies for which any JVM or Android pin in MODULE.bazel is another version."""
     pinned = collections.defaultdict(set)
     code = "\n".join(line.split("#", 1)[0] for line in module_bazel.splitlines())
     for group, name, version in re.findall(r'"([\w.\-]+):([\w.\-]+):([\w.\-]+)"', code):
         pinned[f"{group}:{name}"].add(version)
 
     declared = {}
-    for key in ("test_wasm", "api", "wasm", "common", "common_test", "test_constraints"):
-        for text in deps[key]:
-            r = coordinate(text)
-            if r.version:
-                declared[r.module] = r.version
+    lists = [deps[k] for k in ("test_wasm", "api", "wasm", "common", "common_test", "test_constraints")]
+    for text in [t for texts in [*lists, ios] for t in texts]:
+        r = coordinate(text)
+        if r.version:
+            declared[r.module] = r.version
 
     allowed = deps["differs_from_module_bazel"]
     problems, differing = [], set()
@@ -123,7 +123,8 @@ def module_bazel_drift(deps, module_bazel):
             differing.add(module)
             recorded = allowed.get(module, {})
             if (recorded.get("wasm"), recorded.get("module_bazel")) != (version, sorted(theirs)):
-                problems.append(f"{module}: wasmjs.deps.json has {version}, MODULE.bazel has {sorted(theirs)}")
+                source = "ios_simulator_arm64.deps.json" if any(t.startswith(module + ":") for t in ios) else "wasmjs.deps.json"
+                problems.append(f"{module}: {source} has {version}, MODULE.bazel has {sorted(theirs)}")
     problems += [f"{m}: listed in differs_from_module_bazel but no longer differs" for m in sorted(set(allowed) - differing)]
     return problems
 
@@ -143,15 +144,15 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     deps = json.loads(args.deps.read_text())
-    drift = module_bazel_drift(deps, args.module_bazel.read_text())
+    ios = json.loads(args.ios_deps.read_text())
+    drift = module_bazel_drift(deps, args.module_bazel.read_text(), ios["ios"])
     if drift:
-        print("Versions differ between wasmjs.deps.json and MODULE.bazel:\n  " + "\n  ".join(drift))
+        print("Versions differ between the .deps.json files and MODULE.bazel:\n  " + "\n  ".join(drift))
         print("Align them, or record a deliberate difference in differs_from_module_bazel.")
         return 1
     try:
         repository = Repository(deps["repositories"], args.cache)
         locks = [(args.lock, render(build_lock(deps, repository)))]
-        ios = json.loads(args.ios_deps.read_text())
         locks.append((args.ios_lock, render(build_ios_lock(deps, ios, repository))))
     except ResolveError as e:
         print(f"error: {e}")

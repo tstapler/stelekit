@@ -12,9 +12,11 @@ Evidence labels: **VERIFIED** = opened or ran it (source cited). **INFERRED** = 
 
 | Stage | Target | Result |
 |---|---|---|
-| Swift shims and cinterop | `//kmp/ios:PingShim_cinterop`, `:FoundationModelsShim_cinterop` | Passes (VERIFIED, [run 48768512282](https://github.com/tstapler/stelekit/actions/runs/48768512282)) |
-| `commonMain` + `iosMain` klib | `//kmp/ios:kmp_klib` | Passes (VERIFIED, same run) |
-| Static framework link | `//kmp/ios:kmp_framework` | Passes in 34 min on a cold cache (VERIFIED, same run). That run then failed in the job's own output check (`bazel info` could not resolve the `--platforms` repo name), fixed afterwards. |
+| Swift shims and cinterop | `//kmp/ios:PingShim_cinterop`, `:FoundationModelsShim_cinterop` | Passes |
+| `commonMain` + `iosMain` klib | `//kmp/ios:kmp_klib` | Passes |
+| Static framework link | `//kmp/ios:kmp_framework` | Passes, 38 min on a cold cache |
+
+VERIFIED, [run 48776762269](https://github.com/tstapler/stelekit/actions/runs/48776762269): the framework binary is 267 MB, `lipo` reports `arm64`, its load commands say `platform 7` (iOS simulator), and `kmp.h` exports `IosOnDeviceLlmProvider` from `iosMain`.
 
 Dependency klibs are pinned in `third_party/kmp_klibs/ios_simulator_arm64.lock.json`, written by `resolve_lock.py` from `ios_simulator_arm64.deps.json`. Its first version came from a Gradle task, and the resolver reproduced it byte for byte.
 

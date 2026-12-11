@@ -489,6 +489,14 @@ class LockTest(ResolverTest):
         self.assertEqual(code, 1)
         self.assertIn("g:app: wasmjs.deps.json has 1.0, MODULE.bazel has ['2.0']", output)
 
+    def test_ios_version_that_disagrees_with_module_bazel_fails(self):
+        self.maven.library("g:driver:1.0")
+        self.ios["ios"] = ["g:driver:1.0"]
+        self.module_bazel = '"g:driver:2.0"'
+        code, output = self.run_tool("--write")
+        self.assertEqual(code, 1)
+        self.assertIn("g:driver: ios_simulator_arm64.deps.json has 1.0", output)
+
     def test_one_of_two_pins_drifting_fails(self):
         self.module_bazel = '"g:app:1.0", "g:app-jvm:2.0"'
         self.assertEqual(self.run_tool("--write")[0], 1)
