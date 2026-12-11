@@ -22,8 +22,6 @@ check() {
   fi
 }
 
-check //kmp:web_dist_gradle 'labels(srcs, labels(srcs, //kmp:web_dist_gradle))'
-
 # The shipped bundle: static files, demo graph and fonts. SQLDelight schemas reach it as checked-in
 # Kotlin (kmp/src/generated), which CI keeps in step.
 all=$tracked

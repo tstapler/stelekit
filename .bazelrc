@@ -104,6 +104,14 @@ test --sandbox_add_mount_pair=/tmp/.X11-unix
 build --show_timestamps
 build --noshow_loading_progress
 
+# ── Compose recomposition report ─────────────────────────────────────────────
+# bazel build --config=recomposition //kmp:recomposition_report
+# Writes kmp-recomposition_report-{composables.txt,composables.csv,classes.txt,module.json} to
+# /tmp/stelekit-recomposition. They are not declared outputs, so the compile must run unsandboxed and uncached;
+# after deleting them, `bazel clean` before running it again.
+build:recomposition --strategy=KotlinCompile=local
+build:recomposition --disk_cache= --noremote_accept_cached
+
 # ── CI profile ────────────────────────────────────────────────────────────────
 build:ci --color=no
 build:ci --curses=no

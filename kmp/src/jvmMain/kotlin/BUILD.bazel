@@ -7,9 +7,9 @@ resolution under Bazel. Gradle does the same by combining all three source sets
 into one kotlinc invocation when targeting JVM.
 """
 
-load("@rules_java//java:defs.bzl", "java_binary")
+load("@rules_java//java:defs.bzl", "java_binary", "java_plugin")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library")
-load("//kmp:modules.bzl", "kmp_umbrella_library")
+load("//kmp:modules.bzl", "KMP_JVM_EXTERNAL_DEPS", "kmp_module_labels", "kmp_umbrella_library")
 
 # Mermaid module — the 5 jvmMain mermaid files plus the 9 commonMain mermaid files
 # (//kmp/src/commonMain/kotlin:mermaid_common_srcs: 7 ui/components/Mermaid*.kt +
@@ -131,6 +131,44 @@ kt_jvm_binary(
     main_class = "dev.stapler.stelekit.cli.SketchCliKt",
     visibility = ["//visibility:public"],
     runtime_deps = [":jvm_main_lib"],
+)
+
+# Headless git sync. bazel run //kmp:run_sync -- --graph /abs/path/to/graph
+kt_jvm_binary(
+    name = "run_sync",
+    main_class = "dev.stapler.stelekit.cli.SyncMainKt",
+    visibility = ["//kmp:__pkg__"],
+    runtime_deps = [":jvm_main_lib"],
+)
+
+# JMH benchmarks (the manifest's `jmh` module). The annotation processor writes the harness and META-INF/BenchmarkList.
+java_plugin(
+    name = "jmh_processor",
+    processor_class = "org.openjdk.jmh.generators.BenchmarkProcessor",
+    deps = [
+        "@jmh_maven//:org_openjdk_jmh_jmh_core",
+        "@jmh_maven//:org_openjdk_jmh_jmh_generator_annprocess",
+    ],
+)
+
+kt_jvm_library(
+    name = "jmh_benchmarks",
+    srcs = glob(["dev/stapler/stelekit/benchmarks/*.kt"]),
+    associates = [":jvm_main_lib"] + kmp_module_labels(),
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    plugins = [":jmh_processor"],
+    deps = KMP_JVM_EXTERNAL_DEPS + [
+        "@jmh_maven//:org_jetbrains_kotlinx_kotlinx_benchmark_runtime_jvm",
+        "@jmh_maven//:org_openjdk_jmh_jmh_core",
+    ],
+)
+
+# bazel run -c opt //kmp:jvm_benchmark -- [name regex] [JMH flags, e.g. -rf json -rff /abs/jmh.json]
+java_binary(
+    name = "jvm_benchmark",
+    main_class = "org.openjdk.jmh.Main",
+    visibility = ["//kmp:__pkg__"],
+    runtime_deps = [":jmh_benchmarks"],
 )
 
 # Exposes JvmGitRepository.kt for LfsStagingCallSitesStructuralTest (see commonMain's git_sync_service_source).
