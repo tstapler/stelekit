@@ -206,7 +206,8 @@ class Graph:
 
     def attach(self, edge):
         target = self.modules[edge.request.module]
-        if edge is target.deferred:
+        # An edge released early by remove_outgoing is still on its source's list to attach.
+        if edge is target.deferred or edge in target.incoming:
             return
         if edge.request.constraint and target.deferred:
             held, target.deferred = target.deferred, None

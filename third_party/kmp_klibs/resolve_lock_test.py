@@ -303,6 +303,16 @@ class GraphEdgeCaseTest(ResolverTest):
         except ResolveError as e:
             self.assertIn("below the required", str(e))
 
+    def test_a_dependency_released_early_is_attached_once(self):
+        self.libraries("x:1", "x:3", "s:2")
+        self.maven.library("g:y:1", constraints=[dep("g:x:3")])
+        self.maven.library("g:y:2")
+        self.maven.library("g:mid:1", api=[dep("g:s:1")])
+        self.maven.library("g:s:1", api=[dep("g:y:2"), dep("g:x:1")])
+        for number, below in enumerate(["d2:1", "d3:1", "d4:1", "s:2"], start=1):
+            self.maven.library(f"g:d{number}:1", api=[dep(f"g:{below}")])
+        self.assertNotIn("g:x:1", self.resolve("g:y:1", "g:mid:1", "g:d1:1"))
+
     def test_a_cycle_orphaned_by_an_upgrade_is_an_error(self):
         self.libraries("lib:2.0")
         self.maven.library("g:c:1.0", api=[dep("g:d:1.0")])
