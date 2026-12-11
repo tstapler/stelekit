@@ -27,6 +27,7 @@ import shlex
 import subprocess
 import sys
 import tempfile
+import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
@@ -37,6 +38,8 @@ JACOCO_JARS = {
     "cli": ("org.jacoco.cli", f"org.jacoco.cli-{JACOCO}-nodeps.jar",
             "594c01125b84864a7fc5a9efab19b71b7de36b27346863f6d7cd0cd45400ceb0"),
 }
+# Google's mirror first: repo1 rate-limits (429) shared CI egress. Downloads are checked against a sha256.
+MAVEN_REPOS = ["https://maven-central.storage-download.googleapis.com/maven2", "https://repo1.maven.org/maven2"]
 PIT = "1.17.4"
 PIT_JARS = {  # jar name -> (maven path, sha256)
     f"pitest-{PIT}.jar": (f"org/pitest/pitest/{PIT}", "97082da0ae5283f564b3f51652c39f4f1d235eb3b019384d11eb5d4fc0e4219e"),
@@ -104,13 +107,27 @@ def test_targets(bazel, files, android):
     return sorted(t for t in res if is_android(t) == android and "detekt" not in t)
 
 
+def download(urls, rounds=3):
+    for attempt in range(rounds):
+        for url in urls:
+            try:
+                with urllib.request.urlopen(url, timeout=60) as r:
+                    return r.read()
+            except OSError as e:
+                error = f"{url}: {e}"
+                print(error, file=sys.stderr)
+        if attempt < rounds - 1:
+            time.sleep(10 * (attempt + 1))
+    sys.exit(f"download failed: {error}")
+
+
 def fetch_pinned(home, name, maven_dir, sha):
     dst = os.path.join(home, name)
     if not os.path.isfile(dst):
         os.makedirs(home, exist_ok=True)
-        with urllib.request.urlopen(f"https://repo1.maven.org/maven2/{maven_dir}/{name}", timeout=60) as r, \
-                open(dst, "wb") as f:
-            f.write(r.read())
+        data = download([f"{repo}/{maven_dir}/{name}" for repo in MAVEN_REPOS])
+        with open(dst, "wb") as f:
+            f.write(data)
     if hashlib.sha256(open(dst, "rb").read()).hexdigest() != sha:
         sys.exit(f"{dst}: sha256 mismatch")
     return dst

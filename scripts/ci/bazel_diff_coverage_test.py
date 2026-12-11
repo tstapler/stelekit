@@ -201,6 +201,20 @@ class SplitTest(InTempDir):
         self.assertEqual(["o/jacoco-jvm.xml", "o/jacoco-android.xml"], diff.call_args.args[1])
 
 
+class DownloadTest(unittest.TestCase):
+    def test_falls_back_to_the_next_repository(self):
+        ok = mock.MagicMock()
+        ok.__enter__.return_value.read.return_value = b"jar"
+        with mock.patch.object(cov.urllib.request, "urlopen", side_effect=[OSError("429"), ok]):
+            self.assertEqual(b"jar", cov.download(["a", "b"]))
+
+    def test_gives_up_after_the_last_round(self):
+        with mock.patch.object(cov.urllib.request, "urlopen", side_effect=OSError("429")), \
+                mock.patch.object(cov.time, "sleep"):
+            with self.assertRaises(SystemExit):
+                cov.download(["a"])
+
+
 class RepoPathsTest(InTempDir):
     JVM = "kmp/src/jvmMain/kotlin/p/Foo.kt"
     ANDROID = "kmp/src/androidMain/kotlin/p/Foo.kt"
