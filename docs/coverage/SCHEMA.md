@@ -1,14 +1,16 @@
 # coverage-map.json schema
 
-Produced by `scripts/ci/coverage-map.py` from Gradle JaCoCo XML reports (plan Story 11.1). `coverage-map.md` is the same rows sorted by `rank`.
+Produced by `scripts/ci/coverage-map.py` from the JaCoCo XML reports of the `coverage-baseline` artifact (plan Story 11.1). `coverage-map.md` is the same rows sorted by `rank`.
 
 ```
 python3 scripts/ci/coverage-map.py \
-  --jacoco kmp/build/reports/jacoco/jacocoTestReport/jacocoTestReport.xml \
-  --jacoco kmp/build/reports/jacoco/jacocoAndroidTestReport/jacocoAndroidTestReport.xml:android \
+  --jacoco coverage-baseline-out/jacoco.xml \
+  --jacoco coverage-baseline-out/jacoco-android.xml:android \
   --tiers docs/coverage/coverage-tiers.yml --check-source-tree --reachability-baseline scripts/ci/reachability-baseline.txt \
-  --out docs/coverage --command "<the exact gradle command that produced the XMLs>"
+  --out docs/coverage --command "<the command or workflow run that produced the XMLs>"
 ```
+
+The XMLs come from `scripts/ci/coverage-run.sh` (Bazel). Maps generated before the Bazel cutover used Gradle; do not compare their numbers with newer ones.
 
 ## Top level
 
@@ -16,7 +18,7 @@ python3 scripts/ci/coverage-map.py \
 |---|---|
 | `generatedAt` | UTC timestamp |
 | `commit` | `git rev-parse HEAD` unless `--commit` is given |
-| `runner` | The exact command that produced the XMLs (`--command`); Gradle only |
+| `runner` | The command that produced the XMLs (`--command`) |
 | `tiersFile` | sha256 of the tiers file used |
 | `packages` | One row per (package, source set), sorted by `rank` |
 
@@ -40,5 +42,4 @@ Unreachable files are removed from the `lines`/`branches` denominators, so delet
 
 ## Refusals
 
-- `--runner bazel`, or an XML path under `bazel-out/`: Bazel and Gradle coverage numbers are not comparable (pitfalls E6).
 - A package with no tier. With `--check-source-tree` this includes every package directory under `kmp/src/*Main/kotlin/dev/stapler/stelekit`, even one with no coverage data yet. `scripts/ci/coverage-map_test.py` also asserts `coverage-tiers.yml` covers every source package, so a new package fails the reachability CI job until it is classified.

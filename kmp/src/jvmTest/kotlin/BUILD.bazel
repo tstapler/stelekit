@@ -66,22 +66,17 @@ kt_jvm_test(
             "dev/stapler/stelekit/ui/components/MermaidRendererFallbackTest.kt",
             "dev/stapler/stelekit/ui/components/MermaidRendererSmokeTest.kt",
             "dev/stapler/stelekit/ui/components/MermaidSecurityDirectiveTest.kt",
-            # Spike 0.1.3b/c pixel probe: needs commonTest DeterminismSpikeSupport (not on this target's classpath); Gradle-only
-            "**/DeterminismSpikeJvmTest.kt",
-            # Story 2.2.3 pixel check: needs commonTest Architecture15Pixels/Golden (not on this target's classpath); Gradle-only
-            "**/LargeSceneDegradationTest.kt",
             # Story 6.2.2 budget gate: wall-clock sensitive, so it has its own exclusive target (sketch_engine_budgets) and the `sketch-engine-budgets` CI job.
             "**/SketchEngineBenchmark.kt",
-            # Task 6.2.4g: reuses businessTest SaverRig/MixedProjectFixtures (not on this target's classpath); Gradle-only.
-            "**/RenderedSliceScenarioTest.kt",
-            # Task 6.2.4a: the scripted architecture diagram and the end-to-end tool run use commonTest ArchitectureScenario/Golden (not on this target's classpath); Gradle-only.
+            # Run in :jvm_scenario_tests, which also compiles the commonTest/businessTest fixtures they drive.
+            "dev/stapler/stelekit/AllJvmScenarioTests.kt",
             "**/ArchitectureScenarioTest.kt",
-            "**/ToolsEndToEndTest.kt",
-            # Task 6.2.4b: drives ScenarioEditor (commonTest) and SketchTestSupport (businessTest), neither on this target's classpath; Gradle-only.
+            "**/DeterminismSpikeJvmTest.kt",
+            "**/LargeSceneDegradationTest.kt",
             "**/ParityV1SuiteTest.kt",
-            # Story 6.2.0b: drives the commonTest V2EditorRig (not on this target's classpath); Gradle-only.
+            "**/RenderedSliceScenarioTest.kt",
+            "**/ToolsEndToEndTest.kt",
             "**/WiringV2DesktopEntryPointTest.kt",
-            # Task 5.2.3: drives the commonTest FixedAdvanceTextMetricsProvider (not on this target's classpath); Gradle-only.
             "**/SketchExportRunnerPngTest.kt",
         ] + _MODULE_JVM_TEST_FILES,
     ),
@@ -141,6 +136,88 @@ kt_jvm_test(
         "@maven_desktop//:io_ktor_ktor_client_mock_jvm",
         "@maven_desktop//:io_modelcontextprotocol_kotlin_sdk_testing_jvm",
         "@maven_desktop//:io_projectreactor_tools_blockhound",
+        "@maven_desktop//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_reflect",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+kt_jvm_test(
+    name = "jvm_scenario_tests",
+    srcs = ["dev/stapler/stelekit/AllJvmScenarioTests.kt"] + [
+        "dev/stapler/stelekit/%s.kt" % t
+        for t in [
+            "sketch/v2/ArchitectureScenarioTest",
+            "sketch/v2/DeterminismSpikeJvmTest",
+            "sketch/v2/LargeSceneDegradationTest",
+            "sketch/v2/ParityV1SuiteTest",
+            "sketch/v2/RenderedSliceScenarioTest",
+            "sketch/v2/ToolsEndToEndTest",
+            "sketch/v2/WiringV2DesktopEntryPointTest",
+            "ui/sketch/v2/SketchExportRunnerPngTest",
+            "wiring/DesktopWiredAppFixture",
+        ]
+    ] + [
+        "//kmp/src/commonTest/kotlin:dev/stapler/stelekit/%s.kt" % f
+        for f in [
+            "db/sidecar/FakeFileSystem",
+            "git/testsupport/SampleGitConfig",
+            "git/testsupport/StubConfigRepository",
+            "git/testsupport/StubFileSystem",
+            "git/testsupport/StubGitRepository",
+            "sketch/v2/Architecture15Golden",
+            "sketch/v2/Architecture15Pixels",
+            "sketch/v2/ArchitectureScenario",
+            "sketch/v2/ArchitectureScenarioGolden",
+            "sketch/v2/ChromeTableFixture",
+            "sketch/v2/ChromeTableParser",
+            "sketch/v2/DeterminismSpikeFont",
+            "sketch/v2/DeterminismSpikeSupport",
+            "sketch/v2/DrawListGolden",
+            "sketch/v2/DrawListJson",
+            "sketch/v2/FixedAdvanceTextMetricsProvider",
+            "sketch/v2/ScenePainterFixture",
+            "sketch/v2/ScriptedSidecarStore",
+            "sketch/v2/V2ClassSeamProbe",
+            "sketch/v2/V2EditorRig",
+            "sketch/v2/W6Kit",
+            "wiring/FakePlatformPorts",
+            "wiring/ObservableEffect",
+        ]
+    ] + [
+        "//kmp/src/businessTest/kotlin:dev/stapler/stelekit/%s.kt" % f
+        for f in [
+            "db/FakeRelocationFileSystem",
+            "projectbridge/SidecarTestSupport",
+            "repository/SketchTestSupport",
+            "sketch/v2/MixedProjectFixtures",
+            "sketch/v2/SheetSaverTestSupport",
+        ]
+    ],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    env = {"LIBGL_ALWAYS_SOFTWARE": "1"},
+    env_inherit = [
+        "DISPLAY",
+        "XAUTHORITY",
+    ],
+    jvm_flags = [
+        "-Xmx4g",
+        "-XX:+ExitOnOutOfMemoryError",
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+        "-Djava.awt.headless=false",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = ["requires-display"],
+    test_class = "dev.stapler.stelekit.AllJvmScenarioTests",
+    timeout = "long",
+    deps = [
+        "//kmp/src/commonMain/resources:common_resources",
         "@maven_desktop//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_reflect",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",

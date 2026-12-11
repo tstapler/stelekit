@@ -18,28 +18,20 @@ jobs:
   coverage-baseline:
     name: Full JaCoCo baseline (JVM + Robolectric)
     runs-on: ubuntu-latest
-    timeout-minutes: 240
+    timeout-minutes: 200
 
     steps:
       - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-coverage
         with:
-          fetch-depth: 0
+          base-ref: main
 
-      - uses: actions/setup-java@v6
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: tstapler/gha-actions/gradle-ci-memory@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Install Xvfb (jvmTest includes Compose Desktop UI tests)
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
-
-      - name: Run coverage tiers (jvmTest, testDebugUnitTest)
+      - name: Run every JVM and Android unit test under JaCoCo
+        env:
+          BAZEL_FLAGS: --config=remote-cache
+          # .bazelrc caps --config=android at 2 jobs for the APK's dex actions; unit tests run none.
+          BAZEL_ANDROID_FLAGS: --jobs=4
         run: scripts/ci/coverage-run.sh coverage-baseline-out
 
       - name: Summarize totals

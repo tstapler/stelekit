@@ -63,7 +63,7 @@ class ChangedFilesTest(InTempDir):
 
 class MeasureTest(InTempDir):
     def measure(self, targets, test_run=None):
-        a = Namespace(all_tests=False, out="o")
+        a = Namespace(baseline=False, out="o")
         with mock.patch.object(cov, "test_targets", return_value=targets), \
                 mock.patch.object(cov, "run_tests", side_effect=test_run) as tests, \
                 mock.patch.object(cov, "class_jars", return_value=["--classfiles", "x.jar"]), \
@@ -98,6 +98,52 @@ class SelectionTest(InTempDir):
         with mock.patch.object(cov, "out", return_value=[]) as query:
             cov.test_targets("bazel", ["kmp/A.kt"], False)
         self.assertIn(r'except attr(tags, "\bmanual\b",', query.call_args.args[0][-1])
+
+
+class BaselineTest(InTempDir):
+    """The nightly: every test target, whole-tree report, no dependence on a diff."""
+
+    def targets(self, android):
+        listed = ["//kmp/modules:core_tests", "//kmp/src/androidUnitTest/kotlin:android_unit_tests",
+                  "//androidApp:android_app_unit_tests"]
+        with mock.patch.object(cov, "out", return_value=listed) as query:
+            return cov.all_test_targets("bazel", android), query.call_args.args[0][-1]
+
+    def test_tiers_split_the_targets_and_android_adds_the_manual_common_tests(self):
+        jvm, query = self.targets(False)
+        self.assertEqual(["//kmp/modules:core_tests"], jvm)
+        self.assertIn(r'except attr(tags, "\bmanual\b",', query)
+        android, _ = self.targets(True)
+        self.assertEqual(sorted(["//androidApp:android_app_unit_tests",
+                                 "//kmp/src/androidUnitTest/kotlin:android_unit_tests",
+                                 *cov.ANDROID_MANUAL_TESTS]), android)
+
+    def test_an_empty_query_is_fatal(self):
+        with mock.patch.object(cov, "out", return_value=[]), self.assertRaises(SystemExit):
+            cov.all_test_targets("bazel", False)
+
+    def test_manual_targets_named_for_the_baseline_exist(self):
+        for target in cov.ANDROID_MANUAL_TESTS:
+            package, name = target[2:].split(":")
+            self.assertIn(f'name = "{name}"', (REPO / package / "BUILD.bazel").read_text())
+
+    def test_baseline_measures_without_a_diff_and_keeps_jacocos_package_names(self):
+        def tests(bazel, flags, targets, agent, exec_file, extra, android):
+            Path(exec_file).write_bytes(b"x")
+            return 3
+
+        with mock.patch.object(cov, "changed_files") as diff, \
+                mock.patch.object(cov, "fetch_jacoco", return_value={"agent": "a", "cli": "c"}), \
+                mock.patch.object(cov, "all_test_targets", return_value=["//t"]), \
+                mock.patch.object(cov, "run_tests", side_effect=tests), \
+                mock.patch.object(cov, "class_jars", return_value=[]), \
+                mock.patch.object(cov, "report_xml") as report, \
+                mock.patch.object(cov, "use_repo_paths") as rewrite, \
+                mock.patch("sys.argv", ["cov", "--baseline", "--tier", "jvm", "--out", "o"]):
+            self.assertEqual(3, cov.main())
+        diff.assert_not_called()
+        rewrite.assert_not_called()
+        self.assertEqual(os.path.join("o", "jacoco-jvm.xml"), report.call_args.args[3])
 
 
 class RunTestsTest(InTempDir):
