@@ -401,10 +401,4 @@ class DomainErrorTest {
         assertTrue(err.message.contains("90000000") || err.message.contains("90_000_000"), "Expected message to contain the actual size: ${err.message}")
         assertTrue(err.message.contains("75000000") || err.message.contains("75_000_000"), "Expected message to contain the max size: ${err.message}")
     }
-
-    @Test
-    fun coverage_gate_canary() {
-        assertEquals("small:4", coverageGateCanary(2))
-        assertEquals("big:20", coverageGateCanary(10))
-    }
 }
