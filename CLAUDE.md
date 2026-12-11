@@ -89,9 +89,13 @@ timeout 30m bazel build //kmp:android_app --config=android
 # copies (kmp/src/generated, DemoFileSystem.kt). //tools/codegen rewrites them without Gradle; commit
 # the result. The CI job "Generated sources" and the website deploy run the same script.
 scripts/ci/check-generated-sources.sh
-# MANDATORY after changing dependencies: the wasm klib lock (third_party/kmp_klibs) is still resolved
-# by Gradle. CI and the site deploy run this only when a Gradle build file or the lock has changed.
-scripts/ci/check-klib-lock.sh
+# MANDATORY after changing a web dependency: edit third_party/kmp_klibs/wasmjs.deps.json (the source
+# of truth for the Bazel wasm build), then regenerate the lock and commit both. While Gradle still
+# builds the web (`web_dist_gradle`, wasmJs tests), change kmp/build.gradle.kts too: nothing compares them.
+# For a dependency MODULE.bazel also pins, the check fails unless every pin there has the same
+# version, or the exact difference is recorded in `differs_from_module_bazel`.
+scripts/ci/check-klib-lock.sh --write
+# Its tests: python3 -m unittest third_party/kmp_klibs/resolve_lock_test.py
 ```
 
 ### Bazel server orphaning and runaway builds

@@ -1,1 +1,4 @@
-exports_files(["wasmjs.lock.json"])
+exports_files([
+    "wasmjs.deps.json",
+    "wasmjs.lock.json",
+])

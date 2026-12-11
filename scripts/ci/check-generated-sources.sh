@@ -2,6 +2,7 @@
 # Fails when a checked-in generated source (SQLDelight, Compose resource accessors, DemoFileSystem.kt)
 # is out of date. Bazel builds from these copies. Run in CI and before the site deploys; arguments go
 # to `bazel run`. It never deletes: a committed file no longer generated is reported for `git rm`.
+# The wasm library lock has its own check: check-klib-lock.sh.
 set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/../.."

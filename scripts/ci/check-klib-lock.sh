@@ -1,15 +1,7 @@
 #!/usr/bin/env bash
-# Fails when third_party/kmp_klibs/wasmjs.lock.json is out of date. Gradle writes it, because only
-# Gradle resolves Kotlin Multiplatform variants from Gradle module metadata. Arguments go to Gradle.
+# Fails when third_party/kmp_klibs/wasmjs.lock.json does not match wasmjs.deps.json, or when that
+# file's versions drift from MODULE.bazel. `--write` regenerates the lock. Needs python3 and network.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
-
-lock=third_party/kmp_klibs/wasmjs.lock.json
-
-./gradlew -PenableJs=true :kmp:dumpWasmJsKlibLock "$@"
-
-if [ -n "$(git status --porcelain -- "$lock")" ]; then
-  git diff -- "$lock"
-  echo "$lock is out of date. Run scripts/ci/check-klib-lock.sh and commit the result."
-  exit 1
-fi
+[ $# -gt 0 ] || set -- --check
+exec python3 -I third_party/kmp_klibs/resolve_lock.py "$@"
