@@ -4,7 +4,6 @@ This file is the build_file for the @unzip_src http_archive in MODULE.bazel.
 """
 
 load("@rules_cc//cc:defs.bzl", "cc_binary")
-load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
 
 # Core sources (OBJS1-3 in unix/Makefile and win32/Makefile).
 _CORE_SRCS = [
