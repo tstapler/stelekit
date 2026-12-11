@@ -9,7 +9,7 @@ Developer commands:
   bazel test  //kmp:business_tests      # Run business-logic only tests (no UI)
   bazel mobile-install //kmp:android_app  # Install APK on connected device
 
-See CLAUDE.md for the full Gradle → Bazel command equivalence table.
+Commands: see CLAUDE.md.
 """
 
 load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_create_baseline", "detekt_test")
