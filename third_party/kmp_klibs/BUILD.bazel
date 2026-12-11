@@ -1,5 +1,7 @@
 exports_files([
+    "ios_arm64.lock.json",
     "ios_simulator_arm64.lock.json",
+    "ios_x64.lock.json",
     "wasmjs.deps.json",
     "wasmjs.lock.json",
 ])

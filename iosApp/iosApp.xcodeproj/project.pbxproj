@@ -138,6 +138,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 2ABFFB6407A4490E7DA7A925 /* Build configuration list for PBXNativeTarget "iosApp" */;
 			buildPhases = (
+				7A1C0E52B94D4F0A9C3E1B27 /* Build kmp.framework with Bazel */,
 				A375765B4C17A8C8D3F06BC1 /* Sources */,
 				C39D85638EA950CAF3FC38DC /* Frameworks */,
 				DEEFBA5197D33B21A63A4CD6 /* Resources */,
@@ -251,6 +252,24 @@
 		};
 /* End PBXResourcesBuildPhase section */
 
+/* Begin PBXShellScriptBuildPhase section */
+		7A1C0E52B94D4F0A9C3E1B27 /* Build kmp.framework with Bazel */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build kmp.framework with Bazel";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/build-kmp.sh\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
 /* Begin PBXSourcesBuildPhase section */
 		A375765B4C17A8C8D3F06BC1 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
@@ -349,6 +368,11 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/build/kmp/$(PLATFORM_NAME)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -359,6 +383,54 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					kmp,
+					"-lsqlite3",
+					"-lz",
+					"-lc++",
+					"-framework",
+					ARKit,
+					"-framework",
+					CoreBluetooth,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					CoreImage,
+					"-framework",
+					CoreLocation,
+					"-framework",
+					CoreMotion,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					Foundation,
+					"-framework",
+					IOSurface,
+					"-framework",
+					ImageIO,
+					"-framework",
+					Metal,
+					"-framework",
+					Network,
+					"-framework",
+					OpenGLES,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					Security,
+					"-framework",
+					Symbols,
+					"-framework",
+					UIKit,
+					"-framework",
+					UserNotifications,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.stapler.stelekit.iosApp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;
@@ -374,6 +446,11 @@
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = "";
 				ENABLE_PREVIEWS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				FRAMEWORK_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SRCROOT)/build/kmp/$(PLATFORM_NAME)",
+				);
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -384,6 +461,54 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-framework",
+					kmp,
+					"-lsqlite3",
+					"-lz",
+					"-lc++",
+					"-framework",
+					ARKit,
+					"-framework",
+					CoreBluetooth,
+					"-framework",
+					CoreFoundation,
+					"-framework",
+					CoreGraphics,
+					"-framework",
+					CoreImage,
+					"-framework",
+					CoreLocation,
+					"-framework",
+					CoreMotion,
+					"-framework",
+					CoreText,
+					"-framework",
+					CoreVideo,
+					"-framework",
+					Foundation,
+					"-framework",
+					IOSurface,
+					"-framework",
+					ImageIO,
+					"-framework",
+					Metal,
+					"-framework",
+					Network,
+					"-framework",
+					OpenGLES,
+					"-framework",
+					QuartzCore,
+					"-framework",
+					Security,
+					"-framework",
+					Symbols,
+					"-framework",
+					UIKit,
+					"-framework",
+					UserNotifications,
+				);
 				PRODUCT_BUNDLE_IDENTIFIER = "dev.stapler.stelekit.iosApp";
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SWIFT_EMIT_LOC_STRINGS = YES;

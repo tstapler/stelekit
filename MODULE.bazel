@@ -931,7 +931,7 @@ kotlin_extensions = use_extension("@rules_kotlin//src/main/starlark/core/reposit
 use_repo(kotlin_extensions, "com_github_jetbrains_kotlin_git")
 
 kmp_klibs = use_extension("//third_party/kmp_klibs:extensions.bzl", "kmp_klibs")
-use_repo(kmp_klibs, "kmp_ios_sim", "kmp_wasm", "skiko_wasm_runtime")
+use_repo(kmp_klibs, "kmp_ios_device", "kmp_ios_sim", "kmp_ios_x64", "kmp_wasm", "skiko_wasm_runtime")
 
 web_bundler = use_extension("//third_party/web_bundler:node_modules.bzl", "web_bundler")
 use_repo(web_bundler, "web_node_modules")

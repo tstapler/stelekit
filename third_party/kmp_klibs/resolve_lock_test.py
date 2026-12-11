@@ -41,7 +41,7 @@ class FakeMaven:
         path.write_bytes(data)
 
     def library(self, coordinate, api=(), runtime=None, constraints=(), manifest=True, npm=None):
-        """A library with wasmJs api and runtime variants and an iOS api variant, sharing one klib."""
+        """A library with wasmJs api and runtime variants and one api variant per iOS target, sharing one klib."""
         name, version = coordinate.split(":")[1:]
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as klib:
@@ -62,8 +62,9 @@ class FakeMaven:
             }
             for usage, deps in ((API, api), (RUNTIME, api if runtime is None else runtime))
         ]
-        ios = {"org.jetbrains.kotlin.platform.type": "native", "org.jetbrains.kotlin.native.target": "ios_simulator_arm64"}
-        variants.append(dict(variants[0], name="ios", attributes={"org.gradle.usage": API, **ios}))
+        for target in resolve_lock.IOS_TARGETS:
+            ios = {"org.jetbrains.kotlin.platform.type": "native", "org.jetbrains.kotlin.native.target": target}
+            variants.append(dict(variants[0], name=target, attributes={"org.gradle.usage": API, **ios}))
         self.module(coordinate, variants)
 
     def module(self, coordinate, variants):
@@ -428,7 +429,7 @@ class LockTest(ResolverTest):
         with contextlib.redirect_stdout(output):
             code = resolve_lock.main(
                 [mode, "--deps", str(self.dir / "deps.json"), "--lock", str(self.dir / "lock.json")]
-                + ["--ios-deps", str(self.dir / "ios.deps.json"), "--ios-lock", str(self.dir / "ios.lock.json")]
+                + ["--ios-deps", str(self.dir / "ios.deps.json"), "--ios-lock-dir", str(self.dir)]
                 + ["--module-bazel", str(self.dir / "MODULE.bazel"), "--cache", str(self.dir / "cache")]
             )
         return code, output.getvalue()
@@ -460,10 +461,12 @@ class LockTest(ResolverTest):
         self.ios["ios"] = ["g:driver:1.0"]
         code, output = self.run_tool("--check")
         self.assertEqual(code, 1)
-        self.assertIn("ios.lock.json is out of date", output)
+        for target in resolve_lock.IOS_TARGETS:
+            self.assertIn(f"{target}.lock.json is out of date", output)
         self.run_tool("--write")
-        artifacts = json.loads((self.dir / "ios.lock.json").read_text())["artifacts"]
-        self.assertEqual([a["name"] for a in artifacts], ["app-1.0", "driver-1.0", "skiko-1.0"])
+        for target in resolve_lock.IOS_TARGETS:
+            artifacts = json.loads((self.dir / f"{target}.lock.json").read_text())["artifacts"]
+            self.assertEqual([a["name"] for a in artifacts], ["app-1.0", "driver-1.0", "skiko-1.0"])
 
     def test_check_fails_when_resolution_fails(self):
         self.run_tool("--write")
@@ -495,7 +498,7 @@ class LockTest(ResolverTest):
         self.module_bazel = '"g:driver:2.0"'
         code, output = self.run_tool("--write")
         self.assertEqual(code, 1)
-        self.assertIn("g:driver: ios_simulator_arm64.deps.json has 1.0", output)
+        self.assertIn("g:driver: ios.deps.json has 1.0", output)
 
     def test_one_of_two_pins_drifting_fails(self):
         self.module_bazel = '"g:app:1.0", "g:app-jvm:2.0"'
