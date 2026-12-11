@@ -1,5 +1,9 @@
 package dev.stapler.stelekit.benchmark
 
+import app.cash.sqldelight.async.coroutines.await
+import dev.stapler.stelekit.db.PooledJdbcSqliteDriver
+import dev.stapler.stelekit.db.TelemetryDatabase
+import dev.stapler.stelekit.performance.QueryStatsRepository
 import dev.stapler.stelekit.model.EffectiveNotesPath
 import dev.stapler.stelekit.db.DriverFactory
 import dev.stapler.stelekit.db.GraphLoader
@@ -368,6 +372,11 @@ class GraphLoadTimingTest {
             println("\n[synthetic/SQLite] ${stats.pageCount} pages, ${stats.journalCount} journals, ${stats.totalLinks} links")
             val factory = RepositoryFactoryImpl(DriverFactory(), "jdbc:sqlite:${File(dir, "bench.db").absolutePath}")
             val repoSet = factory.createRepositorySet(GraphBackend.SQLDELIGHT, scope)
+            // Without a graphId the factory opens no telemetry DB, so give the collector a throwaway one.
+            val telemetryDriver = PooledJdbcSqliteDriver("jdbc:sqlite:${File(dir, "telemetry.db").absolutePath}", java.util.Properties(), poolSize = 1)
+            TelemetryDatabase.Schema.create(telemetryDriver).await()
+            val queryStatsRepository = QueryStatsRepository(TelemetryDatabase(telemetryDriver))
+            repoSet.queryStatsCollector!!.setRepository(queryStatsRepository)
             val loader  = GraphLoader(fileSystem, repoSet.pageRepository, repoSet.blockRepository,
                                       externalWriteActor = repoSet.writeActor, histogramWriter = repoSet.histogramWriter)
             val result = loadAndTime(dir.absolutePath, loader, "synthetic / SQLite") {
@@ -378,7 +387,8 @@ class GraphLoadTimingTest {
 
             // Drain accumulated query stats (periodic flush interval exceeds benchmark duration)
             repoSet.queryStatsCollector?.drainNow()
-            val queryStats = repoSet.queryStatsRepository?.getTopByTotalMs("unknown", 20) ?: emptyList()
+            val queryStats = queryStatsRepository.getTopByTotalMs("unknown", 20)
+            assertTrue(queryStats.isNotEmpty(), "no query stats collected")
             if (queryStats.isNotEmpty()) {
                 println("\n[synthetic/SQLite] Top SQL queries by total_ms:")
                 println("  %-42s %6s %8s %8s %8s %8s".format("table:operation", "calls", "p50ms", "p99ms", "maxMs", "totalMs"))
@@ -410,6 +420,7 @@ class GraphLoadTimingTest {
                 ),
             )
             writeQueryStatsJson(java.io.File(outputDir, "benchmark-query-stats.json"), queryStats)
+            telemetryDriver.close()
             factory.close()
         } finally {
             scope.cancel()

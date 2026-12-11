@@ -157,7 +157,9 @@ kt_jvm_test(
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     data = ["//benchmarks:budgets"],
     jvm_flags = [
-        "-Xmx4g",
+        # Gradle's test worker defaults: the budgets were set against them.
+        "-Xmx512m",
+        "-ea",
         "-XX:+ExitOnOutOfMemoryError",
         "-Djava.awt.headless=true",
     ],
@@ -173,6 +175,51 @@ kt_jvm_test(
     test_class = "dev.stapler.stelekit.sketch.v2.SketchEngineBenchmark",
     deps = [
         "//kmp/src/commonTest/kotlin:business_common_tests",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+# Load benchmark under a profiler; run via scripts/bench/graph-load-profile.sh. jvm_flags mirror Gradle's
+# jvmTestProfile worker (512m default heap, -ea), so the two jobs' numbers are comparable.
+# JUnitCore runs both classes in one JVM, hence one JFR recording.
+kt_jvm_test(
+    name = "graph_load_profile",
+    srcs = [
+        "dev/stapler/stelekit/benchmark/" + f + ".kt"
+        for f in [
+            "BenchmarkGraphUtils",
+            "GraphLoadTimingTest",
+            "LatencyShimFileSystem",
+            "SyntheticGraphGenerator",
+            "UserSessionBenchmarkTest",
+        ]
+    ],
+    args = [
+        "dev.stapler.stelekit.benchmark.GraphLoadTimingTest",
+        "dev.stapler.stelekit.benchmark.UserSessionBenchmarkTest",
+    ],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    jvm_flags = [
+        "-Xmx512m",
+        "-ea",
+        "-Dfile.encoding=UTF-8",
+        "-Djava.awt.headless=true",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    main_class = "org.junit.runner.JUnitCore",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    timeout = "long",
+    deps = [
+        "//kmp/src/commonMain/resources:common_resources",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
         "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
         "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",

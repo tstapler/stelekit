@@ -130,10 +130,10 @@ class TimingDriverWrapper(
 
     private fun extractTable(sql: String, operation: String): String = try {
         when (operation) {
-            "select" -> sql.substringAfter(" from ").trimStart().split(" ", "(").first()
-            "insert" -> sql.substringAfter("into ").trimStart().split(" ", "(").first()
-            "update" -> sql.substringAfter("update ").trimStart().split(" ", "(").first()
-            "delete" -> sql.substringAfter(" from ").trimStart().split(" ", "(").first()
+            "select" -> sql.substringAfter(" from ").firstToken()
+            "insert" -> sql.substringAfter("into ").firstToken()
+            "update" -> sql.substringAfter("update ").firstToken()
+            "delete" -> sql.substringAfter(" from ").firstToken()
             else -> "unknown"
         }.trimEnd(',', ';', ')')
     } catch (e: CancellationException) {
@@ -141,4 +141,6 @@ class TimingDriverWrapper(
     } catch (_: Exception) {
         "unknown"
     }
+
+    private fun String.firstToken(): String = trimStart().split(' ', '(', '\n', '\r', '\t').first()
 }
