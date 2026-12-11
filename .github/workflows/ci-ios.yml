@@ -81,10 +81,9 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: ${{ matrix.cache }}
-          # TEMPORARY while this PR iterates: save only the disk cache (the repo is at its cache cap).
-          repository-cache: false
-          external-cache: false
-          cache-save: true
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
 
       - name: Toolchain versions
         run: |

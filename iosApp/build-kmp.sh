@@ -32,7 +32,8 @@ done
 
 cd "$SRCROOT/.."
 read -r -a extra <<<"${KMP_BAZEL_FLAGS:-}"
-"${clean_env[@]}" "$bazel" build ${extra[@]+"${extra[@]}"} --config="$config" -c "$mode" \
+# The extra flags come last so that they can override the mode.
+"${clean_env[@]}" "$bazel" build --config="$config" -c "$mode" ${extra[@]+"${extra[@]}"} \
   //kmp/ios:kmp_xcode_framework //kmp:jvm_compose_resources_jar
 
 out="$SRCROOT/build/kmp/$PLATFORM_NAME"

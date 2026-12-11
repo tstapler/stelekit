@@ -41,7 +41,7 @@ class FakeMaven:
         path.write_bytes(data)
 
     def library(self, coordinate, api=(), runtime=None, constraints=(), manifest=True, npm=None):
-        """A library with wasmJs api and runtime variants and one api variant per iOS target, sharing one klib."""
+        """A library with wasmJs api and runtime variants and one api variant per iOS target, each with its own klib."""
         name, version = coordinate.split(":")[1:]
         buffer = io.BytesIO()
         with zipfile.ZipFile(buffer, "w") as klib:
@@ -64,7 +64,14 @@ class FakeMaven:
         ]
         for target in resolve_lock.IOS_TARGETS:
             ios = {"org.jetbrains.kotlin.platform.type": "native", "org.jetbrains.kotlin.native.target": target}
-            variants.append(dict(variants[0], name=target, attributes={"org.gradle.usage": API, **ios}))
+            native = f"{name}-{target}-{version}.klib"
+            self.put(coordinate, native, data)
+            variants.append(dict(
+                variants[0],
+                name=target,
+                attributes={"org.gradle.usage": API, **ios},
+                files=[{**files[0], "name": native, "url": native}],
+            ))
         self.module(coordinate, variants)
 
     def module(self, coordinate, variants):
@@ -466,7 +473,8 @@ class LockTest(ResolverTest):
         self.run_tool("--write")
         for target in resolve_lock.IOS_TARGETS:
             artifacts = json.loads((self.dir / f"{target}.lock.json").read_text())["artifacts"]
-            self.assertEqual([a["name"] for a in artifacts], ["app-1.0", "driver-1.0", "skiko-1.0"])
+            expected = [f"{n}-{target}-1.0" for n in ("app", "driver", "skiko")]
+            self.assertEqual([a["name"] for a in artifacts], expected)
 
     def test_check_fails_when_resolution_fails(self):
         self.run_tool("--write")

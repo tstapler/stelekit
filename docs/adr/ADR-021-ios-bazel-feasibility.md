@@ -34,7 +34,9 @@ What it took:
 
 ### Not covered
 
-- Nothing runs: no simulator tests (`kmp/src/iosTest` has no Bazel target) and the app is never launched. A green job means the code compiles and links.
+- Nothing runs: the app is never launched. A green job means the code compiles and links.
+- No Bazel test target for iOS: `kmp/src/iosTest` and `commonTest` are neither compiled nor run for it.
+- Only debug-less `fastbuild` is built. `-c dbg` (Kotlin debug info, assertions) and `-c opt` (`Release`, archiving) are untried.
 - The framework is static, and was not compared with a Gradle build.
 - Compose resource files are copied into the app bundle by `iosApp/build-kmp.sh`, not carried by the framework. Nothing has read them at run time.
 - Stubs: `GitManager` returns not supported; `PlatformFileOpener` and `PlatformBottomBar` do nothing; `ResourceLoader` returns null.

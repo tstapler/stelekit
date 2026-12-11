@@ -76,7 +76,13 @@ the `iosApp` target. Add to it when `iosMain` starts using another Apple framewo
 Bazel builds its own copy of the two shims for cinterop; the app links the copies Xcode builds from
 the same Swift sources.
 
-Not available under Bazel: running `kmp/src/iosTest`.
+### Not available under Bazel yet
+
+- **iOS tests.** `kmp/src/iosTest` (and `commonTest` on iOS) is neither compiled nor run. Gradle
+  declared those tasks.
+- **Kotlin debug info.** `Debug` builds with `-c fastbuild`, so there are no Kotlin breakpoints or
+  assertions. `KMP_BAZEL_FLAGS=-c dbg` adds them; it has never been tried.
+- **`Release`.** The `-c opt` path and archiving have never been built.
 
 ## Manual verification gates (CI does not run the app — see `validation.md`)
 

@@ -49,7 +49,7 @@ kmp/
 
 ## Building
 
-**Prerequisites:** [Bazelisk](https://github.com/bazelbuild/bazelisk). Android SDK for the Android target. iOS is still built with Gradle (see `iosApp/README.md`).
+**Prerequisites:** [Bazelisk](https://github.com/bazelbuild/bazelisk). Android SDK for the Android target. iOS needs a Mac (see `iosApp/README.md`).
 
 ```bash
 # Run the desktop application
