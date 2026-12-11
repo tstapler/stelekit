@@ -17,7 +17,7 @@ spec.loader.exec_module(cov)
 
 SRC = "kmp/src/commonMain/kotlin/p/Foo.kt"
 CODE = "package p\n\nfun foo(): Int = 1\n"
-LISTED = '<report><package name="p"><sourcefile name="Foo.kt"/></package></report>'
+LISTED = '<report><package name="commonMain/kotlin/p"><sourcefile name="Foo.kt"/></package></report>'
 
 
 class InTempDir(unittest.TestCase):
@@ -67,7 +67,8 @@ class MeasureTest(InTempDir):
         with mock.patch.object(cov, "test_targets", return_value=targets), \
                 mock.patch.object(cov, "run_tests", side_effect=test_run) as tests, \
                 mock.patch.object(cov, "class_jars", return_value=["--classfiles", "x.jar"]), \
-                mock.patch.object(cov, "report_xml") as report:
+                mock.patch.object(cov, "report_xml") as report, \
+                mock.patch.object(cov, "use_repo_paths"):
             result = cov.measure(a, "bazel", [], {"agent": "a", "cli": "c"}, [SRC], False)
         return result, tests, report
 
@@ -133,6 +134,31 @@ class MainTest(InTempDir):
         rc, diff = self.main(changed=("README.md",))
         self.assertEqual(0, rc)
         diff.assert_not_called()
+
+
+class RepoPathsTest(InTempDir):
+    JVM = "kmp/src/jvmMain/kotlin/p/Foo.kt"
+    ANDROID = "kmp/src/androidMain/kotlin/p/Foo.kt"
+
+    def listed(self, android):
+        for path in (self.JVM, self.ANDROID):
+            self.write(path)
+        self.write("r.xml", '<report><package name="p"><sourcefile name="Foo.kt">'
+                            '<line nr="3" mi="0" ci="1"/></sourcefile></package></report>')
+        cov.use_repo_paths("r.xml", android, cov.source_index())
+        return [p for p in (self.JVM, self.ANDROID) if not cov.missing_from_reports([p], ["r.xml"])]
+
+    def test_jvm_coverage_is_not_credited_to_the_android_file_of_the_same_name(self):
+        self.assertEqual([self.JVM], self.listed(android=False))
+
+    def test_android_coverage_is_not_credited_to_the_jvm_file_of_the_same_name(self):
+        self.assertEqual([self.ANDROID], self.listed(android=True))
+
+
+class SourcePatternTest(unittest.TestCase):
+    def test_source_sets_without_bazel_targets_are_not_queried(self):
+        self.assertIsNone(cov.SRC_ANY.match("kmp/src/iosTest/kotlin/p/A.kt"))
+        self.assertIsNotNone(cov.SRC_ANY.match("kmp/src/businessTest/kotlin/p/A.kt"))
 
 
 class ClassJarsTest(InTempDir):

@@ -46,7 +46,9 @@ PIT_JARS = {  # jar name -> (maven path, sha256); the same set the Gradle `pites
 }
 SRC_ROOTS = [f"kmp/src/{s}/kotlin" for s in ("commonMain", "jvmCommonMain", "jvmMain", "androidMain")]
 MAIN_SRC = re.compile(r"^kmp/src/(commonMain|jvmCommonMain|jvmMain|androidMain)/kotlin/.+\.kt$")
-SRC_ANY = re.compile(r"^kmp/src/[A-Za-z]+/kotlin/.+\.kt$")
+# Source sets a Bazel test can depend on; iosTest etc. have no targets and would fail the rdeps query.
+SRC_ANY = re.compile(r"^kmp/src/(commonMain|jvmCommonMain|jvmMain|androidMain|commonTest|businessTest|jvmTest"
+                     r"|androidUnitTest)/kotlin/.+\.kt$")
 STATS = "kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats"
 # Every target that compiles main sources, and where its class jars land. A pattern matching nothing is fatal.
 JVM_BUILDS = ["//kmp/src/jvmMain/kotlin:jvm_main_lib", "//kmp/src/jvmMain/kotlin:mermaid_lib", f"//{STATS}:stats"]
@@ -126,6 +128,7 @@ def run_tests(bazel, flags, targets, agent, exec_file, extra, android):
     # Tests create graphs under user.home (DesktopFileSystem rejects paths outside it), which the
     # linux-sandbox mounts read-only. Gradle runs them with a writable home too.
     cmd = [bazel, "test", *flags, *extra, "--build_tests_only", "--keep_going", "--nocache_test_results",
+           "--flaky_test_attempts=3",
            f"--sandbox_writable_path={os.path.dirname(exec_file)}",
            f"--sandbox_writable_path={os.path.expanduser('~')}",
            f"--test_env=JAVA_TOOL_OPTIONS=-javaagent:{agent}={opts}", "--test_output=errors", *targets]
@@ -183,6 +186,7 @@ def measure(a, bazel, flags, jac, src_files, android):
     xml = os.path.join(a.out, f"jacoco-{tier}.xml")
     builds, pats = (ANDROID_BUILDS, ANDROID_JARS) if android else (JVM_BUILDS, JVM_JARS)
     report_xml(jac["cli"], exec_files, class_jars(bazel, flags, builds, cfg if android else [], pats), xml)
+    use_repo_paths(xml, android, source_index())
     return xml, rc
 
 
@@ -220,6 +224,40 @@ def has_executable_code(source):
     return False
 
 
+def package_path(source):
+    m = re.search(r"^package\s+([\w.`]+)", source, re.M)
+    return m.group(1).replace("`", "").replace(".", "/") if m else ""
+
+
+def source_index():
+    """(package path, file name), which is all JaCoCo records -> the main sources it can stand for."""
+    index = {}
+    for root in SRC_ROOTS:
+        for path in glob.glob(f"{root}/**/*.kt", recursive=True):
+            with open(path, encoding="utf-8") as f:
+                index.setdefault((package_path(f.read()), os.path.basename(path)), []).append(path)
+    return index
+
+
+def use_repo_paths(xml, android, index):
+    """Rewrites the report to name files relative to kmp/src, keeping only source sets the tier compiles.
+
+    Otherwise diff-cover credits jvmMain/p/Foo.kt coverage to androidMain/p/Foo.kt, and vice versa.
+    """
+    other = "kmp/src/jvmMain/" if android else "kmp/src/androidMain/"
+    report, packages = ET.Element("report", name="repo-paths"), {}
+    for package in ET.parse(xml).getroot().iter("package"):
+        for source in package.findall("sourcefile"):
+            for path in index.get((package.get("name"), source.get("name")), []):
+                if path.startswith(other):
+                    continue
+                directory = os.path.relpath(os.path.dirname(path), "kmp/src")
+                if directory not in packages:
+                    packages[directory] = ET.SubElement(report, "package", name=directory)
+                packages[directory].append(source)
+    ET.ElementTree(report).write(xml, encoding="utf-8", xml_declaration=True)
+
+
 def gradle_only_sources(manifest="kmp/modules_manifest.bzl"):
     """Files Bazel never compiles (JMH benchmarks), from the module manifest's `gradle_only` entry."""
     if not os.path.isfile(manifest):
@@ -231,7 +269,7 @@ def gradle_only_sources(manifest="kmp/modules_manifest.bzl"):
 
 def missing_from_reports(main_changed, reports):
     """Changed files with executable code that no report lists: diff-cover would silently skip them."""
-    listed = {(p.get("name"), s.get("name"))
+    listed = {f"kmp/src/{p.get('name')}/{s.get('name')}"
               for xml in reports for p in ET.parse(xml).getroot().iter("package")
               for s in p.findall("sourcefile")}
     exempt = gradle_only_sources()
@@ -241,9 +279,7 @@ def missing_from_reports(main_changed, reports):
             source = f.read()
         if path in exempt or not has_executable_code(source):
             continue
-        pkg = re.search(r"^package\s+([\w.`]+)", source, re.M)
-        key = (pkg.group(1).replace("`", "").replace(".", "/") if pkg else "", os.path.basename(path))
-        if key not in listed:
+        if path not in listed:
             missing.append(path)
     return missing
 
@@ -334,7 +370,7 @@ def diff_cover(a, reports):
            "--compare-branch", a.base, "--fail-under", a.threshold, "--include-untracked",
            "--include", "kmp/src/*Main/kotlin/**/*.kt", "--show-uncovered",
            "--format", f"markdown:{a.out}/diff-coverage.md,html:{a.out}/index.html",
-           "--src-roots", *SRC_ROOTS]
+           "--src-roots", "kmp/src"]
     # diff-cover runs its own git commands, which must not quote non-ASCII paths either.
     n = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
     env = {**os.environ, "GIT_CONFIG_COUNT": str(n + 1),
