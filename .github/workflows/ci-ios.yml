@@ -81,9 +81,10 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: ${{ matrix.cache }}
-          repository-cache: true
-          external-cache: true
-          cache-save: true  # TEMPORARY while this PR iterates; reverted before review
+          # TEMPORARY while this PR iterates: save only the disk cache (the repo is at its cache cap).
+          repository-cache: false
+          external-cache: false
+          cache-save: true
 
       - name: Toolchain versions
         run: |
