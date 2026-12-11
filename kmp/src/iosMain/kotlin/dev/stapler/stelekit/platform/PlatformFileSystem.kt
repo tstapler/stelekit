@@ -6,10 +6,9 @@ import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
 import platform.Foundation.NSData
 import platform.Foundation.NSDate
-import platform.Foundation.NSString
-import platform.Foundation.NSUTF8StringEncoding
 import platform.Foundation.create
 import platform.Foundation.timeIntervalSince1970
+import platform.posix.memcpy
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
@@ -50,7 +49,8 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
             val exists = fileManager.fileExistsAtPath(validatedPath)
             if (!exists) return null
             val content = fileManager.contentsAtPath(validatedPath)
-            content?.let { NSString.create(data = it, encoding = NSUTF8StringEncoding)?.toString() }
+            // Lenient like the JVM: a null here reads as "no file", and the writer would overwrite it.
+            content?.toByteArray()?.decodeToString()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -179,6 +179,12 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
         } catch (e: Exception) {
             null
         }
+    }
+
+    private fun NSData.toByteArray(): ByteArray {
+        val out = ByteArray(length.toInt())
+        if (out.isNotEmpty()) out.usePinned { memcpy(it.addressOf(0), bytes, length) }
+        return out
     }
 
     private fun ByteArray.toNSData(): NSData =

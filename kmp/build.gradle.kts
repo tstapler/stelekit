@@ -592,7 +592,7 @@ if (project.findProperty("enableJs") == "true") {
     }
 }
 
-// Same for the Bazel iOS simulator build (//kmp:ios_klib). Runs on any host: it only resolves.
+// Same for the Bazel iOS simulator build (//kmp/ios:kmp_klib). Runs on any host: it only resolves.
 tasks.register("dumpIosKlibLock") {
     notCompatibleWithConfigurationCache("resolves configurations at execution time")
     val compile = configurations.named("iosSimulatorArm64CompileKlibraries")

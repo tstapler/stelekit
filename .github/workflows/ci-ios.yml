@@ -9,7 +9,11 @@ on:
     paths:
       - '.github/workflows/ci-ios.yml'
       - '.bazelrc'
+      - '.bazelversion'
+      - 'BUILD.bazel'  # the compiler plugin targets
       - 'MODULE.bazel'
+      - 'MODULE.bazel.lock'
+      - 'rules_jvm_external*maven_install.json'
       - 'iosApp/**'
       - 'kmp/ios/**'
       - 'kmp/src/commonMain/**'
@@ -17,12 +21,17 @@ on:
       - 'kmp/src/iosMain/**'
       - 'kmp/src/nativeInterop/**'
       - 'third_party/kmp_klibs/**'
+      - 'third_party/patches/**'
   push:
     branches: [main, master]
     paths:
       - '.github/workflows/ci-ios.yml'
       - '.bazelrc'
+      - '.bazelversion'
+      - 'BUILD.bazel'  # the compiler plugin targets
       - 'MODULE.bazel'
+      - 'MODULE.bazel.lock'
+      - 'rules_jvm_external*maven_install.json'
       - 'iosApp/**'
       - 'kmp/ios/**'
       - 'kmp/src/commonMain/**'
@@ -30,6 +39,7 @@ on:
       - 'kmp/src/iosMain/**'
       - 'kmp/src/nativeInterop/**'
       - 'third_party/kmp_klibs/**'
+      - 'third_party/patches/**'
 
 permissions:
   contents: read

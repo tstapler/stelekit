@@ -12,7 +12,14 @@ actual class DriverFactory actual constructor() {
 
     actual fun createDriver(jdbcUrl: String): SqlDriver {
         val dbName = jdbcUrl.substringAfter("jdbc:sqlite:")
-        return NativeSqliteDriver(SteleDatabase.Schema.synchronous(), dbName)
+        val driver = NativeSqliteDriver(
+            SteleDatabase.Schema.synchronous(),
+            dbName,
+            // Off by default in SQLiter; the schema relies on ON DELETE CASCADE.
+            onConfiguration = { it.copy(extendedConfig = it.extendedConfig.copy(foreignKeyConstraints = true)) },
+        )
+        runBlocking { MigrationRunner.applyAll(driver) }
+        return driver
     }
 
     actual fun createReadDriver(jdbcUrl: String): SqlDriver? = null  // NativeSqliteDriver is single-threaded
