@@ -1,22 +1,22 @@
 #!/usr/bin/env bash
-# Full coverage baseline: JVM (jvmTest = businessTest + commonTest + jvmTest sources) and Robolectric
-# (testDebugUnitTest) under JaCoCo. Writes jacoco.xml, jacoco-android.xml and runtime.json
-# (wall-clock seconds, peak RSS and exit code per tier) into the output directory.
+# Full coverage baseline: every Bazel JVM and Android unit test target under the JaCoCo agent
+# (bazel-diff-coverage.py --baseline). Writes jacoco.xml, jacoco-android.xml, totals.json and
+# runtime.json (wall-clock seconds, peak RSS and exit code per tier) into the output directory.
 #
-# Usage: scripts/ci/coverage-run.sh [outdir]      (default: kmp/build/coverage-baseline)
-# Env:   TIER_TIMEOUT (default 90m), SAMPLE_SECS (default 5)
+# Usage: scripts/ci/coverage-run.sh [outdir]      (default: coverage-baseline-out)
+# Env:   TIER_TIMEOUT (default 90m), SAMPLE_SECS (default 5), BAZEL_FLAGS, BAZEL_ANDROID_FLAGS
 #
-# Peak RSS is the largest sum of RSS over all Gradle/Kotlin-daemon/test-worker JVMs seen while the
-# tier ran (the Gradle client alone would under-report). Test failures do not stop the run: the
-# coverage report is still produced, and the tier's exit code is recorded in runtime.json.
+# A failing tier does not stop the run: both tiers and the totals are still written. The script then
+# exits nonzero, because some targets (:common_tests) run nowhere else.
 set -uo pipefail
 
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root" || exit 1
-out=${1:-kmp/build/coverage-baseline}
+out=${1:-coverage-baseline-out}
 mkdir -p "$out"
+rm -f "$out"/jacoco.xml "$out"/jacoco-jvm.xml "$out"/jacoco-android.xml "$out"/totals.json
 runtime_json="$out/runtime.json"
-[ -f "$runtime_json" ] || echo '{}' > "$runtime_json"
+echo '{}' > "$runtime_json"
 tier_timeout=${TIER_TIMEOUT:-90m}
 sample_secs=${SAMPLE_SECS:-5}
 
@@ -30,8 +30,8 @@ json.dump(data, open(path, "w"), indent=2, sort_keys=True)
 PY
 }
 
-jvm_rss_mb() { # sum RSS (MB) of every JVM belonging to Gradle (client, daemons, test workers)
-    ps -eo rss,args --no-headers | awk '/[j]ava/ && /[G]radle|[g]radle|[K]otlin/ {s+=$1} END {printf "%d", s/1024}'
+jvm_rss_mb() { # sum RSS (MB) of the Bazel server, its workers and the test JVMs
+    ps -eo rss,args --no-headers | awk '/[j]ava/ && /[b]azel/ {s+=$1} END {printf "%d", s/1024}'
 }
 
 measure() { # tier command...
@@ -48,47 +48,41 @@ measure() { # tier command...
     now=$(date +%s)
     record "$tier" "$((now - start))" "$peak" "$code" "$*"
     echo "coverage-run: $tier exit=$code seconds=$((now - start)) peak_rss_mb=$peak" >&2
-    return 0
+    if [ "$code" -ne 0 ]; then
+        echo "::error::coverage-run: $tier exited $code (3 = failing tests); see the log"
+        broken=1
+    fi
 }
+broken=0
 
-gw() { timeout "$tier_timeout" ./gradlew --no-daemon "$@"; }
+cov=(timeout "$tier_timeout" scripts/ci/bazel-diff-coverage.py --baseline --out "$out" --tier)
 
-jvm_tier() {
-    local steps="timeout $tier_timeout ./gradlew --no-daemon :kmp:jvmTest --continue; \
-        timeout $tier_timeout ./gradlew --no-daemon :kmp:jacocoTestReport -x :kmp:jvmTest"
-    if scripts/jvm-display-check.sh; then
-        scripts/jvm-display-check.sh -- bash -c "$steps"
-    else
-        # No display and no Xvfb (local Wayland-only box): Compose Desktop UI tests will fail with
-        # XToolkit errors, so those failures are display artifacts, not regressions. CI installs xvfb.
-        echo "coverage-run: NO DISPLAY - jvmTest UI tests run without X11; coverage of UI code is understated" >&2
-        python3 - "$runtime_json" <<'PY'
+if scripts/jvm-display-check.sh; then
+    measure jvm_jvmTest scripts/jvm-display-check.sh -- "${cov[@]}" jvm
+else
+    # No display and no Xvfb (local Wayland-only box): Compose Desktop UI tests fail with XToolkit
+    # errors, so UI coverage is understated. CI installs xvfb.
+    echo "coverage-run: NO DISPLAY - UI tests will fail; coverage of UI code is understated" >&2
+    python3 - "$runtime_json" <<'PY'
 import json, sys
 d = json.load(open(sys.argv[1])); d["jvm_display_available"] = False
 json.dump(d, open(sys.argv[1], "w"), indent=2, sort_keys=True)
 PY
-        bash -c "$steps"
-    fi
-}
-android_tier() {
-    gw :kmp:testDebugUnitTest --continue
-    gw :kmp:jacocoAndroidTestReport -x :kmp:testDebugUnitTest
-}
+    measure jvm_jvmTest "${cov[@]}" jvm
+fi
+mv -f "$out/jacoco-jvm.xml" "$out/jacoco.xml" 2>/dev/null
 
-measure jvm_jvmTest jvm_tier
-cp -f kmp/build/reports/jacoco/jacoco.xml "$out/jacoco.xml" 2>/dev/null || echo "coverage-run: jacoco.xml missing" >&2
-
-measure android_testDebugUnitTest android_tier
-cp -f kmp/build/reports/jacoco/jacoco-android.xml "$out/jacoco-android.xml" 2>/dev/null || echo "coverage-run: jacoco-android.xml missing" >&2
+measure android_testDebugUnitTest "${cov[@]}" android
 
 # Totals straight from the XML report-level counters (run output, not an estimate).
 python3 - "$out" <<'PY'
 import sys, xml.etree.ElementTree as ET, os, json
 out = sys.argv[1]
-totals = {}
+totals, missing = {}, []
 for name in ("jacoco.xml", "jacoco-android.xml"):
     p = os.path.join(out, name)
     if not os.path.isfile(p):
+        missing.append(name)
         continue
     root = ET.parse(p).getroot()
     t = {}
@@ -99,4 +93,8 @@ for name in ("jacoco.xml", "jacoco-android.xml"):
     totals[name] = t
 json.dump(totals, open(os.path.join(out, "totals.json"), "w"), indent=2)
 print(json.dumps(totals, indent=2))
+if missing:
+    sys.exit("coverage-run: missing report(s): " + ", ".join(missing))
 PY
+totals_code=$?
+[ "$totals_code" -eq 0 ] && [ "$broken" -eq 0 ]

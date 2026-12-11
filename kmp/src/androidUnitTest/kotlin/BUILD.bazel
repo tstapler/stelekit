@@ -97,6 +97,28 @@ android_local_test(
     visibility = ["//visibility:public"],
 )
 
+# commonTest on Android (Gradle's testDebugUnitTest ran it too). `manual`: only coverage-baseline.yml runs it.
+android_local_test(
+    name = "common_tests",
+    manifest = "//androidApp:BazelAndroidManifest.xml",
+    test_class = "dev.stapler.stelekit.modules.AllCommonAndroidTests",
+    data = [
+        "@rules_robolectric//bazel:android-all",
+        "//kmp/src/commonTest/resources:excalidraw_fixtures",
+    ],
+    jvm_flags = [
+        "-Xmx4g",
+        "-XX:+ExitOnOutOfMemoryError",
+    ],
+    tags = ["manual"],
+    timeout = "long",
+    deps = [
+        "//kmp/src/commonTest/kotlin:common_tests_android_lib",
+        ":robolectric_config",
+        "@maven//:org_robolectric_robolectric",
+    ],
+)
+
 # All androidUnitTest sources for TestHygieneAuditTest and the catalog checks.
 # Bundled as classpath resources by //kmp/src/businessTest/kotlin:wiring_kmp_sources_as_resources so
 # the wiring and test-audit gates (businessTest/.../wiring, .../audit) can read sources under Bazel's

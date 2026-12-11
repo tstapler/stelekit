@@ -1,17 +1,16 @@
 #!/usr/bin/env python3
-"""Coverage map generator (plan Story 11.1): merges Gradle JaCoCo XML reports by package.
+"""Coverage map generator (plan Story 11.1): merges the baseline's JaCoCo XML reports by package.
 
 Usage:
   coverage-map.py --jacoco jacoco.xml[:sourceSet] [--jacoco jacoco-android.xml:android ...]
                   --tiers coverage-tiers.yml --out docs/coverage
                   [--reachability-baseline scripts/ci/reachability-baseline.txt]
-                  [--mutations mutations.xml] [--churn-json FILE] [--check-source-tree] [--runner gradle]
+                  [--mutations mutations.xml] [--churn-json FILE] [--check-source-tree]
                   [--repo-root DIR] [--commit SHA] [--command "…"]
 
 Writes <out>/coverage-map.json and <out>/coverage-map.md (sorted by rank, 1 = biggest gap).
 Package = the first path segment under dev/stapler/stelekit. See docs/coverage/SCHEMA.md.
 
-Refuses an XML from the Bazel runner: its numbers are not comparable with Gradle's (pitfalls E6).
 Fails listing every package that has no tier in the tiers file.
 """
 import argparse
@@ -49,12 +48,6 @@ def counter(el, kind):
         if c.get("type") == kind:
             return int(c.get("covered")), int(c.get("missed"))
     return 0, 0
-
-
-def check_runner(runner, path):
-    if runner != "gradle" or "bazel-" in path.replace(os.sep, "/").split("/")[-1] or "/bazel-out/" in path:
-        raise MapError(f"refusing to merge {path}: runner '{runner}' is not Gradle; Bazel and Gradle "
-                       f"coverage numbers are not comparable (pitfalls E6)")
 
 
 def unreachable_basenames(baseline_path):
@@ -164,8 +157,6 @@ def churn_from_git(repo_root):
 
 
 def build(args):
-    for path, _set in args.jacoco:
-        check_runner(args.runner, path)
     unreachable = unreachable_basenames(args.reachability_baseline)
     acc = {}
     for path, source_set in args.jacoco:
@@ -202,7 +193,7 @@ def build(args):
     return {
         "generatedAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "commit": args.commit or git_head(args.repo_root),
-        "runner": args.command or "gradle (command not recorded)",
+        "runner": args.command or "scripts/ci/coverage-run.sh (command not recorded)",
         "tiersFile": hashlib.sha256(open(args.tiers, "rb").read()).hexdigest(),
         "packages": sorted(packages, key=lambda p: p["rank"]),
     }
@@ -245,7 +236,6 @@ def parse_args(argv):
     ap.add_argument("--owner-plan-json")
     ap.add_argument("--check-source-tree", action="store_true",
                     help="also require a tier for every package dir under kmp/src/*Main (catches packages with no coverage data)")
-    ap.add_argument("--runner", default="gradle")
     ap.add_argument("--repo-root", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
     ap.add_argument("--commit")
     ap.add_argument("--command")

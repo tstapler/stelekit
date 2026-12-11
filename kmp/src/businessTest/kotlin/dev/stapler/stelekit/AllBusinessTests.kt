@@ -676,6 +676,8 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.sketch.v2.WebStorageUxTest::class,
     dev.stapler.stelekit.platform.SidecarLiveSetTest::class,
     dev.stapler.stelekit.platform.Utf8PrefixTest::class,
+    dev.stapler.stelekit.platform.sensor.SensorDataPropagationTest::class,
+    dev.stapler.stelekit.service.DroppedFileBytesTest::class,
     dev.stapler.stelekit.sketch.v2.ConsentCopyTest::class,
     dev.stapler.stelekit.sketch.v2.QualitySignalsLocalOnlyTest::class,
     dev.stapler.stelekit.ui.sketch.v2.ImportControllerTest::class,

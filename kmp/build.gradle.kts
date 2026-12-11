@@ -17,7 +17,6 @@ plugins {
     id("io.github.takahirom.roborazzi") version "1.59.0"
     id("org.jetbrains.kotlinx.benchmark")
     id("io.gitlab.arturbosch.detekt")
-    id("jacoco")
 }
 
 kotlin {
@@ -1182,26 +1181,6 @@ android {
     }
 }
 
-// ── Jacoco Code Coverage Configuration ──────────────────────────────────────────
-// Full-suite reports for coverage-baseline.yml. The per-PR gate is Bazel: scripts/ci/bazel-diff-coverage.py.
-jacoco {
-    toolVersion = "0.8.12"
-}
-
-tasks.register<JacocoReport>("jacocoTestReport") {
-    dependsOn("jvmTest")
-    reports {
-        xml.required.set(true)
-        html.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/html"))
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/jacoco.xml"))
-    }
-    val classesTree = fileTree("${layout.buildDirectory.get()}/classes/kotlin/jvm/main")
-    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/jvmCommonMain/kotlin", "src/jvmMain/kotlin"))
-    classDirectories.setFrom(files(classesTree))
-    executionData.setFrom(fileTree(layout.buildDirectory.get()).include("jacoco/jvmTest.exec", "outputs/unit_test_code_coverage/**/*.exec"))
-}
-
 // ScenePainterPixelTest renders offscreen ImageBitmaps, which on Android need Robolectric native graphics;
 // commonTest cannot carry @RunWith, so Android runs the same fixture via ScenePainterAndroidTest (androidUnitTest).
 tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
@@ -1221,31 +1200,4 @@ tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
 // committed references.
 tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.record.filePathStrategy", "relativePathFromRoborazziContextOutputDirectory")
-}
-
-// Robolectric loads app classes through its own classloader; without these the JaCoCo agent
-// records nothing for them. Screens whose tests live in androidUnitTest are only measurable this way.
-tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
-    extensions.configure<JacocoTaskExtension> {
-        isIncludeNoLocationClasses = true
-        excludes = listOf("jdk.internal.*")
-    }
-}
-
-// Android unit-test coverage is a separate report: the android-compiled commonMain classes differ
-// from the JVM ones, so JaCoCo cannot bundle both.
-tasks.register<JacocoReport>("jacocoAndroidTestReport") {
-    dependsOn("testDebugUnitTest")
-    reports {
-        xml.required.set(true)
-        html.required.set(false)
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/jacoco-android.xml"))
-    }
-    classDirectories.setFrom(
-        fileTree("${layout.buildDirectory.get()}/tmp/kotlin-classes/debug") {
-            exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*")
-        }
-    )
-    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/androidMain/kotlin"))
-    executionData.setFrom(fileTree(layout.buildDirectory.get()).include("jacoco/testDebugUnitTest.exec"))
 }

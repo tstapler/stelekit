@@ -177,7 +177,10 @@ _MODULE_BUSINESS_TEST_FILES = [
 # Sources (tests and their helpers) compiled by the per-module business test targets.
 exports_files(
     glob(["dev/**/*.kt"]),
-    visibility = ["//kmp/modules:__pkg__"],
+    visibility = [
+        "//kmp/modules:__pkg__",
+        "//kmp/src/jvmTest/kotlin:__pkg__",
+    ],
 )
 
 # Runnable test target — bazel test //kmp:business_tests
