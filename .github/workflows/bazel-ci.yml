@@ -179,7 +179,11 @@ jobs:
           }
           mkdir -p "$RUNNER_TEMP/cmp"
           cd "$RUNNER_TEMP/cmp"
-          gh release download -R "$GITHUB_REPOSITORY" -p '*macos.dmg' -O release.dmg
+          # Not simply the latest release: it is published some time before its assets are uploaded.
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            --jq 'map(select((.draft or .prerelease | not) and any(.assets[]; .name | endswith("macos.dmg"))))[0].tag_name // empty')
+          [ -n "$tag" ] || { echo "::error::no recent release has a macos.dmg asset"; exit 1; }
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*macos.dmg' -O release.dmg
           list release.dmg /tmp/m-rel release.txt
           list "$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg" /tmp/m-new candidate.txt
           ls -l release.dmg "$RUNNER_TEMP"/release-macos/*.dmg
@@ -263,7 +267,11 @@ jobs:
         run: |
           set -euo pipefail
           cmp="$RUNNER_TEMP/cmp"; mkdir -p "$cmp"; cd "$cmp"
-          gh release download -R "$GITHUB_REPOSITORY" -p '*windows*' -O release.msi
+          # Not simply the latest release: it is published some time before its assets are uploaded.
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            --jq 'map(select((.draft or .prerelease | not) and any(.assets[]; .name | endswith("windows.msi"))))[0].tag_name // empty')
+          [ -n "$tag" ] || { echo "::error::no recent release has a windows.msi asset"; exit 1; }
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*windows.msi' -O release.msi
           cand="$RUNNER_TEMP/release-windows/SteleKit-v0.0.1-windows.msi"
           for f in release candidate; do
             src=release.msi; [ $f = candidate ] && src=$cand
