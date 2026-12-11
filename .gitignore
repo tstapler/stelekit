@@ -18,7 +18,8 @@ fdroid/.venv/
 /vendor/bazel-external
 
 # --------------------
-# Build output (dev.sh writes kmp/build)
+# Build output (dev.sh writes kmp/build); .gradle is a leftover cache dir in older checkouts
+.gradle
 # --------------------
 **/build/
 !**/src/**/build/
