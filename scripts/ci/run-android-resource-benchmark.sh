@@ -7,10 +7,7 @@
 #   RUN_RESOURCE=true|false  skip everything when false (PR touched nothing relevant)
 #   EXPECTED_RAM_MB          the AVD ram-size, so the probe can tag an invalid device
 #   ANNOTATE_MUTATION        optional mutation flag name (workflow_dispatch proof runs)
-#
-# Gradle installs the test APK but `am instrument` starts it: `-Pandroid.testInstrumentationRunnerArguments.<custom>`
-# was observed to drop custom keys (only `class` arrived on the device), which would turn a mutation
-# proof into a silent no-op. Arguments passed with `-e` do arrive (verified on Pixel_Fold, 2026-11-09).
+#   BAZEL_FLAGS              extra bazel flags (CI: --config=remote-cache)
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -30,20 +27,15 @@ classes=(
 )
 class_list=$(IFS=,; echo "${classes[*]}")
 
-./gradlew :kmp:installDebugAndroidTest --no-daemon
+args=""
+if [ -n "${EXPECTED_RAM_MB:-}" ]; then args+=" -e expectedRamMb $EXPECTED_RAM_MB"; fi
+if [ -n "${ANNOTATE_MUTATION:-}" ]; then args+=" -e annotateMutation $ANNOTATE_MUTATION"; fi
 
-args=(-w -r -e class "$class_list")
-if [ -n "${EXPECTED_RAM_MB:-}" ]; then args+=(-e expectedRamMb "$EXPECTED_RAM_MB"); fi
-if [ -n "${ANNOTATE_MUTATION:-}" ]; then args+=(-e annotateMutation "$ANNOTATE_MUTATION"); fi
-
-out="$(mktemp)"
-trap 'rm -f "$out"' EXIT
 adb logcat -c || true
-adb shell am instrument "${args[@]}" dev.stapler.stelekit.test/androidx.test.runner.AndroidJUnitRunner | tee "$out"
+status=0
+# shellcheck disable=SC2086  # BAZEL_FLAGS is a list of flags
+bazel test --config=android-device ${BAZEL_FLAGS:-} --test_timeout=1800 \
+  --test_env=INSTRUMENT_CLASS="$class_list" --test_env=INSTRUMENT_ARGS="$args" \
+  //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || status=$?
 adb logcat -d -s ANDROID_RESOURCE:I >> /tmp/android-bench-logcat.txt || true
-
-# `am instrument` exits 0 whatever the tests did; -1 is an error and -2 a failure in the status stream.
-if grep -qE 'INSTRUMENTATION_STATUS_CODE: -[12]$' "$out" || ! grep -q '^INSTRUMENTATION_CODE: -1' "$out"; then
-  echo "run-android-resource-benchmark: instrumentation reported failures or did not finish" >&2
-  exit 1
-fi
+exit "$status"

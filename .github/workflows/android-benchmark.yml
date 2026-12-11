@@ -26,7 +26,7 @@ jobs:
     name: Android Instrumented Benchmark
     runs-on: ubuntu-latest
     # The resource scenarios add a few minutes on top of the graph benchmark; the cap stops a hung emulator.
-    timeout-minutes: 60
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v7
@@ -39,10 +39,24 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          gradle-home-cache-cleanup: true
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          packages: "platform-tools"
+
+      - name: Install host tools required by aar_import
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false  # bazel-ci.yml's main runs fill the shared caches
 
       - name: Mutation flags must not exist in production sources
         run: scripts/check-no-mutations-in-main.sh
@@ -59,7 +73,7 @@ jobs:
           if [ "$EVENT" = "pull_request" ]; then
             if [ "$SKIP_LABEL" = "true" ]; then
               run=false
-            elif ! git diff --name-only "$BASE_SHA"...HEAD | grep -Eq '(^|/)performance/(probe|annotation|sketch)/|ui/sketch/SketchCanvas|/annotate/|SteleKitAssetFetcher\.kt|^benchmarks/budgets/|^scripts/(bench-budget|benchdiff|android-benchmark|check-artifact)|android-benchmark\.yml'; then
+            elif ! git diff --name-only "$BASE_SHA"...HEAD | grep -Eq '(^|/)performance/(probe|annotation|sketch)/|ui/sketch/SketchCanvas|/annotate/|SteleKitAssetFetcher\.kt|^benchmarks/budgets/|^scripts/(bench-budget|benchdiff|android-benchmark|check-artifact|ci/run-android-resource-benchmark)|^third_party/android_instrumented/|android-benchmark\.yml'; then
               run=false
             fi
           fi
@@ -71,6 +85,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # Built before the emulator boots, so the build does not compete with it for the runner's memory.
+      - name: Build the instrumented test APK
+        run: bazel build --config=android --config=remote-cache //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_apk
+
       - name: Run Android instrumented tests (capabilities + benchmarks)
         uses: reactivecircus/android-emulator-runner@v2
         with:
@@ -81,10 +99,11 @@ jobs:
           # invalid-device when the guest MemTotal does not follow (pitfalls.md: local AVD ignored -memory).
           ram-size: 2048M
           script: |
-            ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.testing.SqliteCapabilityTest --no-daemon
-            ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.benchmark.AndroidGraphBenchmark --no-daemon
+            bazel test --config=android-device --config=remote-cache --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.testing.SqliteCapabilityTest //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests
+            bazel test --config=android-device --config=remote-cache --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.benchmark.AndroidGraphBenchmark //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests
             adb logcat -d -s ANDROID_BENCH:I > /tmp/android-bench-logcat.txt || true
-            RUN_RESOURCE=${{ steps.scope.outputs.run_resource }} EXPECTED_RAM_MB=2048 ANNOTATE_MUTATION=${{ inputs.annotate_mutation }} scripts/ci/run-android-resource-benchmark.sh
+            for m in loadPhase writeLatency editLatency safIo; do grep -q "\"metric\":\"$m\"" /tmp/android-bench-logcat.txt || { echo "::error::no $m result in logcat"; exit 1; }; done
+            BAZEL_FLAGS=--config=remote-cache RUN_RESOURCE=${{ steps.scope.outputs.run_resource }} EXPECTED_RAM_MB=2048 ANNOTATE_MUTATION=${{ inputs.annotate_mutation }} scripts/ci/run-android-resource-benchmark.sh
 
       - name: Parse results and write summary
         id: summarize

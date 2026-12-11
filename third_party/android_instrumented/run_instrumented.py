@@ -73,7 +73,10 @@ def verdict(results, problem):
     return 0, "%d tests passed, %d skipped" % (passed, skipped)
 
 
-def junit(results):
+def junit(results, problem=None):
+    # A crash or unfinished run has no failing test of its own; without this the report reads green.
+    if problem and all(r[2] in ("ok", "skipped") for r in results):
+        results = results + [("instrumentation", "run", "error", problem)]
     failures = sum(r[2] not in ("ok", "skipped") for r in results)
     skipped = sum(r[2] == "skipped" for r in results)
     out = [
@@ -144,7 +147,7 @@ def main(argv):
     try:
         xml = os.environ.get("XML_OUTPUT_FILE")
         if xml:
-            open(xml, "w").write(junit(results))
+            open(xml, "w").write(junit(results, problem))
         code, msg = verdict(results, problem)
         print(msg, flush=True)
     finally:

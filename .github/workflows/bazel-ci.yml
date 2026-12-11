@@ -736,16 +736,17 @@ jobs:
           log-files: ${{ runner.temp }}/bazel-android-tests.log
 
   # ── Instrumented tests on an emulator ──────────────────────────────────────
-  # Bazel path for ci.yml's android-smoke and android-benchmark.yml's connectedDebugAndroidTest (Gradle stays
-  # until this is green and equivalent). rules_android 0.7.3 has no android_instrumentation_test, so
-  # third_party/android_instrumented installs the APKs with adb and runs `am instrument`.
+  # rules_android 0.7.3 has no android_instrumentation_test, so third_party/android_instrumented
+  # installs the APKs with adb and runs `am instrument`.
   bazel-android-emulator:
     name: Bazel Android emulator tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    continue-on-error: true  # until proven green on CI
     timeout-minutes: 90
+    permissions:
+      checks: write  # the test-results check run
+      contents: read
     steps:
       - uses: actions/checkout@v7
 
@@ -795,8 +796,27 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
           disable-animations: true
           script: |
-            bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests
-            bazel test --config=android-device --config=remote-cache --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.testing.SqliteCapabilityTest //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests
+            bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+            bazel test --config=android-device --config=remote-cache --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.testing.SqliteCapabilityTest //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+
+      # Real copies: the report action does not follow the bazel-testlogs symlink.
+      - name: Collect test results
+        if: always()
+        run: |
+          mkdir -p instrumented-results
+          for t in androidApp/android_app_instrumented_tests kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests; do
+            f="bazel-testlogs/$t/test.xml"
+            if [ -f "$f" ]; then cp "$f" "instrumented-results/$(basename "$t").xml"; fi
+          done
+
+      - name: Publish smoke test report
+        uses: mikepenz/action-junit-report@v6
+        if: always()
+        with:
+          report_paths: 'instrumented-results/*.xml'
+          fail_on_failure: true
+          require_tests: true
+          check_name: Android Smoke Test Results
 
       - name: Upload test logs
         if: always()
@@ -806,6 +826,7 @@ jobs:
           path: |
             bazel-testlogs/androidApp/android_app_instrumented_tests/
             bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests/
+            instrumented-logcat.txt
           retention-days: 14
 
   # ── WASM/JS web build ─────────────────────────────────────────────────────
