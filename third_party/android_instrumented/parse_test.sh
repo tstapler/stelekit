@@ -52,6 +52,7 @@ FIXTURE="$d/fail.txt" device ok && fail "failing run should fail"
 grep -q 'failures="1" skipped="0"' "$tmp/test.xml" || fail "XML failure count: $(cat "$tmp/test.xml")"
 
 FIXTURE="$d/crash.txt" device adb_dies
+grep -q 'classname="instrumentation" name="run"' "$tmp/test.xml" || fail "crash missing from XML: $(cat "$tmp/test.xml")"
 grep -q 'adb exited 1: .*instrumentation crashed' "$tmp/out" || fail "crash reason lost: $(cat "$tmp/out")"
 
 # adb's own output is captured, so assert on the "+ adb" trace: both packages, after the verdict.
