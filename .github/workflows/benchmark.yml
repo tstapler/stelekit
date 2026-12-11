@@ -333,7 +333,7 @@ jobs:
               '',
               queryStats.length > 0 ? '<details>' : '',
               queryStats.length > 0 ? '<summary>Top SQL queries by total time (this PR)</summary>' : '',
-              queryStats.length > 0 ? '' : '',
+              queryStats.length > 0 ? '\n' : '',  // blank line survives the filter below; the table needs it
               queryStats.length > 0 ? '| table:operation | calls | p50 | p99 | max | total |' : '',
               queryStats.length > 0 ? '|-----------------|-------|-----|-----|-----|-------|' : '',
               queryStatsRows,

@@ -117,7 +117,8 @@ class TimingDriverWrapper(
     }
 
     private fun parseSql(sql: String): Pair<String, String> {
-        val lower = sql.trimStart().lowercase()
+        // SQLDelight emits multi-line SQL ("...\nFROM blocks\nWHERE").
+        val lower = sql.trim().lowercase().replace(WHITESPACE, " ")
         val operation = when {
             lower.startsWith("select") -> "select"
             lower.startsWith("insert") -> "insert"
@@ -130,10 +131,10 @@ class TimingDriverWrapper(
 
     private fun extractTable(sql: String, operation: String): String = try {
         when (operation) {
-            "select" -> sql.substringAfter(" from ").firstToken()
-            "insert" -> sql.substringAfter("into ").firstToken()
-            "update" -> sql.substringAfter("update ").firstToken()
-            "delete" -> sql.substringAfter(" from ").firstToken()
+            "select" -> sql.substringAfter(" from ").trimStart().split(" ", "(").first()
+            "insert" -> sql.substringAfter("into ").trimStart().split(" ", "(").first()
+            "update" -> sql.substringAfter("update ").trimStart().split(" ", "(").first()
+            "delete" -> sql.substringAfter(" from ").trimStart().split(" ", "(").first()
             else -> "unknown"
         }.trimEnd(',', ';', ')')
     } catch (e: CancellationException) {
@@ -142,5 +143,7 @@ class TimingDriverWrapper(
         "unknown"
     }
 
-    private fun String.firstToken(): String = trimStart().split(' ', '(', '\n', '\r', '\t').first()
+    private companion object {
+        val WHITESPACE = Regex("\\s+")
+    }
 }
