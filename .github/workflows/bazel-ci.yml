@@ -447,13 +447,13 @@ jobs:
 
   # ── Incremental coverage over the changed lines (scripts/ci/bazel-diff-coverage.py) ─────────────────────
   # One job per test tier, then the gate. A core-file change selects nearly every test and nothing is cached
-  # for it (the change invalidates exactly the selected tests): JVM ~19 min + Android ~13 min cold.
+  # for it (the change invalidates exactly the selected tests). Cold: JVM ~19 min, Android ~30 min at --jobs=2.
   bazel-coverage-tests:
     name: Bazel coverage tests
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
@@ -472,6 +472,8 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           TIER: ${{ matrix.tier }}
           BAZEL_FLAGS: --config=remote-cache
+          # .bazelrc caps --config=android at 2 jobs for the APK's dex actions; unit tests run none.
+          BAZEL_ANDROID_FLAGS: --jobs=4
         run: >
           xvfb-run --auto-servernum
           scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --tier "$TIER" --out "$HOME/bazel-diff-coverage"
@@ -486,7 +488,8 @@ jobs:
   bazel-diff-coverage:
     name: Bazel incremental coverage (changed lines)
     needs: [changes, bazel-coverage-tests]
-    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.changes.outputs.code == 'true' }}
+    # Also runs, and fails, if `changes` failed: a skipped gate would read as a pass.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

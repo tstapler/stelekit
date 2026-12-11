@@ -14,7 +14,8 @@ action, and its cache entry, untouched.
 
 Usage: scripts/ci/bazel-diff-coverage.py [--base origin/main] [--threshold 80] [--out DIR]
                                          [--android] [--all-tests] [--tier jvm|android | --gate | --mutation]
-Env:   BAZEL (default `bazel`), BAZEL_FLAGS (extra flags), JACOCO_HOME (jar cache)
+Env:   BAZEL (default `bazel`), BAZEL_FLAGS (extra flags), BAZEL_ANDROID_FLAGS (after --config=android),
+       JACOCO_HOME (jar cache)
 """
 import argparse
 import glob
@@ -184,7 +185,7 @@ def measure(a, bazel, flags, jac, src_files, android):
     exec_file = os.path.join(exec_dir, f"{tier}.exec")
     if os.path.exists(exec_file):
         os.remove(exec_file)
-    cfg = ["--config=android"] if android else [
+    cfg = ["--config=android", *shlex.split(os.environ.get("BAZEL_ANDROID_FLAGS", ""))] if android else [
         "--sandbox_add_mount_pair=/tmp/.X11-unix", "--test_env=DISPLAY", "--test_env=XAUTHORITY"]
     rc, exec_files = 0, []
     if targets:
