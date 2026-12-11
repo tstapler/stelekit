@@ -352,10 +352,10 @@ jobs:
           # The postinst registers a menu entry; the runner image lacks the directories any desktop install has.
           sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories /usr/share/applications
           sudo apt-get install -y "$RUNNER_TEMP"/release-linux/*.deb  # also checks Depends and the maintainer scripts
-          scripts/ci/smoke-linux-app.sh /opt/stelekit/bin/stelekit
+          scripts/ci/smoke-desktop-app.sh /opt/stelekit/bin/stelekit
 
       - name: Smoke-test the AppImage
-        run: scripts/ci/smoke-linux-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
+        run: scripts/ci/smoke-desktop-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
 
       - uses: actions/upload-artifact@v7
         with:
