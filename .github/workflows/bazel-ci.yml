@@ -445,44 +445,71 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-business-test.log
 
-  # ── Incremental coverage over the changed lines (Bazel twin of ci.yml's Gradle diff-coverage job) ─────────
-  # Non-required and non-blocking while its numbers are compared with the Gradle gate; the Gradle job stays.
-  bazel-diff-coverage:
-    name: Bazel incremental coverage (changed lines)
+  # ── Incremental coverage over the changed lines (scripts/ci/bazel-diff-coverage.py) ─────────────────────
+  # One job per test tier, then the gate. A core-file change selects nearly every test and nothing is cached
+  # for it (the change invalidates exactly the selected tests). Worst case seen: JVM 25 min, Android 21 min.
+  bazel-coverage-tests:
+    name: Bazel coverage tests
     needs: changes
     if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    continue-on-error: true
-    timeout-minutes: 60
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [jvm, android]
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # merge-base against the PR base branch
 
-      - uses: actions/setup-java@v6
+      - uses: ./.github/actions/setup-coverage
         with:
-          java-version: "21"
-          distribution: "temurin"
+          base-ref: ${{ github.base_ref }}
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      - name: Run the selected tests under the JaCoCo agent
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TIER: ${{ matrix.tier }}
+          BAZEL_FLAGS: --config=remote-cache
+          # .bazelrc caps --config=android at 2 jobs for the APK's dex actions; unit tests run none.
+          BAZEL_ANDROID_FLAGS: --jobs=4
+        run: >
+          xvfb-run --auto-servernum
+          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --tier "$TIER" --out "$HOME/bazel-diff-coverage"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
         with:
-          packages: "platform-tools"
+          name: bazel-coverage-${{ matrix.tier }}
+          path: ~/bazel-diff-coverage/*.xml
+          retention-days: 7
 
-      - uses: ./.github/actions/setup-bcp
+  bazel-diff-coverage:
+    name: Bazel incremental coverage (changed lines)
+    needs: [changes, bazel-coverage-tests]
+    # Also runs, and fails, if `changes` failed: a skipped gate would read as a pass.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require the test jobs to have passed
+        env:
+          RESULT: ${{ needs.bazel-coverage-tests.result }}
+        run: test "$RESULT" = success || { echo "::error::coverage test jobs ended with $RESULT"; exit 1; }
 
-      - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.2
+      - uses: actions/checkout@v7
         with:
-          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          disk-cache: shared
-          repository-cache: true
-          external-cache: true
-          cache-save: false  # PR-only job: read the caches the main-branch runs wrote
+          fetch-depth: 0
 
-      - name: Install Xvfb and uv
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bazel-coverage-*
+          path: ~/bazel-diff-coverage
+          merge-multiple: true
+
+      - name: Install uv (runs diff-cover)
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
           pipx install uv==0.8.0
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
@@ -491,15 +518,10 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
         run: git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
 
-      - name: Incremental coverage gate (selected Bazel tests, JaCoCo agent)
-        timeout-minutes: 50
+      - name: Gate the changed lines (80%)
         env:
           BASE_REF: ${{ github.base_ref }}
-          MUTATE_TIMEOUT: 20m  # report-only, like the Gradle job's PIT step
-          BAZEL_FLAGS: --config=remote-cache
-        run: >
-          xvfb-run --auto-servernum
-          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --android --mutation --out "$HOME/bazel-diff-coverage"
+        run: scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --gate --out "$HOME/bazel-diff-coverage"
 
       - name: Post diff-coverage summary
         if: always()
@@ -512,10 +534,43 @@ jobs:
         with:
           name: bazel-diff-coverage-reports
           path: |
-            ~/bazel-diff-coverage/*.xml
             ~/bazel-diff-coverage/index.html
             ~/bazel-diff-coverage/diff-coverage.md
-            ~/bazel-diff-coverage/pitest/
+          retention-days: 7
+
+  # Report-only: PIT scores whole classes, so a one-line change to a large class is judged on mutants it
+  # never touched. Separate job so it never delays the gate.
+  bazel-mutation:
+    name: Bazel mutation score (report-only)
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-coverage
+        with:
+          base-ref: ${{ github.base_ref }}
+
+      - name: PIT on the changed classes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          MUTATE_TIMEOUT: 25m
+          BAZEL_FLAGS: --config=remote-cache
+        run: >
+          xvfb-run --auto-servernum
+          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --mutation --out "$HOME/bazel-diff-coverage"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bazel-mutation-report
+          path: ~/bazel-diff-coverage/pitest/
+          if-no-files-found: ignore
           retention-days: 7
 
   # ── Android build ──────────────────────────────────────────────────────────

@@ -1,0 +1,44 @@
+name: Set up Bazel coverage
+description: JDK, Android SDK, Bazel with the read-only caches, Xvfb, uv, and the PR base branch.
+
+inputs:
+  base-ref:
+    description: PR base branch to diff against
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@v6
+      with:
+        java-version: "21"
+        distribution: "temurin"
+
+    - name: Set up Android SDK
+      uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+      with:
+        packages: "platform-tools"
+
+    - uses: ./.github/actions/setup-bcp
+
+    - name: Set up Bazel
+      uses: bazel-contrib/setup-bazel@0.19.2
+      with:
+        bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+        disk-cache: shared
+        repository-cache: true
+        external-cache: true
+        cache-save: false  # PR-only jobs: read the caches the main-branch runs wrote
+
+    - name: Install Xvfb and uv
+      shell: bash
+      run: |
+        sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
+        pipx install uv==0.8.0
+        echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+    - name: Fetch PR base branch
+      shell: bash
+      env:
+        BASE_REF: ${{ inputs.base-ref }}
+      run: git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
