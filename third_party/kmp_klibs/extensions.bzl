@@ -1,8 +1,8 @@
 """Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile, //:link,
-//:test_compile and //:test_link, and the iOS simulator klibs as the kt_native_import targets
-listed in @kmp_ios_sim//:deps.bzl.
+//:test_compile and //:test_link, and each iOS target's klibs as the kt_native_import targets
+listed in @kmp_ios_sim//:deps.bzl, @kmp_ios_device//:deps.bzl and @kmp_ios_x64//:deps.bzl.
 
-wasmjs.deps.json and ios_simulator_arm64.deps.json list the direct dependencies. After changing
+wasmjs.deps.json and ios.deps.json list the direct dependencies. After changing
 one, regenerate the locks:
 scripts/ci/check-klib-lock.sh --write
 """
@@ -45,11 +45,12 @@ _native_hub = repository_rule(
     },
 )
 
-def _ios_klibs(module_ctx, repositories):
-    lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:ios_simulator_arm64.lock.json")))
+def _ios_klibs(module_ctx, repositories, hub, target):
+    lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:%s.lock.json" % target)))
     names = []
     klibs = []
     for artifact in lock["artifacts"]:
+        # Artifact names carry the target, so the three hubs cannot collide.
         name = "ios_" + _repo_name(artifact["name"])
         http_file(
             name = name,
@@ -60,7 +61,7 @@ def _ios_klibs(module_ctx, repositories):
         names.append(artifact["name"])
         klibs.append("@%s//file" % name)
     _native_hub(
-        name = "kmp_ios_sim",
+        name = hub,
         defs = str(Label("@rules_kotlin_native//kotlin_native:kt_native_import.bzl")),
         names = names,
         klibs = klibs,
@@ -69,7 +70,8 @@ def _ios_klibs(module_ctx, repositories):
 def _kmp_klibs_impl(module_ctx):
     lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.lock.json")))
     repositories = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.deps.json")))["repositories"]
-    _ios_klibs(module_ctx, repositories)
+    for hub, target in [("kmp_ios_sim", "ios_simulator_arm64"), ("kmp_ios_device", "ios_arm64"), ("kmp_ios_x64", "ios_x64")]:
+        _ios_klibs(module_ctx, repositories, hub, target)
     files = {}
     for artifact in lock["artifacts"]:
         name = _repo_name(artifact["gav"])

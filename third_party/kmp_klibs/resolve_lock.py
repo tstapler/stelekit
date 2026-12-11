@@ -22,7 +22,7 @@ HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))  # `python3 -I` leaves the script's directory off the path
 
 from klib_graph import Graph  # noqa: E402
-from klib_maven import Repository, Request, ResolveError, artifact_path, sha256_of  # noqa: E402
+from klib_maven import IOS_TARGETS, Repository, Request, ResolveError, artifact_path, sha256_of  # noqa: E402
 
 
 def coordinate(text, constraint=False):
@@ -81,10 +81,10 @@ def build_lock(deps, repository):
     }
 
 
-def build_ios_lock(deps, ios, repository):
-    """The iOS compile classpath; it takes the shared dependencies and repositories from `deps`."""
+def build_ios_lock(deps, ios, repository, target):
+    """One iOS target's compile classpath; it takes the shared dependencies and repositories from `deps`."""
     roots = [coordinate(c) for c in deps["api"] + deps["common"] + ios["ios"]]
-    graph = Graph(repository, "kotlin-api", roots, deps["excludes"], target="ios_simulator_arm64")
+    graph = Graph(repository, "kotlin-api", roots, deps["excludes"], target=target)
     artifacts = {
         path: {"name": path.rsplit("/", 1)[1].removesuffix(".klib"), "path": path, "sha256": sha}
         for _, path, sha, _ in graph.resolve().klibs()
@@ -123,7 +123,7 @@ def module_bazel_drift(deps, module_bazel, ios=()):
             differing.add(module)
             recorded = allowed.get(module, {})
             if (recorded.get("wasm"), recorded.get("module_bazel")) != (version, sorted(theirs)):
-                source = "ios_simulator_arm64.deps.json" if any(t.startswith(module + ":") for t in ios) else "wasmjs.deps.json"
+                source = "ios.deps.json" if any(t.startswith(module + ":") for t in ios) else "wasmjs.deps.json"
                 problems.append(f"{module}: {source} has {version}, MODULE.bazel has {sorted(theirs)}")
     problems += [f"{m}: listed in differs_from_module_bazel but no longer differs" for m in sorted(set(allowed) - differing)]
     return problems
@@ -136,8 +136,8 @@ def main(argv=None):
     mode.add_argument("--write", action="store_true", help="rewrite the lock")
     parser.add_argument("--deps", default=HERE / "wasmjs.deps.json", type=pathlib.Path)
     parser.add_argument("--lock", default=HERE / "wasmjs.lock.json", type=pathlib.Path)
-    parser.add_argument("--ios-deps", default=HERE / "ios_simulator_arm64.deps.json", type=pathlib.Path)
-    parser.add_argument("--ios-lock", default=HERE / "ios_simulator_arm64.lock.json", type=pathlib.Path)
+    parser.add_argument("--ios-deps", default=HERE / "ios.deps.json", type=pathlib.Path)
+    parser.add_argument("--ios-lock-dir", default=HERE, type=pathlib.Path, help="holds <target>.lock.json per iOS target")
     parser.add_argument("--module-bazel", default=HERE.parents[1] / "MODULE.bazel", type=pathlib.Path)
     cache = os.environ.get("KLIB_LOCK_CACHE") or pathlib.Path.home() / ".cache/stelekit-klib-lock"
     parser.add_argument("--cache", default=cache)
@@ -153,7 +153,9 @@ def main(argv=None):
     try:
         repository = Repository(deps["repositories"], args.cache)
         locks = [(args.lock, render(build_lock(deps, repository)))]
-        locks.append((args.ios_lock, render(build_ios_lock(deps, ios, repository))))
+        for target in IOS_TARGETS:
+            lock = render(build_ios_lock(deps, ios, repository, target))
+            locks.append((args.ios_lock_dir / f"{target}.lock.json", lock))
     except ResolveError as e:
         print(f"error: {e}")
         return 1

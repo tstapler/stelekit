@@ -16,6 +16,7 @@ on:
       - 'MODULE.bazel.lock'
       - 'rules_jvm_external*maven_install.json'
       - 'iosApp/**'
+      - 'kmp/BUILD.bazel'
       - 'kmp/ios/**'
       - 'kmp/src/commonMain/**'
       - 'kmp/src/generated/**'
@@ -35,6 +36,7 @@ on:
       - 'MODULE.bazel.lock'
       - 'rules_jvm_external*maven_install.json'
       - 'iosApp/**'
+      - 'kmp/BUILD.bazel'
       - 'kmp/ios/**'
       - 'kmp/src/commonMain/**'
       - 'kmp/src/generated/**'
@@ -51,11 +53,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  ios-framework:
-    name: iOS Framework Link Check
+  ios:
+    name: iOS ${{ matrix.target }} (framework + app)
     # The framework link needs more than the 7 GB of the arm64 runner; this one has 14 GB.
     runs-on: macos-26-intel
-    timeout-minutes: 120  # a cold run takes about an hour, mostly the link
+    timeout-minutes: 150  # a cold run takes about an hour, mostly the link
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # platform: the Mach-O LC_BUILD_VERSION value, 7 = iOS simulator, 2 = iOS device.
+          - { target: simulator arm64, config: ios-sim, sdk: iphonesimulator, arch: arm64, platform: '7|IOSSIMULATOR', cache: ios }
+          - { target: device arm64, config: ios-device, sdk: iphoneos, arch: arm64, platform: '2|IOS', cache: ios-device }
+          - { target: simulator x64, config: ios-x64, sdk: iphonesimulator, arch: x86_64, platform: '7|IOSSIMULATOR', cache: ios-x64 }
 
     steps:
       - uses: actions/checkout@v7
@@ -69,40 +80,79 @@ jobs:
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""
-          disk-cache: ios
+          disk-cache: ${{ matrix.cache }}
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
       - name: Toolchain versions
         run: |
+          # Xcode sets it for the build phase; the earlier Bazel steps should see the same value.
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
           xcodebuild -version
           sysctl -n hw.memsize hw.ncpu
 
+      # Seconds, and it catches a broken Xcode project before the hour-long link.
+      - name: Xcode project parses
+        run: xcodebuild -list -project iosApp/iosApp.xcodeproj
+
       # One step per stage so a failure names the stage.
       - name: Swift shims and cinterop
-        run: bazel build --config=ci --config=ios-sim //kmp/ios:PingShim_cinterop //kmp/ios:FoundationModelsShim_cinterop
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: bazel build --config=ci --config="$CONFIG" //kmp/ios:PingShim_cinterop //kmp/ios:FoundationModelsShim_cinterop
 
-      - name: Compile commonMain + iosMain klib (iosSimulatorArm64)
-        run: bazel build --config=ci --config=ios-sim //kmp/ios:kmp_klib
+      - name: Compile commonMain + iosMain klib
+        env:
+          CONFIG: ${{ matrix.config }}
+        run: bazel build --config=ci --config="$CONFIG" //kmp/ios:kmp_klib
 
       - name: Link the static framework
-        run: bazel build --config=ci --config=ios-sim //kmp/ios:kmp_framework
+        env:
+          CONFIG: ${{ matrix.config }}
+        # The same flags as the Xcode build phase, so that one reuses this output.
+        run: bazel build --config=ci --config="$CONFIG" -c fastbuild //kmp/ios:kmp_xcode_framework //kmp:jvm_compose_resources_jar
 
-      # A green job must mean iOS code was produced, not that nothing was asked for.
-      - name: Check the framework contains iOS simulator code
+      # A green job must mean iOS code for this target was produced.
+      - name: Check the framework's architecture and platform
+        env:
+          ARCH: ${{ matrix.arch }}
+          PLATFORM: ${{ matrix.platform }}
         run: |
           set -euo pipefail
-          # Not `bazel info bazel-bin`: info cannot resolve the repo name in --platforms.
-          out=bazel-bin/kmp/ios
-          binary=$out/kmp_framework_/kmp.framework/kmp
-          header=$out/kmp_framework/kmp.framework/Headers/kmp.h
-          ls -l "$out"/*.klib "$binary" "$header"
-          lipo -info "$binary"
-          lipo -info "$binary" | grep -w arm64
-          # LC_BUILD_VERSION platform 7 is the iOS simulator.
-          otool -l "$binary" > "$RUNNER_TEMP/load-commands.txt"
+          framework=bazel-bin/kmp/ios/xcode/kmp.framework
+          ls -l "$framework/kmp" "$framework/Headers/kmp.h" "$framework/Modules/module.modulemap"
+          lipo -info "$framework/kmp"
+          lipo -info "$framework/kmp" | grep -w "$ARCH"
+          otool -l "$framework/kmp" > "$RUNNER_TEMP/load-commands.txt"
           { grep -E '^ +platform ' "$RUNNER_TEMP/load-commands.txt" || true; } | sort | uniq -c
-          grep -qE '^ +platform (7|IOSSIMULATOR)$' "$RUNNER_TEMP/load-commands.txt"
+          grep -qE "^ +platform ($PLATFORM)$" "$RUNNER_TEMP/load-commands.txt"
           # An exported iosMain class proves our sources are in it.
-          grep -m3 'IosOnDeviceLlmProvider' "$header"
+          grep -m3 'IosOnDeviceLlmProvider' "$framework/Headers/kmp.h"
+
+      - name: Build iosApp with xcodebuild (unsigned)
+        env:
+          SDK: ${{ matrix.sdk }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          xcodebuild -project iosApp/iosApp.xcodeproj -target iosApp -configuration Debug \
+            -sdk "$SDK" ARCHS="$ARCH" ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            SYMROOT="$RUNNER_TEMP/xcode/sym" OBJROOT="$RUNNER_TEMP/xcode/obj" \
+            KMP_BAZEL="$(command -v bazel)" KMP_BAZEL_FLAGS=--config=ci \
+            build
+
+      - name: Check the app contains Kotlin code and the Compose resources
+        env:
+          SDK: ${{ matrix.sdk }}
+          ARCH: ${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          app="$RUNNER_TEMP/xcode/sym/Debug-$SDK/iosApp.app"
+          ls -l "$app" "$app/Frameworks"
+          lipo -info "$app/iosApp" || true
+          # Debug builds may put the code in iosApp.debug.dylib, next to a stub executable.
+          nm "$app"/iosApp "$app"/*.dylib > "$RUNNER_TEMP/symbols.txt" 2>/dev/null || true
+          grep -c 'kfun:dev.stapler.stelekit' "$RUNNER_TEMP/symbols.txt"
+          find "$app" -maxdepth 1 -name 'iosApp*' -type f -exec lipo -info {} + | grep -w "$ARCH"
+          # Every source resource must be in the bundle, byte for byte.
+          diff -r kmp/src/commonMain/composeResources "$app/compose-resources/composeResources/stelekit.kmp.generated.resources"

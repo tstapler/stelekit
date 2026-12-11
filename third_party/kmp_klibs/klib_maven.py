@@ -163,11 +163,13 @@ def intersect_excludes(left, right):
 # kotlin-stdlib's native variant names no native target.
 TARGETS = {
     "wasmJs": ("wasmJs", {"org.jetbrains.kotlin.platform.type": ("wasm", None), "org.jetbrains.kotlin.wasm.target": ("js", "js")}),
-    "ios_simulator_arm64": (
-        "iOS simulator",
-        {"org.jetbrains.kotlin.platform.type": ("native", None), "org.jetbrains.kotlin.native.target": ("ios_simulator_arm64", "ios_simulator_arm64")},
-    ),
+    **{
+        target: (label, {"org.jetbrains.kotlin.platform.type": ("native", None), "org.jetbrains.kotlin.native.target": (target, target)})
+        for target, label in [("ios_simulator_arm64", "iOS simulator"), ("ios_arm64", "iOS device"), ("ios_x64", "iOS x64")]
+    },
 }
+
+IOS_TARGETS = ["ios_simulator_arm64", "ios_arm64", "ios_x64"]
 
 
 def select_variant(metadata, usage, platform, module, target="wasmJs"):

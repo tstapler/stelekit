@@ -8,7 +8,7 @@ Evidence labels: **VERIFIED** = opened or ran it (source cited). **INFERRED** = 
 
 ## Results (2026-12-11)
 
-`//kmp/ios` builds the iOS simulator (arm64) target with option D, `kitterion/rules_kotlin_native` pinned by commit and sha256, and `.github/workflows/ci-ios.yml` runs it instead of the Gradle JVM compile.
+`//kmp/ios` builds the iOS targets Gradle declares (`--config=ios-sim`, `ios-device`, `ios-x64`) with option D, `kitterion/rules_kotlin_native` pinned by commit and sha256, and `.github/workflows/ci-ios.yml` runs all three instead of the Gradle JVM compile, then builds `iosApp` against each with `xcodebuild` (unsigned). The table below is the first, simulator-only run.
 
 | Stage | Target | Result |
 |---|---|---|
@@ -18,7 +18,7 @@ Evidence labels: **VERIFIED** = opened or ran it (source cited). **INFERRED** = 
 
 VERIFIED, [run 48776762269](https://github.com/tstapler/stelekit/actions/runs/48776762269): the framework binary is 267 MB, `lipo` reports `arm64`, its load commands say `platform 7` (iOS simulator), and `kmp.h` exports `IosOnDeviceLlmProvider` from `iosMain`.
 
-Dependency klibs are pinned in `third_party/kmp_klibs/ios_simulator_arm64.lock.json`, written by `resolve_lock.py` from `ios_simulator_arm64.deps.json`. Its first version came from a Gradle task, and the resolver reproduced it byte for byte.
+Dependency klibs are pinned per target in `third_party/kmp_klibs/ios_*.lock.json`, written by `resolve_lock.py` from `ios.deps.json`. The first simulator lock came from a Gradle task, and the resolver reproduced it byte for byte.
 
 What it took:
 
@@ -34,9 +34,11 @@ What it took:
 
 ### Not covered
 
-- Nothing runs: no simulator tests, and `iosApp` is not built against the framework. A green job means the code compiles and links.
-- Only `iosSimulatorArm64`; `iosArm64` (device) and `iosX64` are not built. The framework is static, and was not compared with a Gradle build.
-- Compose resource files are not packaged into the framework (INFERRED from the targets: only the generated accessor sources are inputs).
+- Nothing runs: the app is never launched. A green job means the code compiles and links.
+- No Bazel test target for iOS: `kmp/src/iosTest` and `commonTest` are neither compiled nor run for it.
+- Only debug-less `fastbuild` is built. `-c dbg` (Kotlin debug info, assertions) and `-c opt` (`Release`, archiving) are untried.
+- The framework is static, and was not compared with a Gradle build.
+- Compose resource files are copied into the app bundle by `iosApp/build-kmp.sh`, not carried by the framework. Nothing has read them at run time.
 - Stubs: `GitManager` returns not supported; `PlatformFileOpener` and `PlatformBottomBar` do nothing; `ResourceLoader` returns null.
 - The database directory reported as `"."` is not where `NativeSqliteDriver` stores databases, so changing a graph's path would not move its database (INFERRED from the code).
 - The Keychain store ignores the `SecItemAdd` status.

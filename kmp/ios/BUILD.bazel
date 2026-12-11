@@ -1,10 +1,14 @@
-"""iOS (arm64 simulator) under Bazel; macOS hosts only. See docs/adr/ADR-021-ios-bazel-feasibility.md.
+"""iOS under Bazel; macOS hosts only. See docs/adr/ADR-021-ios-bazel-feasibility.md.
 
-    bazel build --config=ios-sim //kmp/ios:kmp_framework
+    bazel build --config=ios-sim //kmp/ios:kmp_framework     # simulator, Apple silicon
+    bazel build --config=ios-device //kmp/ios:kmp_framework  # device
+    bazel build --config=ios-x64 //kmp/ios:kmp_framework     # simulator, Intel
 """
 
 load("@build_bazel_rules_swift//swift:swift_library.bzl", "swift_library")
-load("@kmp_ios_sim//:deps.bzl", "KLIBS")
+load("@kmp_ios_device//:deps.bzl", DEVICE_KLIBS = "KLIBS")
+load("@kmp_ios_sim//:deps.bzl", SIM_KLIBS = "KLIBS")
+load("@kmp_ios_x64//:deps.bzl", X64_KLIBS = "KLIBS")
 load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
 load("@rules_kotlin_native//kotlin_native:kt_native_cinterop.bzl", "kt_native_cinterop")
 load("@rules_kotlin_native//kotlin_native:kt_native_library.bzl", "kt_native_library")
@@ -19,6 +23,21 @@ _TAGS = [
 _SHIMS = [
     "FoundationModelsShim",
     "PingShim",
+]
+
+[
+    config_setting(
+        name = name,
+        constraint_values = [
+            "@platforms//os:ios",
+            cpu,
+        ] + extra,
+    )
+    for name, cpu, extra in [
+        ("device", "@platforms//cpu:arm64", ["@build_bazel_apple_support//constraints:device"]),
+        ("sim_arm64", "@platforms//cpu:arm64", ["@build_bazel_apple_support//constraints:simulator"]),
+        ("sim_x64", "@platforms//cpu:x86_64", []),
+    ]
 ]
 
 [
@@ -87,7 +106,11 @@ kt_native_library(
         ":serialization_compiler_plugin",
     ],
     tags = _TAGS,
-    deps = KLIBS + [":%s_cinterop" % shim for shim in _SHIMS],
+    deps = select({
+        ":device": DEVICE_KLIBS,
+        ":sim_arm64": SIM_KLIBS,
+        ":sim_x64": X64_KLIBS,
+    }) + [":%s_cinterop" % shim for shim in _SHIMS],
 )
 
 # Static, unlike Gradle's dynamic `binaries.framework` (the ruleset has no dynamic rule).
@@ -96,4 +119,26 @@ kt_native_static_framework(
     bundle_name = "kmp",
     tags = _TAGS,
     deps = [":kmp_klib"],
+)
+
+# The ruleset writes the binary and the headers to different directories; Xcode needs one bundle.
+genrule(
+    name = "kmp_xcode_framework",
+    srcs = [":kmp_framework"],
+    outs = [
+        "xcode/kmp.framework/Headers/kmp.h",
+        "xcode/kmp.framework/Modules/module.modulemap",
+        "xcode/kmp.framework/kmp",
+    ],
+    cmd = """
+        for f in $(SRCS); do
+          case $$f in
+            *.h) cp $$f $(execpath xcode/kmp.framework/Headers/kmp.h) ;;
+            *.modulemap) cp $$f $(execpath xcode/kmp.framework/Modules/module.modulemap) ;;
+            *) cp $$f $(execpath xcode/kmp.framework/kmp) ;;
+          esac
+        done
+    """,
+    # no-cache: a second copy of a ~270 MB binary is not worth the cache space.
+    tags = _TAGS + ["no-cache"],
 )
