@@ -493,6 +493,33 @@ if (project.findProperty("enableJs") == "true") {
     }
 }
 
+// A file's published name can differ from the cached one; the .module metadata maps them.
+// Ask Gradle for it: a restored CI cache need not hold the file, and guessing writes a bad URL.
+// `like` supplies the attributes that pick a variant when a module publishes several for one target.
+fun publishedKlibName(
+    id: org.gradle.api.artifacts.component.ModuleComponentIdentifier,
+    f: IoFile,
+    like: Configuration? = null,
+): String {
+    val module = configurations
+        .detachedConfiguration(dependencies.create("${id.group}:${id.module}:${id.version}@module"))
+        .apply {
+            isTransitive = false
+            like?.attributes?.let { from ->
+                from.keySet().forEach { key ->
+                    @Suppress("UNCHECKED_CAST")
+                    attributes.attribute(key as Attribute<Any>, from.getAttribute(key)!!)
+                }
+            }
+        }
+        .singleFile
+    val json = groovy.json.JsonSlurper().parse(module) as Map<*, *>
+    return (json["variants"] as List<*>)
+        .flatMap { ((it as Map<*, *>)["files"] as? List<*>).orEmpty() }
+        .map { it as Map<*, *> }
+        .firstOrNull { it["name"] == f.name }?.get("url") as String? ?: f.name
+}
+
 // ── Klib lock for the Bazel wasmJs build ───────────────────────────────────────
 // Gradle picks the wasm variants and versions; Bazel downloads exactly what is recorded here.
 // Regenerate after a dependency change: scripts/ci/check-klib-lock.sh
@@ -516,20 +543,6 @@ if (project.findProperty("enableJs") == "true") {
                 // Some publications ship an empty placeholder klib, which the Kotlin plugin leaves off.
                 .filter { (_, f) -> f.extension == "klib" && ZipFile(f).use { it.getEntry("default/manifest") != null } }
 
-            // A file's published name can differ from the cached one; the .module metadata maps them.
-            // Ask Gradle for it: a restored CI cache need not hold the file, and guessing writes a bad URL.
-            fun publishedName(id: org.gradle.api.artifacts.component.ModuleComponentIdentifier, f: IoFile): String {
-                val module = configurations
-                    .detachedConfiguration(dependencies.create("${id.group}:${id.module}:${id.version}@module"))
-                    .apply { isTransitive = false }
-                    .singleFile
-                val json = groovy.json.JsonSlurper().parse(module) as Map<*, *>
-                return (json["variants"] as List<*>)
-                    .flatMap { ((it as Map<*, *>)["files"] as? List<*>).orEmpty() }
-                    .map { it as Map<*, *> }
-                    .firstOrNull { it["name"] == f.name }?.get("url") as String? ?: f.name
-            }
-
             val compileFiles = resolve(compile)
             val runtimeFiles = resolve(runtime)
             val testCompileFiles = resolve(testCompile)
@@ -540,7 +553,7 @@ if (project.findProperty("enableJs") == "true") {
                     .joinToString("") { "%02x".format(it) }
                 linkedMapOf(
                     "gav" to "${id.group}:${id.module}:${id.version}",
-                    "path" to "${id.group.replace('.', '/')}/${id.module}/${id.version}/${publishedName(id, f)}",
+                    "path" to "${id.group.replace('.', '/')}/${id.module}/${id.version}/${publishedKlibName(id, f)}",
                     "sha256" to sha,
                 )
             }
@@ -576,6 +589,36 @@ if (project.findProperty("enableJs") == "true") {
             )
             logger.lifecycle("Wrote ${entries.size} klibs (${compileFiles.size} compile, ${runtimeFiles.size} link) to $lockFile")
         }
+    }
+}
+
+// Same for the Bazel iOS simulator build (//kmp:ios_klib). Runs on any host: it only resolves.
+tasks.register("dumpIosKlibLock") {
+    notCompatibleWithConfigurationCache("resolves configurations at execution time")
+    val compile = configurations.named("iosSimulatorArm64CompileKlibraries")
+    val lockFile = rootProject.file("third_party/kmp_klibs/ios_simulator_arm64.lock.json")
+    doLast {
+        val artifacts = compile.get().incoming.artifacts.artifacts
+            .mapNotNull { a ->
+                (a.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)
+                    ?.let { it to a.file }
+            }
+            .filter { (_, f) -> f.extension == "klib" && ZipFile(f).use { it.getEntry("default/manifest") != null } }
+            .map { (id, f) ->
+                val name = publishedKlibName(id, f, compile.get())
+                linkedMapOf(
+                    // One module can publish several klibs (its cinterop bindings).
+                    "name" to name.removeSuffix(".klib"),
+                    "path" to "${id.group.replace('.', '/')}/${id.module}/${id.version}/$name",
+                    "sha256" to MessageDigest.getInstance("SHA-256").digest(f.readBytes())
+                        .joinToString("") { "%02x".format(it) },
+                )
+            }
+            .sortedBy { it["path"] }
+        lockFile.writeText(
+            groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(linkedMapOf("artifacts" to artifacts))) + "\n"
+        )
+        logger.lifecycle("Wrote ${artifacts.size} klibs to $lockFile")
     }
 }
 

@@ -1,0 +1,519 @@
+{
+    "artifacts": [
+        {
+            "name": "annotation-iossimulatorarm64-1.9.1",
+            "path": "androidx/annotation/annotation-iossimulatorarm64/1.9.1/annotation-iossimulatorarm64-1.9.1.klib",
+            "sha256": "370abeae251a2f69bc38cdbed2e19ee2fab102c373875386141c34eb8075db8d"
+        },
+        {
+            "name": "collection-iossimulatorarm64-1.5.0",
+            "path": "androidx/collection/collection-iossimulatorarm64/1.5.0/collection-iossimulatorarm64-1.5.0.klib",
+            "sha256": "d437ac17cea331234060bb90fe17118e48d58487034c71881fa081c367d7f703"
+        },
+        {
+            "name": "runtime-annotation-iossimulatorarm64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-annotation-iossimulatorarm64/1.10.5/runtime-annotation-iossimulatorarm64-1.10.5.klib",
+            "sha256": "20087fbb3575c63e94bc08de68e390452af85a168bdac5aa36f38526fefeb177"
+        },
+        {
+            "name": "runtime-iossimulatorarm64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-iossimulatorarm64/1.10.5/runtime-iossimulatorarm64-1.10.5.klib",
+            "sha256": "207be75889f25aa1eaad14945c48f0ce5c5d0fff8cbf3b28b72cb35c54fd1b5f"
+        },
+        {
+            "name": "runtime-retain-iossimulatorarm64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-retain-iossimulatorarm64/1.10.5/runtime-retain-iossimulatorarm64-1.10.5.klib",
+            "sha256": "c6ff2f3bddc13a8a3a7d555c2d8d6999eeef5a6dc94d1f7e62a4b2f04a347814"
+        },
+        {
+            "name": "runtime-saveable-iossimulatorarm64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-saveable-iossimulatorarm64/1.10.5/runtime-saveable-iossimulatorarm64-1.10.5.klib",
+            "sha256": "617f01a61e926a192986337ca6b6c395816b08d4c5fb4d67af93360803af9a65"
+        },
+        {
+            "name": "lifecycle-common-iossimulatorarm64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-common-iossimulatorarm64/2.9.4/lifecycle-common-iossimulatorarm64-2.9.4.klib",
+            "sha256": "fa46f5eefd87a45a62adc2983595428ebd26f8b79d79a612b327f9a85b007f4f"
+        },
+        {
+            "name": "lifecycle-runtime-compose-iossimulatorarm64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-runtime-compose-iossimulatorarm64/2.9.4/lifecycle-runtime-compose-iossimulatorarm64-2.9.4.klib",
+            "sha256": "918968d0d1d2d21efd56e52c106165d48ecc84c994b32d5c548cc089eb8f4629"
+        },
+        {
+            "name": "lifecycle-runtime-iossimulatorarm64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-runtime-iossimulatorarm64/2.9.4/lifecycle-runtime-iossimulatorarm64-2.9.4.klib",
+            "sha256": "730d3b4a7105b72f63ceb0daa602d1494c074b598deb78a63d5be367d2d34fa8"
+        },
+        {
+            "name": "lifecycle-viewmodel-iossimulatorarm64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-viewmodel-iossimulatorarm64/2.9.4/lifecycle-viewmodel-iossimulatorarm64-2.9.4.klib",
+            "sha256": "fc222c52590a67a914a5fd2d8272e83fc2bbd55fe7aaafedf48d21558b10ad19"
+        },
+        {
+            "name": "lifecycle-viewmodel-savedstate-iossimulatorarm64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-viewmodel-savedstate-iossimulatorarm64/2.9.4/lifecycle-viewmodel-savedstate-iossimulatorarm64-2.9.4.klib",
+            "sha256": "58fb02f9cf76d7d9344de038cbfe08356c4f2643ef5567e9c6eef4ce7c3d5226"
+        },
+        {
+            "name": "navigationevent-iossimulatorarm64-1.0.2",
+            "path": "androidx/navigationevent/navigationevent-iossimulatorarm64/1.0.2/navigationevent-iossimulatorarm64-1.0.2.klib",
+            "sha256": "33e6fc6319246c6e404b0a2dcf40bb5013251ad1123bc518aa0b623b0ba36cd2"
+        },
+        {
+            "name": "savedstate-compose-iossimulatorarm64-1.3.3",
+            "path": "androidx/savedstate/savedstate-compose-iossimulatorarm64/1.3.3/savedstate-compose-iossimulatorarm64-1.3.3.klib",
+            "sha256": "db8feb95575b678163ec4a1221cbd3b047e7c241a378771e3985a9124fd9b1f6"
+        },
+        {
+            "name": "savedstate-iossimulatorarm64-1.3.3",
+            "path": "androidx/savedstate/savedstate-iossimulatorarm64/1.3.3/savedstate-iossimulatorarm64-1.3.3.klib",
+            "sha256": "74d1ef34b801d642ea5d4c8f982e9ae46b6e08e4d28d3f7fa2e518b1fa33f57e"
+        },
+        {
+            "name": "async-extensions-iossimulatorarm64-2.3.2",
+            "path": "app/cash/sqldelight/async-extensions-iossimulatorarm64/2.3.2/async-extensions-iossimulatorarm64-2.3.2.klib",
+            "sha256": "9b8b54299bf497e719ec3f620db6387675c77aab223e2b1bbad69aefec6def86"
+        },
+        {
+            "name": "coroutines-extensions-iossimulatorarm64-2.3.2",
+            "path": "app/cash/sqldelight/coroutines-extensions-iossimulatorarm64/2.3.2/coroutines-extensions-iossimulatorarm64-2.3.2.klib",
+            "sha256": "101402a02a3cc9c68f1be142514230185c1760041cb02c728a8259314da2a10d"
+        },
+        {
+            "name": "native-driver-iossimulatorarm64-2.3.2",
+            "path": "app/cash/sqldelight/native-driver-iossimulatorarm64/2.3.2/native-driver-iossimulatorarm64-2.3.2.klib",
+            "sha256": "6edce8ddb886ba4b97f54440a15d1af68f927b044a86eb3c0df46421772021d2"
+        },
+        {
+            "name": "runtime-iossimulatorarm64-2.3.2",
+            "path": "app/cash/sqldelight/runtime-iossimulatorarm64/2.3.2/runtime-iossimulatorarm64-2.3.2.klib",
+            "sha256": "a4dd96ae6b33e9604fea8ab8a0a570ad0ef752c208632f044830197078f03396"
+        },
+        {
+            "name": "sqliter-driver-iossimulatorarm64-1.3.3-cinterop-sqlite3",
+            "path": "co/touchlab/sqliter-driver-iossimulatorarm64/1.3.3/sqliter-driver-iossimulatorarm64-1.3.3-cinterop-sqlite3.klib",
+            "sha256": "25deb1d34e6c40a64c207d6079919daa3c4fa07f3eeacbb9a6966e029c206aa9"
+        },
+        {
+            "name": "sqliter-driver-iossimulatorarm64-1.3.3",
+            "path": "co/touchlab/sqliter-driver-iossimulatorarm64/1.3.3/sqliter-driver-iossimulatorarm64-1.3.3.klib",
+            "sha256": "c615cf2e2aabb6778ec5a6a89d26dd6472f9614f5f50cb0bd8306bd8da4ff657"
+        },
+        {
+            "name": "stately-concurrency-iossimulatorarm64-2.1.0",
+            "path": "co/touchlab/stately-concurrency-iossimulatorarm64/2.1.0/stately-concurrency-iossimulatorarm64-2.1.0.klib",
+            "sha256": "89591906e87daf1e0c39af826847eca175132589f258bf048c3b5a64c04d6257"
+        },
+        {
+            "name": "stately-strict-iossimulatorarm64-2.1.0",
+            "path": "co/touchlab/stately-strict-iossimulatorarm64/2.1.0/stately-strict-iossimulatorarm64-2.1.0.klib",
+            "sha256": "d9449e36c703b7c64b11d9945cdd899d1a5e9c334e5e1a2376f49cbb663cf5ef"
+        },
+        {
+            "name": "ktoml-core-iossimulatorarm64-0.7.1",
+            "path": "com/akuleshov7/ktoml-core-iossimulatorarm64/0.7.1/ktoml-core-iossimulatorarm64-0.7.1.klib",
+            "sha256": "f4eeede6da50811fb5303f59fc4091e9a8159492296a5a2a2e753ed8f5ab1ebd"
+        },
+        {
+            "name": "uuid-iossimulatorarm64-0.8.4",
+            "path": "com/benasher44/uuid-iossimulatorarm64/0.8.4/uuid-iossimulatorarm64-0.8.4.klib",
+            "sha256": "02141ed6a7d3acc5fd78dbdc0d8584bf327bfd817b29b003ef42ec5046257149"
+        },
+        {
+            "name": "charset-iossimulatorarm64-0.0.8",
+            "path": "com/fleeksoft/charset/charset-iossimulatorarm64/0.0.8/charset-iossimulatorarm64-0.0.8.klib",
+            "sha256": "e1131784e9af56d4d84b421b302081fbe0d58bed589e5637c0879792ffde3212"
+        },
+        {
+            "name": "io-core-iossimulatorarm64-0.0.8",
+            "path": "com/fleeksoft/io/io-core-iossimulatorarm64/0.0.8/io-core-iossimulatorarm64-0.0.8.klib",
+            "sha256": "cb1c8464e5c38cdeff80230ddf429a9130c1e4409f4f735edf66c8c0d9fa8345"
+        },
+        {
+            "name": "ksoup-iossimulatorarm64-0.2.6",
+            "path": "com/fleeksoft/ksoup/ksoup-iossimulatorarm64/0.2.6/ksoup-iossimulatorarm64-0.2.6.klib",
+            "sha256": "eb3a68920e4606dd25840756c2b296f90ee59071df148da8904aeeec60d8c442"
+        },
+        {
+            "name": "core-iossimulatorarm64-0.32.0",
+            "path": "com/juul/kable/core-iossimulatorarm64/0.32.0/core-iossimulatorarm64-0.32.0.klib",
+            "sha256": "9db6c874a287ef8fcf9a41bb228f94c3a44b45a3611a39567c3333e6536056a1"
+        },
+        {
+            "name": "exceptions-iossimulatorarm64-0.32.0",
+            "path": "com/juul/kable/exceptions-iossimulatorarm64/0.32.0/exceptions-iossimulatorarm64-0.32.0.klib",
+            "sha256": "d6ffdd1621f382c9f52b0f2b05d2234d1530f9729973ad2ec08ab3bc5bfa0ec2"
+        },
+        {
+            "name": "collections-iossimulatorarm64-7.2.0",
+            "path": "com/juul/tuulbox/collections-iossimulatorarm64/7.2.0/collections-iossimulatorarm64-7.2.0.klib",
+            "sha256": "68fc3b3bf509e75b2f6faddae9143b51a3d5c47e9f398efe6a56352d1594c574"
+        },
+        {
+            "name": "okio-iossimulatorarm64-3.17.0",
+            "path": "com/squareup/okio/okio-iossimulatorarm64/3.17.0/okio-iossimulatorarm64-3.17.0.klib",
+            "sha256": "df0e49f0e659f952b8be4958517f2eda3d3c358c55f401b9ff99db74a9c668e3"
+        },
+        {
+            "name": "arrow-annotations-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-annotations-iossimulatorarm64/2.2.1.1/arrow-annotations-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "62bbb0125f745288f1bb4a5e7ed21a7a07d1b2ebc650ce66fcdb8565dbcb6896"
+        },
+        {
+            "name": "arrow-atomic-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-atomic-iossimulatorarm64/2.2.1.1/arrow-atomic-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "bc0aced8187cfcd6a0f8d55f818b026723db6ce611efc575de438d591b71c8d5"
+        },
+        {
+            "name": "arrow-autoclose-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-autoclose-iossimulatorarm64/2.2.1.1/arrow-autoclose-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "aefec8fa5766ffa58c2f863070dcecfcc262682adb6e13761e8e43769aafca31"
+        },
+        {
+            "name": "arrow-core-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-core-iossimulatorarm64/2.2.1.1/arrow-core-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "550f64509aca80ea949a022f4a403ecc0c1c9db003f742d40d5513f70396f8fa"
+        },
+        {
+            "name": "arrow-exception-utils-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-exception-utils-iossimulatorarm64/2.2.1.1/arrow-exception-utils-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "94adead068ad2535b17487389a4b9688f92808088397fddb53eb2299d2d98703"
+        },
+        {
+            "name": "arrow-fx-coroutines-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-fx-coroutines-iossimulatorarm64/2.2.1.1/arrow-fx-coroutines-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "bef1b08ca24d2a3d71d4ccc553bdadb8f779760f925ae9a369b97147bdc94f15"
+        },
+        {
+            "name": "arrow-optics-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-optics-iossimulatorarm64/2.2.1.1/arrow-optics-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "9abcb83b9eb0cd0a758003d94ce18cb251d59db2eeb2c15f1edb12541d1f6afb"
+        },
+        {
+            "name": "arrow-resilience-iossimulatorarm64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-resilience-iossimulatorarm64/2.2.1.1/arrow-resilience-iossimulatorarm64-2.2.1.1.klib",
+            "sha256": "70e312bc64cef736b94ac9724fbc787e4ab6293e7699e63c6c60e12e18ff8179"
+        },
+        {
+            "name": "coil-compose-core-iossimulatorarm64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-compose-core-iossimulatorarm64/3.2.0/coil-compose-core-iossimulatorarm64-3.2.0.klib",
+            "sha256": "43cb59346c6028c5d61efca32940e021d216bf47b9783580e822f7fef0d83a78"
+        },
+        {
+            "name": "coil-compose-iossimulatorarm64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-compose-iossimulatorarm64/3.2.0/coil-compose-iossimulatorarm64-3.2.0.klib",
+            "sha256": "5663e2198ac5d085cff963d6889a062687613e95370a0b1240e7ac983a82bdce"
+        },
+        {
+            "name": "coil-core-iossimulatorarm64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-core-iossimulatorarm64/3.2.0/coil-core-iossimulatorarm64-3.2.0.klib",
+            "sha256": "053faebc81f368156c8ca189aa10c6ff7fb618bfee641b5d6f1a334e729a718f"
+        },
+        {
+            "name": "coil-iossimulatorarm64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-iossimulatorarm64/3.2.0/coil-iossimulatorarm64-3.2.0.klib",
+            "sha256": "21aaa335566053ee3b9a9eaa996e242fdb56915512d31eff9d195a445a26f697"
+        },
+        {
+            "name": "coil-network-core-iossimulatorarm64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-network-core-iossimulatorarm64/3.2.0/coil-network-core-iossimulatorarm64-3.2.0.klib",
+            "sha256": "a5907caf9e838be07d9a4d02237cc8e1f94980acb7082231f379bae727c2c4a8"
+        },
+        {
+            "name": "coil-network-ktor3-iossimulatorarm64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-network-ktor3-iossimulatorarm64/3.2.0/coil-network-ktor3-iossimulatorarm64-3.2.0.klib",
+            "sha256": "b2edea624437bd277a47f438324c812a912a5e12e34581b2aeb2e37ebfd72a51"
+        },
+        {
+            "name": "kotlin-multiplatform-diff-iossimulatorarm64-1.3.0",
+            "path": "io/github/petertrr/kotlin-multiplatform-diff-iossimulatorarm64/1.3.0/kotlin-multiplatform-diff-iossimulatorarm64-1.3.0.klib",
+            "sha256": "72f12c36f61271efbc3707ec51219b243ffa3768a2682b3c978f697f0d0307fd"
+        },
+        {
+            "name": "ktor-client-content-negotiation-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-client-content-negotiation-iossimulatorarm64/3.1.3/ktor-client-content-negotiation-iossimulatorarm64-3.1.3.klib",
+            "sha256": "72fd62d8a3c8ce8bc192d6231a290eae56b3ff0c9d4ae9775d9eaeec50998e4a"
+        },
+        {
+            "name": "ktor-client-core-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-client-core-iossimulatorarm64/3.1.3/ktor-client-core-iossimulatorarm64-3.1.3.klib",
+            "sha256": "429caf0da33478341e677373d2dbc8897733526482a95c46c0e617324e37d130"
+        },
+        {
+            "name": "ktor-client-darwin-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-client-darwin-iossimulatorarm64/3.1.3/ktor-client-darwin-iossimulatorarm64-3.1.3.klib",
+            "sha256": "40175bd475b1485c2715c38d3af40bdb62e5f858ee7610e97fc97828a5c65cf8"
+        },
+        {
+            "name": "ktor-events-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-events-iossimulatorarm64/3.1.3/ktor-events-iossimulatorarm64-3.1.3.klib",
+            "sha256": "55fe81347a8382de90d10202bb6447eb6f099d9ac2339ee3891ceb050ee6eb43"
+        },
+        {
+            "name": "ktor-http-cio-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-http-cio-iossimulatorarm64/3.1.3/ktor-http-cio-iossimulatorarm64-3.1.3.klib",
+            "sha256": "d3d4fc557b2c70e0d034142b42b8a959c84d964459511d8194814016bc6ec5a8"
+        },
+        {
+            "name": "ktor-http-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-http-iossimulatorarm64/3.1.3/ktor-http-iossimulatorarm64-3.1.3.klib",
+            "sha256": "2163aad7758d9f5d9b0f4b7bc875af0e0bb874a66a936506225f465e1987cdb9"
+        },
+        {
+            "name": "ktor-io-iossimulatorarm64-3.1.3-cinterop-mutex",
+            "path": "io/ktor/ktor-io-iossimulatorarm64/3.1.3/ktor-io-iossimulatorarm64-3.1.3-cinterop-mutex.klib",
+            "sha256": "7f47b62b732330ed30b77b776416f3edd57bcdf68309f02ee6ad6355f1c29828"
+        },
+        {
+            "name": "ktor-io-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-io-iossimulatorarm64/3.1.3/ktor-io-iossimulatorarm64-3.1.3.klib",
+            "sha256": "6423f31948d94c93a00b0b2a6f0cae28d4f4ac68c467ea5018add4f617f844aa"
+        },
+        {
+            "name": "ktor-network-iossimulatorarm64-3.1.3-cinterop-network",
+            "path": "io/ktor/ktor-network-iossimulatorarm64/3.1.3/ktor-network-iossimulatorarm64-3.1.3-cinterop-network.klib",
+            "sha256": "e9bcc3504008b87196fae1600d62c842dcc71af97000ce0512bfb268f48336ac"
+        },
+        {
+            "name": "ktor-network-iossimulatorarm64-3.1.3-cinterop-un",
+            "path": "io/ktor/ktor-network-iossimulatorarm64/3.1.3/ktor-network-iossimulatorarm64-3.1.3-cinterop-un.klib",
+            "sha256": "50c05b15329ba566fe71e6cb464a836554e7fc2db56cb5f783f7ed3f8e51be8a"
+        },
+        {
+            "name": "ktor-network-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-network-iossimulatorarm64/3.1.3/ktor-network-iossimulatorarm64-3.1.3.klib",
+            "sha256": "523089b2955598b33d00f3f5f9a2b7698cbf2237b9bdc77033bfe9fda8f088f7"
+        },
+        {
+            "name": "ktor-network-tls-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-network-tls-iossimulatorarm64/3.1.3/ktor-network-tls-iossimulatorarm64-3.1.3.klib",
+            "sha256": "c28296e48a90aeb87c1a2019fdebea160f6d4574f5a230a954241864ccd90b5f"
+        },
+        {
+            "name": "ktor-serialization-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-serialization-iossimulatorarm64/3.1.3/ktor-serialization-iossimulatorarm64-3.1.3.klib",
+            "sha256": "856c00b1347f95a4f7e829eb8f659a21065e4537c4ec863d775ba1dd6502f92e"
+        },
+        {
+            "name": "ktor-serialization-kotlinx-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-serialization-kotlinx-iossimulatorarm64/3.1.3/ktor-serialization-kotlinx-iossimulatorarm64-3.1.3.klib",
+            "sha256": "575213e4b0e1b6f14a3c0d9abad58588aa693a22fcec981276e52639dbefa5be"
+        },
+        {
+            "name": "ktor-serialization-kotlinx-json-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-serialization-kotlinx-json-iossimulatorarm64/3.1.3/ktor-serialization-kotlinx-json-iossimulatorarm64-3.1.3.klib",
+            "sha256": "068f508e1fecec4e4151cbdee51cdb89a74456f7ae7423a030234c68069b8382"
+        },
+        {
+            "name": "ktor-sse-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-sse-iossimulatorarm64/3.1.3/ktor-sse-iossimulatorarm64-3.1.3.klib",
+            "sha256": "5e33c9180e528f407c0c1e21cbfb2e32aad48ebd59dc43da2b313b9c3a719e81"
+        },
+        {
+            "name": "ktor-utils-iossimulatorarm64-3.1.3-cinterop-threadUtils",
+            "path": "io/ktor/ktor-utils-iossimulatorarm64/3.1.3/ktor-utils-iossimulatorarm64-3.1.3-cinterop-threadUtils.klib",
+            "sha256": "d10d51837727265738ee8f6e53aab76fbb352ae1cbd53168cd3a7096ce815dab"
+        },
+        {
+            "name": "ktor-utils-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-utils-iossimulatorarm64/3.1.3/ktor-utils-iossimulatorarm64-3.1.3.klib",
+            "sha256": "933d52984de159039c48d468aea8d53907049419a613961ffa5c85c5a8fa6281"
+        },
+        {
+            "name": "ktor-websocket-serialization-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-websocket-serialization-iossimulatorarm64/3.1.3/ktor-websocket-serialization-iossimulatorarm64-3.1.3.klib",
+            "sha256": "a9c5f9db428c51f896c10c3f4a2b6ca8555d998a9f27f729f088b1e1d84c7fd2"
+        },
+        {
+            "name": "ktor-websockets-iossimulatorarm64-3.1.3",
+            "path": "io/ktor/ktor-websockets-iossimulatorarm64/3.1.3/ktor-websockets-iossimulatorarm64-3.1.3.klib",
+            "sha256": "e81fbd8d569470c797c0d3464284f4e91848cd58791cc86887233365ab36c89a"
+        },
+        {
+            "name": "core-bundle-iossimulatorarm64-1.0.1",
+            "path": "org/jetbrains/androidx/core/core-bundle-iossimulatorarm64/1.0.1/core-bundle-iossimulatorarm64-1.0.1.klib",
+            "sha256": "a278ad88b67a9b76d019e4145e840ebf7b67c7a0e1558ae3b36f41df03b1e20e"
+        },
+        {
+            "name": "lifecycle-runtime-compose-uikitsimarm64-2.9.6",
+            "path": "org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-uikitsimarm64/2.9.6/lifecycle-runtime-compose-uikitsimarm64-2.9.6.klib",
+            "sha256": "4880c6df470d1ee3ec4f5b1fa5381892b627f275fce3719a0a9d32b119e8b3b4"
+        },
+        {
+            "name": "lifecycle-viewmodel-compose-uikitsimarm64-2.8.4",
+            "path": "org/jetbrains/androidx/lifecycle/lifecycle-viewmodel-compose-uikitsimarm64/2.8.4/lifecycle-viewmodel-compose-uikitsimarm64-2.8.4.klib",
+            "sha256": "43db8a7519a63432ac0d1cd8f6ad109dce61eba995e566842689fb8a2423d3e9"
+        },
+        {
+            "name": "savedstate-compose-uikitsimarm64-1.3.6",
+            "path": "org/jetbrains/androidx/savedstate/savedstate-compose-uikitsimarm64/1.3.6/savedstate-compose-uikitsimarm64-1.3.6.klib",
+            "sha256": "ab0ceb3cfa4d34701a03093799e4dee8fa81bf2aa54a97d0ff45fc673581f3a0"
+        },
+        {
+            "name": "animation-core-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/animation/animation-core-uikitsimarm64/1.10.3/animation-core-uikitsimarm64-1.10.3.klib",
+            "sha256": "86a15852aacafe88ee909c9964cdf90d2ec39c2a7404229c1aff1bda147cd1e6"
+        },
+        {
+            "name": "animation-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/animation/animation-uikitsimarm64/1.10.3/animation-uikitsimarm64-1.10.3.klib",
+            "sha256": "19322301f89b7dd9f86ba2713df7faea252688b1d20c7565b9727b2e1e647eb5"
+        },
+        {
+            "name": "components-resources-iosSimulatorArm64-1.10.3",
+            "path": "org/jetbrains/compose/components/components-resources-iosSimulatorArm64/1.10.3/components-resources-iosSimulatorArm64-1.10.3.klib",
+            "sha256": "7ae3b375dda942513c9dcd61204b467d3a82ca064a58e4560ae2d909efaa1425"
+        },
+        {
+            "name": "foundation-layout-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/foundation/foundation-layout-uikitsimarm64/1.10.3/foundation-layout-uikitsimarm64-1.10.3.klib",
+            "sha256": "7ab6fdc123e79082d2967c8bc12f78d7599c57c8c11ed3423d604d673616312a"
+        },
+        {
+            "name": "foundation-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/foundation/foundation-uikitsimarm64/1.10.3/foundation-uikitsimarm64-1.10.3.klib",
+            "sha256": "e8e2be97d7d58112bb1de5c185142e4a4e2dfe988f34135a7188a3a64f2ffd76"
+        },
+        {
+            "name": "material-icons-core-uikitsimarm64-1.7.3",
+            "path": "org/jetbrains/compose/material/material-icons-core-uikitsimarm64/1.7.3/material-icons-core-uikitsimarm64-1.7.3.klib",
+            "sha256": "8493b1625a38c1bd2077be088786b82f19457386c8b45a093bc5032fa5e023de"
+        },
+        {
+            "name": "material-icons-extended-uikitsimarm64-1.7.3",
+            "path": "org/jetbrains/compose/material/material-icons-extended-uikitsimarm64/1.7.3/material-icons-extended-uikitsimarm64-1.7.3.klib",
+            "sha256": "f380b8577603dfdf9244293815d09135ab966b85a24af02cc4826ab75999a826"
+        },
+        {
+            "name": "material-ripple-uikitsimarm64-1.9.1",
+            "path": "org/jetbrains/compose/material/material-ripple-uikitsimarm64/1.9.1/material-ripple-uikitsimarm64-1.9.1.klib",
+            "sha256": "4b7eb82e2229e55e1245c21269dfe8383ff8d76b2eea4e4ee4ad77a76ac156f1"
+        },
+        {
+            "name": "material3-uikitsimarm64-1.9.0",
+            "path": "org/jetbrains/compose/material3/material3-uikitsimarm64/1.9.0/material3-uikitsimarm64-1.9.0.klib",
+            "sha256": "2be9cb12bd12969a953d4ded412fb81acf658188d35f940eff82b32910536e56"
+        },
+        {
+            "name": "runtime-saveable-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/runtime/runtime-saveable-uikitsimarm64/1.10.3/runtime-saveable-uikitsimarm64-1.10.3.klib",
+            "sha256": "cc2c43718333b2c5cc86ba2a0b47b499754dbe44362c2cb311b9ffb36dece339"
+        },
+        {
+            "name": "runtime-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/runtime/runtime-uikitsimarm64/1.10.3/runtime-uikitsimarm64-1.10.3.klib",
+            "sha256": "194be55a6ba9bb15685fcad786d8b19960dd8853ce6693b52a3b36bbb70e4495"
+        },
+        {
+            "name": "ui-backhandler-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-backhandler-uikitsimarm64/1.10.3/ui-backhandler-uikitsimarm64-1.10.3.klib",
+            "sha256": "023c2248a7e079d297474b4f2b39cff2432f9b37467006830bbf529e9d4e4e6b"
+        },
+        {
+            "name": "ui-geometry-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-geometry-uikitsimarm64/1.10.3/ui-geometry-uikitsimarm64-1.10.3.klib",
+            "sha256": "4a99427719e3197041680b4d9637b8e4c577b791006a7098fb4ab29f1f641648"
+        },
+        {
+            "name": "ui-graphics-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-graphics-uikitsimarm64/1.10.3/ui-graphics-uikitsimarm64-1.10.3.klib",
+            "sha256": "9b05cfea9e11f4ef3abab5a86af55aea474f082e26357fdbd5185345667561b4"
+        },
+        {
+            "name": "ui-text-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-text-uikitsimarm64/1.10.3/ui-text-uikitsimarm64-1.10.3.klib",
+            "sha256": "c604cf8c92160985a927dc6b9050d87928ce13e91341ca0d05cde71006e65bbf"
+        },
+        {
+            "name": "ui-uikit-uikitsimarm64-1.10.3-cinterop-utils",
+            "path": "org/jetbrains/compose/ui/ui-uikit-uikitsimarm64/1.10.3/ui-uikit-uikitsimarm64-1.10.3-cinterop-utils.klib",
+            "sha256": "30c19eadbbc5b3d59debd5d42da2491e143427e23f8666c62cac4fc2a9f89a79"
+        },
+        {
+            "name": "ui-uikit-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-uikit-uikitsimarm64/1.10.3/ui-uikit-uikitsimarm64-1.10.3.klib",
+            "sha256": "7f12f1dc64bf9a6ede351d5e7094c7ca79ca1b74d9780e46dd232cd2ee603364"
+        },
+        {
+            "name": "ui-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-uikitsimarm64/1.10.3/ui-uikitsimarm64-1.10.3.klib",
+            "sha256": "63d14e060e9efe8116a39f32a12222351347426a976d1db19cbeb0b56d8e0235"
+        },
+        {
+            "name": "ui-unit-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-unit-uikitsimarm64/1.10.3/ui-unit-uikitsimarm64-1.10.3.klib",
+            "sha256": "1c82ab155f248147418f2ed5d1ad907d1badf651e2dbc136cabfb0f989b3e41d"
+        },
+        {
+            "name": "ui-util-uikitsimarm64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-util-uikitsimarm64/1.10.3/ui-util-uikitsimarm64-1.10.3.klib",
+            "sha256": "c4f7a54c9684474084931d12094af0d941d265460d4e7a1b434bc9919fe1ccbe"
+        },
+        {
+            "name": "atomicfu-iossimulatorarm64-0.31.0-cinterop-interop",
+            "path": "org/jetbrains/kotlinx/atomicfu-iossimulatorarm64/0.31.0/atomicfu-iossimulatorarm64-0.31.0-cinterop-interop.klib",
+            "sha256": "c6ba3b588ffae909ac021105ba87dfde5a80de19e2679413f36f05b87e7fa8e2"
+        },
+        {
+            "name": "atomicfu-iossimulatorarm64-0.31.0",
+            "path": "org/jetbrains/kotlinx/atomicfu-iossimulatorarm64/0.31.0/atomicfu-iossimulatorarm64-0.31.0.klib",
+            "sha256": "3442a07e90581555a8d4d44000189d5ac72e9b6af5e5ca423cc047af16c8fd5b"
+        },
+        {
+            "name": "kotlinx-collections-immutable-iossimulatorarm64-0.3.7",
+            "path": "org/jetbrains/kotlinx/kotlinx-collections-immutable-iossimulatorarm64/0.3.7/kotlinx-collections-immutable-iossimulatorarm64-0.3.7.klib",
+            "sha256": "c0e681c0d6bb9c945724eb45350858227c9ffe54851c5f892a2a896b470cdf9b"
+        },
+        {
+            "name": "kotlinx-coroutines-core-iossimulatorarm64-1.10.2",
+            "path": "org/jetbrains/kotlinx/kotlinx-coroutines-core-iossimulatorarm64/1.10.2/kotlinx-coroutines-core-iossimulatorarm64-1.10.2.klib",
+            "sha256": "d4d751fac309d442688b03ecf4bc7fe63cbb7c2d9f6eee42e468733837a98beb"
+        },
+        {
+            "name": "kotlinx-datetime-iossimulatorarm64-0.7.1-0.6.x-compat",
+            "path": "org/jetbrains/kotlinx/kotlinx-datetime-iossimulatorarm64/0.7.1-0.6.x-compat/kotlinx-datetime-iossimulatorarm64-0.7.1-0.6.x-compat.klib",
+            "sha256": "112b26f5c0d250dd32a227adebee38a2921c02ccb3344c4f2d7fca8effa94af7"
+        },
+        {
+            "name": "kotlinx-io-bytestring-iossimulatorarm64-0.7.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-io-bytestring-iossimulatorarm64/0.7.0/kotlinx-io-bytestring-iossimulatorarm64-0.7.0.klib",
+            "sha256": "31ad545af880759cb7668ec7090a737a221d49f91fd7729b008bf6b048956b61"
+        },
+        {
+            "name": "kotlinx-io-core-iossimulatorarm64-0.7.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-io-core-iossimulatorarm64/0.7.0/kotlinx-io-core-iossimulatorarm64-0.7.0.klib",
+            "sha256": "d0d6fba1ade659c91677845a7d65ac70bb01b8696c1b087a02ea9ba362f49c66"
+        },
+        {
+            "name": "kotlinx-serialization-core-iossimulatorarm64-1.10.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-serialization-core-iossimulatorarm64/1.10.0/kotlinx-serialization-core-iossimulatorarm64-1.10.0.klib",
+            "sha256": "cfad348ed9c6cf80cf9df61a73a69a7c451b105fb7cb83a5075c5caac1f90753"
+        },
+        {
+            "name": "kotlinx-serialization-json-io-iossimulatorarm64-1.8.1",
+            "path": "org/jetbrains/kotlinx/kotlinx-serialization-json-io-iossimulatorarm64/1.8.1/kotlinx-serialization-json-io-iossimulatorarm64-1.8.1.klib",
+            "sha256": "faa97920e099a4b623a50fb37bfdb62dda048f4ae39cfd18d7653a577a37bb93"
+        },
+        {
+            "name": "kotlinx-serialization-json-iossimulatorarm64-1.10.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-serialization-json-iossimulatorarm64/1.10.0/kotlinx-serialization-json-iossimulatorarm64-1.10.0.klib",
+            "sha256": "2724f881f6071428588dcd9376adf0b1a12078f9e27132c98017bb0ad9f8d700"
+        },
+        {
+            "name": "markdown-iossimulatorarm64-0.7.3",
+            "path": "org/jetbrains/markdown-iossimulatorarm64/0.7.3/markdown-iossimulatorarm64-0.7.3.klib",
+            "sha256": "522ea1094278264096555d938148a8b8429bcb0f5ad3a53f04aab766a47b312e"
+        },
+        {
+            "name": "skiko-iossimulatorarm64-0.9.37.4-cinterop-uikit",
+            "path": "org/jetbrains/skiko/skiko-iossimulatorarm64/0.9.37.4/skiko-iossimulatorarm64-0.9.37.4-cinterop-uikit.klib",
+            "sha256": "d9e8db1d4ec3f330da8c24672eee54f560afc83fab68b685e812579246ded3d4"
+        },
+        {
+            "name": "skiko-iossimulatorarm64-0.9.37.4",
+            "path": "org/jetbrains/skiko/skiko-iossimulatorarm64/0.9.37.4/skiko-iossimulatorarm64-0.9.37.4.klib",
+            "sha256": "37ee3ffb2376d65896e9d87e1b98a58d7611758dfcea4b42a8c1f4ab54cf0ee1"
+        }
+    ]
+}

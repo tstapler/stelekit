@@ -1,4 +1,4 @@
-# Not built by Bazel (iOS compiles via Gradle); stages sources for WiringCompletenessTest only.
+# Compiled by //kmp/ios (macOS only).
 # All iosMain sources for WiringCompletenessTest.
 # Bundled as classpath resources by //kmp/src/businessTest/kotlin:wiring_kmp_sources_as_resources so
 # the wiring and test-audit gates (businessTest/.../wiring, .../audit) can read sources under Bazel's
@@ -13,4 +13,11 @@ filegroup(
     name = "detekt_srcs",
     srcs = glob(["**/*.kt"], allow_empty = False),
     visibility = ["//kmp:__pkg__"],
+)
+
+# Sources for the Kotlin/Native compile (//kmp/ios:kmp_klib).
+filegroup(
+    name = "ios_srcs",
+    srcs = glob(["**/*.kt"], allow_empty = False),
+    visibility = ["//kmp/ios:__pkg__"],
 )

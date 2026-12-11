@@ -8,6 +8,7 @@ import dev.stapler.stelekit.error.DomainError
 import kotlinx.coroutines.CancellationException
 import kotlinx.cinterop.ExperimentalForeignApi
 import kotlinx.cinterop.get
+import kotlinx.cinterop.reinterpret
 import platform.ARKit.ARConfiguration
 import platform.ARKit.ARFrameSemanticSceneDepth
 import platform.ARKit.ARSession

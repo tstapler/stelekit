@@ -1,23 +1,38 @@
 name: CI (iOS)
 
-# iOS jobs use macOS runners which cost 10× the minute multiplier.
-# Runs on PRs to main (draft included) when relevant sources change.
+# iOS needs a macOS host (Kotlin/Native + Xcode), so these run only when their inputs change.
+# commonMain on the JVM is covered by bazel-ci.yml. See docs/adr/ADR-021-ios-bazel-feasibility.md.
 on:
   pull_request:
     branches: [main, master]
     types: [opened, synchronize, reopened]  # no ready_for_review: `opened` already fires for drafts, so this avoids a pointless duplicate full CI run on every draft->ready flip
     paths:
+      - '.github/workflows/ci-ios.yml'
+      - '.bazelrc'
+      - 'MODULE.bazel'
+      - 'iosApp/**'
+      - 'kmp/ios/**'
       - 'kmp/src/commonMain/**'
+      - 'kmp/src/generated/**'
       - 'kmp/src/iosMain/**'
-      - 'kmp/src/iosTest/**'
-      - 'kmp/build.gradle.kts'
-      - 'settings.gradle.kts'
+      - 'kmp/src/nativeInterop/**'
+      - 'third_party/kmp_klibs/**'
   push:
     branches: [main, master]
     paths:
+      - '.github/workflows/ci-ios.yml'
+      - '.bazelrc'
+      - 'MODULE.bazel'
+      - 'iosApp/**'
+      - 'kmp/ios/**'
       - 'kmp/src/commonMain/**'
+      - 'kmp/src/generated/**'
       - 'kmp/src/iosMain/**'
-      - 'kmp/src/iosTest/**'
+      - 'kmp/src/nativeInterop/**'
+      - 'third_party/kmp_klibs/**'
+
+permissions:
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -27,18 +42,7 @@ jobs:
   ios-framework:
     name: iOS Framework Link Check
     runs-on: macos-latest
-    # Full iOS compilation is blocked by Gradle issue #17559 — KotlinNativeBundleBuildService
-    # classloader mismatch in multi-project builds with AGP. Affects compileKotlinIos* tasks.
-    #
-    # compileCommonMainKotlinMetadata is also unusable: Kotlin 2.3.x K2 cannot read
-    # Compose Multiplatform 1.7.x klibs (compiled with Kotlin 2.1.x), causing
-    # "Unresolved reference" errors for all androidx.compose.runtime.* symbols
-    # across every commonMain file. JVM compilation uses JVM jars instead of klibs
-    # and is not affected by this incompatibility.
-    #
-    # This job validates all commonMain sources via compileKotlinJvm, which exercises
-    # the same shared code. Restore full compileKotlinIosSimulatorArm64 once KT-68400
-    # is resolved and CMP is upgraded to a Kotlin 2.3.x-compatible release.
+    timeout-minutes: 90
 
     steps:
       - uses: actions/checkout@v7
@@ -48,13 +52,41 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
 
-      - uses: gradle/actions/setup-gradle@v6
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          gradle-home-cache-cleanup: true
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          bazelisk-version: ""
+          disk-cache: ios
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - name: Compile commonMain via JVM target
+      - name: Toolchain versions
         run: |
-          ./gradlew :kmp:compileKotlinJvm \
-            --no-daemon \
-            --build-cache
+          xcodebuild -version
+          sysctl -n hw.memsize hw.ncpu
+
+      # One step per stage so a failure names the stage.
+      - name: Swift shims and cinterop
+        run: bazel build --config=ci --config=ios-sim //kmp/ios:PingShim_cinterop //kmp/ios:FoundationModelsShim_cinterop
+
+      - name: Compile commonMain + iosMain klib (iosSimulatorArm64)
+        run: bazel build --config=ci --config=ios-sim //kmp/ios:kmp_klib
+
+      - name: Link the static framework
+        run: bazel build --config=ci --config=ios-sim //kmp/ios:kmp_framework
+
+      # A green job must mean iOS code was produced, not that nothing was asked for.
+      - name: Check the framework contains iOS simulator code
+        run: |
+          set -euo pipefail
+          out=$(bazel info --config=ci --config=ios-sim bazel-bin)/kmp/ios
+          binary=$out/kmp_framework_/kmp.framework/kmp
+          header=$out/kmp_framework/kmp.framework/Headers/kmp.h
+          ls -l "$out"/*.klib "$binary" "$header"
+          lipo -info "$binary" | grep -w arm64
+          # LC_BUILD_VERSION platform 7 is the iOS simulator.
+          otool -l "$binary" > "$RUNNER_TEMP/load-commands.txt"
+          grep -qE '^ +platform (7|IOSSIMULATOR)$' "$RUNNER_TEMP/load-commands.txt"
+          # An exported iosMain class proves our sources are in it.
+          grep -m3 'IosOnDeviceLlmProvider' "$header"

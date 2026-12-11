@@ -1,4 +1,4 @@
-name: Check the wasm library lock
+name: Check the klib locks
 description: >
   Runs scripts/ci/check-klib-lock.sh (Gradle), unless these exact inputs have already passed it. Keyed
   on content, so a merge or a skipped run can never leave an unverified lock marked good.
@@ -32,7 +32,7 @@ runs:
       with:
         cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
 
-    - name: Check the wasm library lock
+    - name: Check the klib locks
       if: steps.passed.outputs.cache-hit != 'true'
       shell: bash
       run: |

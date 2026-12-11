@@ -1,1 +1,4 @@
-exports_files(["wasmjs.lock.json"])
+exports_files([
+    "ios_simulator_arm64.lock.json",
+    "wasmjs.lock.json",
+])
