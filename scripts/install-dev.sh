@@ -1,64 +1,63 @@
 #!/usr/bin/env bash
-# Install a local dev build of SteleKit as stelekit-dev.app alongside the
-# release version. Builds with -PbuildVariant=dev so the .app and bundle ID
-# differ from the release and the two coexist in ~/Applications.
+# Install a local dev build of SteleKit as "stelekit-dev" alongside the release version.
+# macOS: ~/Applications/stelekit-dev.app. Linux: ~/.local/opt/stelekit-dev, launcher ~/.local/bin/stelekit-dev
+# (STELEKIT_DEV_PREFIX replaces ~/.local). Needs a JDK 21+ with jpackage (JAVA_HOME or PATH).
+# The dev build uses the same notes and database as the release version.
 #
 # Usage: ./scripts/install-dev.sh
 set -euo pipefail
 
-REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+root="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$root"
 
-# jpackage bundles whichever JVM runs Gradle. The build targets Java 21, so we
-# need Java 21+ as the host JVM or the bundled runtime won't support the classes.
-find_java21_home() {
-  # Check Gradle's toolchain cache first (no sudo needed)
-  local cached
-  cached=$(find ~/.gradle/jdks -name "java" -path "*/bin/java" 2>/dev/null \
-    | while read -r bin; do
-        v=$("$bin" -version 2>&1 | awk -F '"' 'NR==1{print $2}' | cut -d. -f1)
-        [[ "$v" -ge 21 ]] 2>/dev/null && echo "$bin" && break
-      done)
-  if [[ -n "$cached" ]]; then
-    dirname "$(dirname "$cached")"
-    return
+os=$(uname -s)
+case "$os" in
+  Darwin) type=dmg ;;
+  Linux) type=app-image ;;
+  *) echo "ERROR: unsupported OS: $os" >&2; exit 2 ;;
+esac
+
+# jpackage bundles the JDK it runs from, and the app needs 21+.
+major() { "$1" --version 2>/dev/null | cut -d. -f1; }
+jpackage=${JAVA_HOME:+$JAVA_HOME/bin/}jpackage
+if [[ ! "$(major "$jpackage")" -ge 21 ]] 2>/dev/null; then
+  [[ "$os" == Darwin ]] && JAVA_HOME=$(/usr/libexec/java_home -v 21+ 2>/dev/null) || JAVA_HOME=""
+  if [[ -z "$JAVA_HOME" || ! "$(major "$JAVA_HOME/bin/jpackage")" -ge 21 ]] 2>/dev/null; then
+    echo "ERROR: no jpackage from a JDK 21+; set JAVA_HOME" >&2
+    exit 1
   fi
-  # Fall back to system JVMs
-  /usr/libexec/java_home -v 21 2>/dev/null || /usr/libexec/java_home -v 22 2>/dev/null \
-    || /usr/libexec/java_home -v 23 2>/dev/null || /usr/libexec/java_home -v 24 2>/dev/null
+  export JAVA_HOME
+fi
+
+out=$(mktemp -d)
+mnt=""
+cleanup() {
+  [[ -z "$mnt" ]] || hdiutil detach "$mnt" -quiet || true
+  rm -rf "$out"
 }
+trap cleanup EXIT
 
-JAVA21_HOME=$(find_java21_home)
-if [[ -z "$JAVA21_HOME" ]]; then
-  echo "ERROR: Java 21+ not found. Install with: sudo brew install --cask corretto@21" >&2
-  exit 1
+echo "==> Building dev $type..."
+bazel run //kmp:package_desktop -- --type "$type" --variant dev --out "$out" \
+  --version "$(cat version.txt)" --commit "$(git rev-parse --short=8 HEAD)"
+
+if [[ "$os" == Darwin ]]; then
+  dmg=("$out"/*.dmg)
+  mnt=$(mktemp -d)
+  hdiutil attach "${dmg[0]}" -mountpoint "$mnt" -nobrowse -quiet
+  mkdir -p ~/Applications
+  rm -rf ~/Applications/stelekit-dev.app
+  cp -R "$mnt/stelekit-dev.app" ~/Applications/
+  xattr -rd com.apple.quarantine ~/Applications/stelekit-dev.app 2>/dev/null || true
+  echo "==> Installed: ~/Applications/stelekit-dev.app"
+  echo "    Launch: open ~/Applications/stelekit-dev.app"
+else
+  prefix=${STELEKIT_DEV_PREFIX:-$HOME/.local}
+  dest="$prefix/opt/stelekit-dev"
+  mkdir -p "$prefix/opt" "$prefix/bin"
+  rm -rf "$dest"
+  cp -R "$out/stelekit-dev" "$dest"
+  ln -sfn "$dest/bin/stelekit-dev" "$prefix/bin/stelekit-dev"
+  echo "==> Installed: $dest"
+  echo "    Launch: $prefix/bin/stelekit-dev"
 fi
-echo "==> Using JDK: $JAVA21_HOME"
-export JAVA_HOME="$JAVA21_HOME"
-
-# Stop any running daemon so the new JAVA_HOME takes effect (jpackage bundles
-# the JVM of whichever daemon runs it; a Corretto-20 daemon would bundle 20).
-"$REPO_ROOT/gradlew" -p "$REPO_ROOT" --stop 2>/dev/null || true
-
-echo "==> Building dev DMG..."
-"$REPO_ROOT/gradlew" -p "$REPO_ROOT" :kmp:packageDmg -PbuildVariant=dev --no-daemon
-
-DMG=$(find "$REPO_ROOT/kmp/build/compose/binaries/main/dmg" -name "*-dev-*.dmg" | sort | tail -1)
-if [[ -z "$DMG" ]]; then
-  echo "ERROR: dev DMG not found after build" >&2
-  exit 1
-fi
-echo "==> Built: $DMG"
-
-MOUNT=/tmp/stelekit-dev-install
-hdiutil attach "$DMG" -mountpoint "$MOUNT" -nobrowse -quiet
-
-mkdir -p ~/Applications
-rm -rf ~/Applications/stelekit-dev.app
-cp -R "$MOUNT/stelekit-dev.app" ~/Applications/
-
-hdiutil detach "$MOUNT" -quiet
-
-xattr -rd com.apple.quarantine ~/Applications/stelekit-dev.app 2>/dev/null || true
-
-echo "==> Installed: ~/Applications/stelekit-dev.app"
-echo "    Launch: open ~/Applications/stelekit-dev.app"

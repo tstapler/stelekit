@@ -14,20 +14,13 @@ Logseq is currently migrating to a **Kotlin Multiplatform (KMP)** and **Compose 
 
 ## Android Development (KMP)
 
-The Android application is located in the `android/` directory and integrates the shared `:kmp` module.
+The Android application is located in `androidApp/` and integrates the shared `kmp` module.
 
 ### 1. Build and Install
-You can use the provided helper script from the project root:
 
 ```bash
-./run-android.sh
-```
-
-Or run the Gradle task directly:
-
-```bash
-cd android
-./gradlew :app:installDebug
+bazel build //androidApp:android_app --config=android
+adb install -r bazel-bin/androidApp/android_app.apk
 ```
 
 ### 2. Run with ADB
@@ -40,7 +33,7 @@ adb devices
 If the app doesn't launch automatically, you can start it via ADB:
 
 ```bash
-adb shell monkey -p dev.stapler.logseq.app -c android.intent.category.LAUNCHER 1
+adb shell monkey -p dev.stapler.stelekit -c android.intent.category.LAUNCHER 1
 ```
 
 ### 4. Wireless Debugging
@@ -62,8 +55,8 @@ If you prefer not to use a USB cable, you can use Android Wireless Debugging:
 4.  **Run Build**:
     - If multiple devices are connected, you can specify your device ID:
       ```bash
-      export ADB_DEVICE_ID="192.168.1.70:45015"
-      ./run-android.sh
+      bazel build //androidApp:android_app --config=android
+      adb -s 192.168.1.70:45015 install -r bazel-bin/androidApp/android_app.apk
       ```
 
 ---

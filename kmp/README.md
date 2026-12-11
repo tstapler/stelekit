@@ -49,23 +49,17 @@ kmp/
 
 ## Building
 
-**Prerequisites:** JDK 17+. Android SDK for Android target. Xcode on macOS for iOS.
+**Prerequisites:** [Bazelisk](https://github.com/bazelbuild/bazelisk). Android SDK for the Android target. iOS is still built with Gradle (see `iosApp/README.md`).
 
 ```bash
 # Run the desktop application
-./gradlew :kmp:runApp
-
-# Compile (JVM only, fast iteration)
-./gradlew :kmp:compileKotlinJvm
-
-# Run all tests
-./gradlew :kmp:allTests
+bazel run //kmp:desktop_app
 
 # Android debug build
-./gradlew :kmp:assembleDebug
+bazel build //androidApp:android_app --config=android
 
 # wasmJs browser bundle
-./gradlew :kmp:wasmJsBrowserDistribution
+bazel build //kmp:web_app
 ```
 
 ## Testing
@@ -80,8 +74,8 @@ Tests are structured in three layers:
 
 ```bash
 # All tests
-./gradlew :kmp:allTests
+bazel test //...
 
 # JVM only (faster)
-./gradlew :kmp:jvmTest
+bazel test //kmp:jvm_tests
 ```
