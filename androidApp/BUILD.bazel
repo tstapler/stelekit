@@ -161,7 +161,7 @@ android_local_test(
 
 # Instrumented (emulator) tests. rules_android 0.7.3 has no android_instrumentation_test and Bazel 9
 # dropped the native one, so android_instrumented_test installs both APKs with adb and runs
-# `am instrument`. Run: bazel test //androidApp:android_app_instrumented_tests --config=android
+# `am instrument`. Run: bazel test //androidApp:android_app_instrumented_tests --config=android-device
 # on a machine with one connected device (tags: manual, local, exclusive).
 # ComponentActivity (createComposeRule) comes from ui-test-manifest; Gradle adds it to debug builds only.
 android_binary(
