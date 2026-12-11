@@ -36,6 +36,7 @@ _SHIMS = [
     kt_native_cinterop(
         name = "%s_cinterop" % shim,
         src = "//kmp/src/nativeInterop/cinterop:%s.def" % shim,
+        copts = ["-fmodules"],  # the shim's headers are a Clang module
         tags = _TAGS,
         deps = [":" + shim],
     )
