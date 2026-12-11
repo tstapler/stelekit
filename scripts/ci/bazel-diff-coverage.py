@@ -3,8 +3,9 @@
 
 Bazel counterpart of Gradle's `:kmp:diffCoverage` (kmp/build.gradle.kts): picks the test targets that
 depend on the changed sources (bazel query rdeps), runs them with the JaCoCo agent attached, builds a
-JaCoCo XML report over the Bazel-built module jars, then gates the changed lines with the same
-diff-cover version and threshold.
+JaCoCo XML report over the Bazel-built main jars, then gates the changed lines with the same
+diff-cover version and threshold. Fails closed: changed code no test reaches counts as 0%, and failing
+tests, a selected tier without execution data, or a changed file missing from the report fail the run.
 
 Why not `bazel coverage`: rules_kotlin instruments each library jar at compile time, and kotlinc cannot
 inline a function out of an instrumented jar (`Illegal LDC constant $jacocoData`, e.g. core's
@@ -25,6 +26,7 @@ import shlex
 import subprocess
 import sys
 import urllib.request
+import xml.etree.ElementTree as ET
 
 JACOCO = "0.8.12"  # same as Gradle's jacoco toolVersion
 JACOCO_JARS = {
@@ -45,6 +47,13 @@ PIT_JARS = {  # jar name -> (maven path, sha256); the same set the Gradle `pites
 SRC_ROOTS = [f"kmp/src/{s}/kotlin" for s in ("commonMain", "jvmCommonMain", "jvmMain", "androidMain")]
 MAIN_SRC = re.compile(r"^kmp/src/(commonMain|jvmCommonMain|jvmMain|androidMain)/kotlin/.+\.kt$")
 SRC_ANY = re.compile(r"^kmp/src/[A-Za-z]+/kotlin/.+\.kt$")
+STATS = "kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats"
+# Every target that compiles main sources, and where its class jars land. A pattern matching nothing is fatal.
+JVM_BUILDS = ["//kmp/src/jvmMain/kotlin:jvm_main_lib", "//kmp/src/jvmMain/kotlin:mermaid_lib", f"//{STATS}:stats"]
+JVM_JARS = ["bazel-bin/kmp/modules/*.jar", "bazel-bin/kmp/src/jvmMain/kotlin/jvm_main_lib.jar",
+            "bazel-bin/kmp/src/jvmMain/kotlin/mermaid_lib.jar", f"bazel-bin/{STATS}/stats.jar"]
+ANDROID_BUILDS = ["//kmp/src/androidMain/kotlin:android_main", f"//{STATS}:stats_android"]
+ANDROID_JARS = ["bazel-bin/kmp/src/androidMain/kotlin/libandroid_main.jar", f"bazel-bin/{STATS}/stats_android.jar"]
 
 
 def run(cmd, **kw):
@@ -57,13 +66,15 @@ def out(cmd):
     if r.returncode != 0:
         # Fail closed: a failed git call must not look like "nothing changed".
         sys.exit(f"{' '.join(cmd)} failed ({r.returncode}): {r.stderr.strip()}")
-    return [l for l in r.stdout.splitlines() if l.strip()]
+    sep = "\0" if "-z" in cmd else "\n"
+    return [l for l in r.stdout.split(sep) if l.strip()]
 
 
 def changed_files(base):
+    # -z: without it git quotes non-ASCII paths, which then match no source pattern and skip the gate.
     mb = out(["git", "merge-base", "HEAD", base])[0]
-    return sorted(set(out(["git", "diff", "--name-only", "--diff-filter=ACMR", mb]) +
-                      out(["git", "ls-files", "--others", "--exclude-standard"])))
+    return sorted(set(out(["git", "diff", "-z", "--name-only", "--diff-filter=ACMR", mb]) +
+                      out(["git", "ls-files", "-z", "--others", "--exclude-standard"])))
 
 
 def label(path):
@@ -81,7 +92,10 @@ def test_targets(bazel, files, android):
     labels = [l for l in map(label, files) if l]
     if not labels:
         return []
-    q = f'kind(".*_test", rdeps(//kmp/..., set({" ".join(labels)})))'
+    quoted = " ".join(f'"{l}"' for l in labels)
+    tests = f'kind(".*_test", rdeps(//kmp/..., set({quoted})))'
+    # `manual` tests need a device or a quiet machine; they would fail the gate for reasons unrelated to the change.
+    q = f'{tests} except attr(tags, "\\bmanual\\b", {tests})'
     res = out([bazel, "query", "--keep_going", "--output=label", q])
     return sorted(t for t in res if is_android(t) == android and "detekt" not in t)
 
@@ -109,8 +123,11 @@ def run_tests(bazel, flags, targets, agent, exec_file, extra, android):
     opts = f"destfile={exec_file},append=true,includes=dev.stapler.*"
     if android:
         opts += ",inclnolocationclasses=true,excludes=jdk.internal.*"
+    # Tests create graphs under user.home (DesktopFileSystem rejects paths outside it), which the
+    # linux-sandbox mounts read-only. Gradle runs them with a writable home too.
     cmd = [bazel, "test", *flags, *extra, "--build_tests_only", "--keep_going", "--nocache_test_results",
            f"--sandbox_writable_path={os.path.dirname(exec_file)}",
+           f"--sandbox_writable_path={os.path.expanduser('~')}",
            f"--test_env=JAVA_TOOL_OPTIONS=-javaagent:{agent}={opts}", "--test_output=errors", *targets]
     return run(cmd).returncode
 
@@ -119,18 +136,30 @@ def class_jars(bazel, flags, builds, extra, patterns):
     if run([bazel, "build", *flags, *extra, *builds]).returncode:
         sys.exit("building the classes to report on failed")
     skip = ("-kt.jar", ".abi.jar", "_tests.jar", "-src.jar")
-    found = [j for pat in patterns for j in sorted(glob.glob(pat)) if not j.endswith(skip)]
+    found = []
+    for pat in patterns:
+        jars = [j for j in sorted(glob.glob(pat)) if not j.endswith(skip)]
+        if not jars:
+            sys.exit(f"no class jar matches {pat}")
+        found += jars
     return [x for j in found for x in ("--classfiles", j)]
 
 
-def report_xml(cli, exec_file, classfiles, xml):
-    cmd = ["java", "-jar", cli, "report", exec_file, *classfiles,
+def report_xml(cli, exec_files, classfiles, xml):
+    cmd = ["java", "-jar", cli, "report", *exec_files, *classfiles,
            *[x for r in SRC_ROOTS for x in ("--sourcefiles", r)], "--xml", xml]
     if run(cmd).returncode:
         sys.exit("jacoco report failed")
 
 
+def tier_applies(main_changed, android):
+    """Whether the tier compiles any of the changed main sources."""
+    skip = "kmp/src/jvmMain/" if android else "kmp/src/androidMain/"
+    return any(not f.startswith(skip) for f in main_changed)
+
+
 def measure(a, bazel, flags, jac, src_files, android):
+    """Returns (JaCoCo XML, bazel test exit code). No selected tests still yields a report, at 0%."""
     if a.all_tests:
         targets = (["//kmp/src/androidUnitTest/kotlin:android_unit_tests"] if android
                    else ["//kmp:jvm_tests", "//kmp:business_tests"])
@@ -138,8 +167,6 @@ def measure(a, bazel, flags, jac, src_files, android):
         targets = test_targets(bazel, src_files, android)
     tier = "android" if android else "jvm"
     print(f"{tier} test targets: {targets}", file=sys.stderr)
-    if not targets:
-        return None, 0
     exec_dir = os.path.abspath(os.path.join(a.out, "exec"))
     os.makedirs(exec_dir, exist_ok=True)
     exec_file = os.path.join(exec_dir, f"{tier}.exec")
@@ -147,21 +174,78 @@ def measure(a, bazel, flags, jac, src_files, android):
         os.remove(exec_file)
     cfg = ["--config=android"] if android else [
         "--sandbox_add_mount_pair=/tmp/.X11-unix", "--test_env=DISPLAY", "--test_env=XAUTHORITY"]
-    rc = run_tests(bazel, flags, targets, jac["agent"], exec_file, cfg, android)
-    if not os.path.isfile(exec_file):
-        print(f"no {tier} execution data (bazel test exit {rc})", file=sys.stderr)
-        return None, rc
-    if android:
-        builds = ["//kmp/src/androidMain/kotlin:android_main"]
-        pats = ["bazel-bin/kmp/src/androidMain/kotlin/libandroid_main.jar"]
-        build_cfg = cfg
-    else:
-        builds = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"]
-        pats = ["bazel-bin/kmp/modules/*.jar", "bazel-bin/kmp/src/jvmMain/kotlin/jvm_main_lib.jar"]
-        build_cfg = []
+    rc, exec_files = 0, []
+    if targets:
+        rc = run_tests(bazel, flags, targets, jac["agent"], exec_file, cfg, android)
+        if not os.path.isfile(exec_file) or not os.path.getsize(exec_file):
+            sys.exit(f"FAIL: {tier} tests selected but no execution data (bazel test exit {rc})")
+        exec_files = [exec_file]
     xml = os.path.join(a.out, f"jacoco-{tier}.xml")
-    report_xml(jac["cli"], exec_file, class_jars(bazel, flags, builds, build_cfg, pats), xml)
+    builds, pats = (ANDROID_BUILDS, ANDROID_JARS) if android else (JVM_BUILDS, JVM_JARS)
+    report_xml(jac["cli"], exec_files, class_jars(bazel, flags, builds, cfg if android else [], pats), xml)
     return xml, rc
+
+
+# Comments and literals, so that a `fun` or brace inside them is not read as code.
+NOT_CODE = re.compile("|".join([
+    r"//[^\n]*", r"/\*.*?\*/", r'""".*?"""',
+    r'"(?:\\.|[^"\\\n])*"', r"'(?:\\.|[^'\\\n])+'",
+]), re.S)
+
+
+def has_executable_code(source):
+    """True if the Kotlin source has a function body or init block, so JaCoCo must list the file.
+
+    Errs towards False: files with only property initializers are not detected.
+    """
+    code = NOT_CODE.sub(" ", source)
+    if re.search(r"\binit\s*\{", code):
+        return True
+    for m in re.finditer(r"\bfun\b(?!\s+interface\b)[^({=\n]*(?:<[^\n]*?>[^({=\n]*)?\(", code):
+        i, depth = m.end(), 1
+        while i < len(code) and depth:
+            depth += {"(": 1, ")": -1}.get(code[i], 0)
+            i += 1
+        while i < len(code):
+            c = code[i]
+            if depth == 0 and c in "{=":
+                return True
+            if depth == 0 and (c in "};" or (c == "\n" and not code[i:].lstrip().startswith(("{", "=", ":")))):
+                break
+            if c in "(<":
+                depth += 1
+            elif c == ")" or (c == ">" and code[i - 1] != "-"):
+                depth -= 1
+            i += 1
+    return False
+
+
+def gradle_only_sources(manifest="kmp/modules_manifest.bzl"):
+    """Files Bazel never compiles (JMH benchmarks), from the module manifest's `gradle_only` entry."""
+    if not os.path.isfile(manifest):
+        return set()
+    with open(manifest, encoding="utf-8") as f:
+        m = re.search(r'"gradle_only":\s*\{.*?"srcs":\s*\[(.*?)\]', f.read(), re.S)
+    return {f"kmp/src/{p}" for p in re.findall(r'"([^"]+)"', m.group(1))} if m else set()
+
+
+def missing_from_reports(main_changed, reports):
+    """Changed files with executable code that no report lists: diff-cover would silently skip them."""
+    listed = {(p.get("name"), s.get("name"))
+              for xml in reports for p in ET.parse(xml).getroot().iter("package")
+              for s in p.findall("sourcefile")}
+    exempt = gradle_only_sources()
+    missing = []
+    for path in main_changed:
+        with open(path, encoding="utf-8") as f:
+            source = f.read()
+        if path in exempt or not has_executable_code(source):
+            continue
+        pkg = re.search(r"^package\s+([\w.`]+)", source, re.M)
+        key = (pkg.group(1).replace("`", "").replace(".", "/") if pkg else "", os.path.basename(path))
+        if key not in listed:
+            missing.append(path)
+    return missing
 
 
 def package_of(path):
@@ -245,6 +329,19 @@ def mutation(a, bazel, flags, files, jvm_targets):
     return run(["timeout", os.environ.get("MUTATE_TIMEOUT", "25m")] + cmd).returncode
 
 
+def diff_cover(a, reports):
+    cmd = ["uvx", "--from", "diff-cover==10.6.0", "diff-cover", *reports,
+           "--compare-branch", a.base, "--fail-under", a.threshold, "--include-untracked",
+           "--include", "kmp/src/*Main/kotlin/**/*.kt", "--show-uncovered",
+           "--format", f"markdown:{a.out}/diff-coverage.md,html:{a.out}/index.html",
+           "--src-roots", *SRC_ROOTS]
+    # diff-cover runs its own git commands, which must not quote non-ASCII paths either.
+    n = int(os.environ.get("GIT_CONFIG_COUNT", "0"))
+    env = {**os.environ, "GIT_CONFIG_COUNT": str(n + 1),
+           f"GIT_CONFIG_KEY_{n}": "core.quotepath", f"GIT_CONFIG_VALUE_{n}": "false"}
+    return run(cmd, env=env).returncode
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--base", default="origin/main")
@@ -269,26 +366,23 @@ def main():
     src_files = [f for f in files if SRC_ANY.match(f)]
     reports, test_rc = [], 0
     for android in ([False, True] if a.android else [False]):
+        if not tier_applies(main_changed, android):
+            continue
         xml, rc = measure(a, bazel, flags, jac, src_files, android)
         test_rc |= rc
-        if xml:
-            reports.append(xml)
-    if not reports:
-        print("no test target depends on the changed sources: nothing measured, nothing to gate")
-        return 0
+        reports.append(xml)
 
-    cmd = ["uvx", "--from", "diff-cover==10.6.0", "diff-cover", *reports,
-           "--compare-branch", a.base, "--fail-under", a.threshold, "--include-untracked",
-           "--include", "kmp/src/*Main/kotlin/**/*.kt", "--show-uncovered",
-           "--format", f"markdown:{a.out}/diff-coverage.md,html:{a.out}/index.html",
-           "--src-roots", *SRC_ROOTS]
-    rc = run(cmd).returncode
+    missing = missing_from_reports(main_changed, reports)
+    for path in missing:
+        print(f"FAIL: {path} has code but is in no coverage report"
+              + ("" if a.android or "/androidMain/" not in path else " (pass --android)"), file=sys.stderr)
+    rc = diff_cover(a, reports) if reports else 0
     if a.mutation:
         mrc = mutation(a, bazel, flags, files, test_targets(bazel, src_files, False))
         print(f"mutation: PIT exit {mrc} (report only, see {a.out}/pitest)", file=sys.stderr)
     if test_rc:
-        print(f"note: bazel test exited {test_rc} (failing tests); the test jobs own that", file=sys.stderr)
-    return rc
+        print(f"FAIL: bazel test exited {test_rc}", file=sys.stderr)
+    return rc or int(bool(missing or test_rc))
 
 
 if __name__ == "__main__":
