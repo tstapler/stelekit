@@ -26,19 +26,19 @@ Evidence labels: **VERIFIED** = opened or ran it (source cited). **INFERRED** = 
 
 ## Options
 
-Cost classes are weighted agent cost (output tokens cost more than input; cached reads least). S = one agent wave, no owner blockers. L = several waves plus a recurring macOS CI cost.
+Cost classes are weighted agent cost (output tokens cost more than input; cached reads least). S = one agent wave, no owner blockers. M = a few waves. L = several waves plus a recurring macOS CI cost.
 
 | # | Option | Cost class | Notes |
 |---|---|---|---|
 | A | Stay on Gradle; fix the CI gap only (make `ci-ios.yml` really run `linkDebugFrameworkIosSimulatorArm64`) | S to M | No Bazel work. Gives the first real iOS signal. Needs two things first: a way past Gradle #17559 (still open), which `ci-ios.yml` and `iosApp/README.md` say blocks `compileKotlinIos*`, and an `xcodebuild` step that builds the `PingShim` and `FoundationModelsShim` frameworks before cinterop runs. |
-| B | Spike: `genrule`/`sh` action on a macOS runner that calls Gradle for the framework and exposes it to Bazel as an import (`apple_static_framework_import` or a plain file target) | S to M | Bazel only orchestrates. No hermeticity or caching gain, so it is cosmetic. |
+| B | Spike: `genrule`/`sh` action on a macOS runner that calls Gradle for the framework and exposes it to Bazel as an import (`apple_dynamic_framework_import`, since the framework is dynamic, or a plain file target) | S to M | Bazel only orchestrates. No hermeticity or caching gain, so it is cosmetic. |
 | C | Wasm-style wrapper: run `konanc` (K/N 2.4.10 distribution) as plain actions: klib compile of commonMain+iosMain, cinterop, framework link. Klibs come from a Gradle-generated lock (`dumpIosKlibLock`), as for wasm | L | Closest to repo precedent. Needs a macOS execution platform. Needs K/N's LLVM/sysroot bundle pre-fetched hermetically (the exact problem #1682 describes) and Xcode SDK on the host. |
 | D | Adopt `kitterion` rules (library, cinterop, static framework, klib import), plus our klib lock | M to L, high variance | Covers most of what C would write, and `kt_native_cinterop` takes `swift_library` deps, so the shims might not need `xcodebuild` (INFERRED). Small, rough-state project; static frameworks only, while Gradle's `binaries.framework` here is dynamic by default; compatibility with this repo's Bazel 9.3.3, patched rules_kotlin and Compose plugin is UNVERIFIED. The `cgruber` fork is the weaker base: no cinterop or framework rule yet. |
 | E | Wait for rules_kotlin #1682 to land | S now, unbounded wait | Native is phase 1 there, so upstream may arrive before C is worth building (INFERRED). |
 
 ## Risks and blockers
 
-1. **macOS host is mandatory** (VERIFIED, Kotlin docs). Bazel runs on `macos-latest` at the 10x minute multiplier noted in `ci-ios.yml`. No Linux-only hermetic path exists because of cinterop.
+1. **macOS host is mandatory** (VERIFIED, Kotlin docs). Bazel runs on `macos-latest` at the 10x minute multiplier noted in `ci-ios.yml`. Linux cannot link Apple binaries, and cinterop rules out building even the klibs there.
 2. **No current green iOS baseline** (VERIFIED). Without it, a Bazel build cannot be diffed against Gradle output, the method the wasm plan used.
 3. **Cinterop to Xcode-built shim frameworks.** `kmp/build.gradle.kts:75-84` passes `-F` search paths under `iosApp/build/DerivedData/` to both cinterops (the `.def` files carry no path), and a manual `xcodebuild` step has to fill them (`iosApp/README.md`). That makes the build order non-hermetic and would need a `rules_swift`/`rules_apple` target or an `xcodebuild` step first.
 4. **Klib closure.** Compose Multiplatform, Coil, Ktor-darwin, SQLDelight native-driver, Kable, ktoml, arrow, and others must resolve to iOS klib variants (`iosArm64`, `iosSimulatorArm64`; `iosX64` is declared too). Kotlin-version agreement between klibs and the compiler (2.4.10) is UNVERIFIED. Wasm needed a 116-artifact lock; iOS would be similar or larger, times two or three targets.
@@ -48,7 +48,7 @@ Cost classes are weighted agent cost (output tokens cost more than input; cached
 
 ## Decision (recommendation)
 
-1. **Do not migrate iOS to Bazel now.** Cost is class L, value is low (iOS has no real build to speed up or cache, the job needs macOS regardless), and upstream native support is moving (#1682).
+1. **Do not migrate iOS to Bazel now.** Cost is class M to L, value is low (iOS has no real build to speed up or cache, the job needs macOS regardless), and upstream native support is moving (#1682).
 2. **Do option A first** (separate change): make `ci-ios.yml` run the real framework link on Kotlin 2.4.10 / CMP 1.10.3, to learn whether it passes. Everything else depends on this result.
 3. **Run the spike below** only if A is green and the owner wants Bazel parity. Try D first, because it already has cinterop and framework rules; fall back to C (reusing D's pinned K/N download tables) if D cannot build this repo's klibs. If #1682 has landed by then, reassess toward E.
 
@@ -57,12 +57,12 @@ Cost classes are weighted agent cost (output tokens cost more than input; cached
 | Step | Work | Gate |
 |---|---|---|
 | S1 | On a macOS runner, run `konanc` 2.4.10 by hand against Gradle's recorded compiler arguments and klib inputs for `iosSimulatorArm64` (the method of `project_plans/rules-kotlin-wasm-kmp/research/W0-S1-results.md`) | Same klib and framework as Gradle, no Gradle process involved |
-| S2 | Add `dumpIosKlibLock` and a `kmp_klibs` iOS repo; build the common+ios klib with `kt_native_library` and `kt_native_import` (D) | `bazel build` of the klib passes with network off after fetch |
-| S3 | `kt_native_cinterop` for `PingShim` first (no Foundation Models), then `kt_native_static_framework` | Framework exports the same symbols as Gradle (`nm`/header diff) |
-| S4 | Feed the shims to cinterop as `swift_library` targets (else wrap the `xcodebuild` step) | Clean checkout builds without a manual step |
+| S2 | Build both shim frameworks as Bazel inputs (`swift_library`, else wrap the `xcodebuild` step) and run `kt_native_cinterop` on them, `PingShim` first | Both cinterop klibs build from a clean checkout with no manual step |
+| S3 | Add `dumpIosKlibLock` and a `kmp_klibs` iOS repo; build the common+ios klib with `kt_native_library` and `kt_native_import` against the S2 klibs (`iosMain` imports `shim.foundationmodels`) | `bazel build` of the klib passes with network off after fetch |
+| S4 | Link with `kt_native_static_framework`, comparing against a Gradle build set to `isStatic = true` | Framework exports the same symbols as Gradle (`nm`/header diff) |
 | S5 | Parallel CI job on macOS, Gradle job kept; compare outputs | Green for several runs; only then consider removing the Gradle call |
 
-Abort the spike if S1 fails or S2 needs a patched compiler. If only D's rules fail at S2 or S3, redo that step as C.
+Abort the spike if S1 fails or S3 needs a patched compiler. If only D's rules fail at S2 to S4, redo that step as C.
 
 ## Not verified here
 
