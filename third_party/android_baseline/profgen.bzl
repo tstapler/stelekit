@@ -13,10 +13,10 @@ def _impl(rctx):
         rctx.file("BUILD.bazel", 'load("@rules_java//java:defs.bzl", "java_library")\njava_library(name = "jars", visibility = ["//visibility:public"])\n')
         return
     lib = (versions.get("latest") or versions[sorted(versions)[-1]]).get_child("lib")
-    manifest = rctx.execute(["unzip", "-p", str(lib.get_child("profgen-classpath.jar")), "META-INF/MANIFEST.MF"])
-    if manifest.return_code != 0:
-        fail("cannot read profgen-classpath.jar: " + manifest.stderr)
-    entries = manifest.stdout.replace("\r\n", "\n").replace("\n ", "").split("Class-Path: ")[1].split("\n")[0].split(" ")
+    # Bazel's own extractor: a host `unzip` is missing on some Windows runners.
+    rctx.extract(lib.get_child("profgen-classpath.jar"), output = "classpath_jar")
+    manifest = rctx.read("classpath_jar/META-INF/MANIFEST.MF")
+    entries = manifest.replace("\r\n", "\n").replace("\n ", "").split("Class-Path: ")[1].split("\n")[0].split(" ")
     jars = []
     for entry in [e for e in entries if e]:
         name = entry.rsplit("/", 1)[1]
