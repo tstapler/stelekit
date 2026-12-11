@@ -87,6 +87,10 @@ jobs:
           bazel build --config=ci --config=ios-sim //kmp/ios:PingShim_cinterop --sandbox_debug --verbose_failures || true
           python3 .github/tmp/ios-cinterop-debug.py
 
+      - name: TEMP klib and framework with a stub shim
+        if: failure()
+        run: bazel build --config=ci --config=ios-sim //kmp/ios:tmp_klib //kmp/ios:tmp_framework
+
       - name: Compile commonMain + iosMain klib (iosSimulatorArm64)
         run: bazel build --config=ci --config=ios-sim //kmp/ios:kmp_klib
 

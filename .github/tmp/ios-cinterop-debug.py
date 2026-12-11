@@ -1,8 +1,10 @@
 import json, os, subprocess, glob, shutil, sys
 def sh(*a): return subprocess.run(a, capture_output=True, text=True).stdout
 flags = ["--config=ci", "--config=ios-sim"]
+workspace = os.getcwd()
 root = sh("bazel", "info", *flags, "execution_root").strip()
-for shim in ["PingShim", "FoundationModelsShim"]:
+for shim in ["FoundationModelsShim"]:
+    os.chdir(workspace)
     q = json.loads(sh("bazel", "aquery", *flags, "--output=jsonproto", "--include_param_files",
                       f'mnemonic("KotlinNativeCInterop", //kmp/ios:{shim}_cinterop)'))
     a = q["actions"][0]
@@ -16,7 +18,7 @@ for shim in ["PingShim", "FoundationModelsShim"]:
     header = glob.glob(f"bazel-out/*fastbuild*/bin/kmp/ios/**/{shim}-Swift.h", recursive=True)
     print("headers", header)
     if header:
-        print(open(header[0]).read()[-3000:])
+        print(open(header[0]).read()[-5000:])
     deffile = args[args.index("-def") + 1]
     base = []
     i = 0
@@ -31,7 +33,7 @@ for shim in ["PingShim", "FoundationModelsShim"]:
         p = subprocess.run(argv, capture_output=True, text=True, env=env)
         print(f"##### {shim} {name}: exit {p.returncode} built={os.path.exists(out)}")
         print((p.stdout + p.stderr)[-3000:])
-    run("as-is-verbose", args + ["-verbose"])
+    run("as-is-verbose", [args[0], "--jvm_flag=-XX:-OmitStackTraceInFastThrow"] + args[1:] + ["-verbose"])
     run("modulemap-no-fmodules", base + opt(*[f"-fmodule-map-file={m}" for m in maps]))
     # A framework layout, which is what Gradle's -F cinterop sees.
     fw = f"/tmp/fw-{shim}/{shim}.framework"

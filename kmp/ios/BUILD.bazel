@@ -74,3 +74,34 @@ kt_native_static_framework(
     tags = _TAGS,
     deps = [":kmp_klib"],
 )
+
+# TEMP
+kt_native_library(
+    name = "tmp_klib",
+    srcs = [
+        "//kmp/src/commonMain/kotlin:ios_srcs",
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:ios_srcs",
+        "//kmp/src/generated/compose-resources:font_srcs",
+        "//kmp/src/generated/sqldelight:ios_srcs",
+        "//kmp/src/generated/sqldelight-telemetry:ios_srcs",
+    ],
+    kotlinc_opts = [
+        "-opt-in=kotlin.time.ExperimentalTime",
+        "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+    ],
+    module_name = "stelekit:kmp",
+    platform_srcs = ["//kmp/src/iosMain/kotlin:ios_srcs", "TmpStub.kt"],
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = _TAGS,
+    deps = KLIBS,
+)
+
+kt_native_static_framework(
+    name = "tmp_framework",
+    bundle_name = "kmp",
+    tags = _TAGS,
+    deps = [":tmp_klib"],
+)
