@@ -94,6 +94,8 @@ http_archive(
         # is preinstalled on both macOS and Linux CI runners and its in-place
         # file rewrite is identical on both platforms.
         "python3 -c 'p=\"unix/unxcfg.h\"; s=open(p).read(); old=\"   struct tm *gmtime(), *localtime();\"; guarded=\"#if !defined(__GLIBC__) && !defined(linux)\\n\" + old + \"\\n#endif\"; s = s.replace(old, guarded, 1); open(p, \"w\").write(s)'",
+        # unzpriv.h's `#define CR 13` breaks winnt.h in Windows SDK 10.0.26100, which has a member `CR`.
+        "python3 -c 'import re\nfor p in (\"win32/nt.c\", \"win32/win32.c\"):\n s=open(p, encoding=\"latin-1\").read(); s, n = re.subn(r\"(?m)^(#include <windows.h>.*)$\", lambda m: \"#pragma push_macro(\\\"CR\\\")\\n#undef CR\\n\" + m[1] + \"\\n#pragma pop_macro(\\\"CR\\\")\", s); assert n == 1, p; open(p, \"w\", encoding=\"latin-1\").write(s)'",
     ],
 )
 
