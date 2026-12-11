@@ -14,7 +14,13 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 import resolve_lock  # noqa: E402
 from klib_graph import Graph  # noqa: E402
-from klib_maven import Repository, ResolveError, artifact_path, compare_versions  # noqa: E402
+from klib_maven import (  # noqa: E402
+    Repository,
+    ResolveError,
+    artifact_path,
+    compare_versions,
+    conflict_order,
+)
 
 API, RUNTIME = "kotlin-api", "kotlin-runtime"
 
@@ -274,6 +280,86 @@ class GraphTest(ResolverTest):
         self.assertEqual(self.resolve("g:plain:1.0", usage=RUNTIME), ["g:lib:1.0"])
 
 
+class GraphEdgeCaseTest(ResolverTest):
+    def libraries(self, *names):
+        for name in names:
+            self.maven.library(f"g:{name}")
+
+    def test_evicting_the_source_of_a_constraint_releases_the_dependency_waiting_for_it(self):
+        self.libraries("m6:1", "m6:3", "m5:3")
+        self.maven.library("g:m3:3", api=[dep("g:m4:2")])
+        self.maven.library("g:m4:2", api=[dep("g:m5:3"), dep("g:m6:1")])
+        self.maven.library("g:m5:2", constraints=[dep("g:m6:3")])
+        self.assertEqual(sorted(self.resolve("g:m3:3", "g:m5:2")), ["g:m3:3", "g:m4:2", "g:m5:3", "g:m6:1"])
+
+    def test_a_resolution_below_a_required_version_is_never_returned(self):
+        self.libraries("m6:1", "m6:2", "m6:3")
+        self.maven.library("g:m0:2", api=[dep("g:m1:2")])
+        self.maven.library("g:m1:2", api=[dep("g:m6:3")], constraints=[dep("g:m2:2")])
+        self.maven.library("g:m2:1", constraints=[dep("g:m6:1")])
+        self.maven.library("g:m2:2", api=[dep("g:m6:2")])
+        try:
+            self.assertIn("g:m6:3", self.resolve("g:m0:2", "g:m2:1"))
+        except ResolveError as e:
+            self.assertIn("below the required", str(e))
+
+    def test_a_cycle_orphaned_by_an_upgrade_is_an_error(self):
+        self.libraries("lib:2.0")
+        self.maven.library("g:c:1.0", api=[dep("g:d:1.0")])
+        self.maven.library("g:d:1.0", api=[dep("g:c:1.0")])
+        self.maven.library("g:lib:1.0", api=[dep("g:c:1.0")])
+        self.maven.library("g:mid:1.0", api=[dep("g:later:1.0")])
+        self.maven.library("g:later:1.0", api=[dep("g:lib:2.0")])
+        try:
+            self.assertNotIn("g:c:1.0", self.resolve("g:lib:1.0", "g:mid:1.0"))
+        except ResolveError as e:
+            self.assertIn("not reachable", str(e))
+
+    def test_non_transitive_dependency(self):
+        self.libraries("child:1.0")
+        self.maven.library("g:lib:1.0", api=[dep("g:child:1.0")])
+        self.maven.library("g:user:1.0", api=[dep("g:lib:1.0", excludes=[{"group": "*", "module": "*"}])])
+        self.assertEqual(self.resolve("g:user:1.0"), ["g:user:1.0", "g:lib:1.0"])
+
+    def test_excludes_from_two_paths_overlap_by_meaning_not_spelling(self):
+        self.libraries("x:1.0", "y:1.0")
+        self.maven.library("g:lib:1.0", api=[dep("g:x:1.0"), dep("g:y:1.0")])
+        self.maven.library("g:a:1.0", api=[dep("g:lib:1.0", excludes=[{"group": "g", "module": "*"}])])
+        self.maven.library("g:b:1.0", api=[dep("g:lib:1.0", excludes=[{"group": "g", "module": "x"}])])
+        self.assertEqual(sorted(self.resolve("g:a:1.0", "g:b:1.0")), ["g:a:1.0", "g:b:1.0", "g:lib:1.0", "g:y:1.0"])
+
+    def test_versionless_dependency_takes_the_version_of_a_later_constraint(self):
+        self.libraries("lib:1.0")
+        self.maven.library("g:rules:1.0", constraints=[dep("g:lib:1.0")])
+        self.maven.library("g:user:1.0", api=[{"group": "g", "module": "lib"}, dep("g:rules:1.0")])
+        self.assertIn("g:lib:1.0", self.resolve("g:user:1.0"))
+
+    def test_versionless_dependency_that_nothing_versions_is_an_error(self):
+        self.maven.library("g:user:1.0", api=[{"group": "g", "module": "lib"}])
+        with self.assertRaisesRegex(ResolveError, "not resolved"):
+            self.resolve("g:user:1.0")
+
+    def test_unsupported_features_are_errors(self):
+        self.libraries("lib:1.0")
+        enforced = dep("g:lib:1.0", attributes={"org.gradle.category": "enforced-platform"})
+        prefers = {"group": "g", "module": "lib", "version": {"requires": "1.0", "prefers": "2.0"}}
+        platform = dep("g:lib:1.0", attributes={"org.gradle.category": "platform"})
+        cases = [
+            ("enforcedPlatform", [enforced]),
+            ("prefers", [prefers]),
+            ("both as a library", [dep("g:lib:1.0"), platform]),
+        ]
+        for number, (message, api) in enumerate(cases):
+            self.maven.library(f"g:user{number}:1.0", api=api)
+            with self.subTest(message), self.assertRaisesRegex(ResolveError, message):
+                self.resolve(f"g:user{number}:1.0")
+
+    def test_relocated_pom_is_an_error(self):
+        self.maven.pom("g:moved:1.0", "<distributionManagement><relocation/></distributionManagement>")
+        with self.assertRaisesRegex(ResolveError, "relocation"):
+            self.resolve("g:moved:1.0")
+
+
 class VersionTest(unittest.TestCase):
     def test_gradle_ordering(self):
         ascending = [
@@ -290,6 +376,10 @@ class VersionTest(unittest.TestCase):
         for lower, higher in zip(ascending, ascending[1:]):
             self.assertLess(compare_versions(lower, higher), 0, f"{lower} < {higher}")
             self.assertGreater(compare_versions(higher, lower), 0, f"{higher} > {lower}")
+        # In a conflict the part before the qualifier decides first.
+        self.assertGreater(conflict_order("1.0.1", "1.0-2"), 0)
+        self.assertGreater(conflict_order("1.0.1", "1.0-1"), 0)
+        self.assertGreater(conflict_order("0.7.1-0.6.x-compat", "0.7.1"), 0)
         # kotlinx-datetime's compatibility build outranks the plain release.
         self.assertGreater(compare_versions("0.7.1-0.6.x-compat", "0.7.1"), 0)
 
@@ -373,11 +463,19 @@ class LockTest(ResolverTest):
         self.assertEqual(code, 1)
         self.assertIn("g:app: wasmjs.deps.json has 1.0, MODULE.bazel has ['2.0']", output)
 
+    def test_one_of_two_pins_drifting_fails(self):
+        self.module_bazel = '"g:app:1.0", "g:app-jvm:2.0"'
+        self.assertEqual(self.run_tool("--write")[0], 1)
+
     def test_recorded_difference_passes_until_it_goes_stale(self):
         self.run_tool("--write")
-        self.deps["differs_from_module_bazel"] = {"g:app": {"module_bazel": ["2.0"], "reason": "test"}}
+        recorded = {"wasm": "1.0", "module_bazel": ["2.0"], "reason": "test"}
+        self.deps["differs_from_module_bazel"] = {"g:app": recorded}
         self.module_bazel = '"g:app:2.0"'
         self.assertEqual(self.run_tool("--check")[0], 0)
+        recorded["wasm"] = "0.9"  # recorded for another wasm version
+        self.assertEqual(self.run_tool("--check")[0], 1)
+        recorded["wasm"] = "1.0"
         self.module_bazel = '"g:app:3.0"'
         self.assertEqual(self.run_tool("--check")[0], 1)
         self.module_bazel = '"g:app:1.0"'

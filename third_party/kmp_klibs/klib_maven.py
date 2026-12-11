@@ -90,6 +90,12 @@ def version_parts(version):
     return re.findall(r"\d+|[^\d.\-_+]+", version)
 
 
+def conflict_order(a, b):
+    """Which of two requested versions wins: Gradle compares the part before any qualifier first."""
+    base = [re.split(r"[-+_]", v, maxsplit=1)[0] for v in (a, b)]
+    return compare_versions(*base) or compare_versions(a, b)
+
+
 def compare_versions(a, b):
     """Gradle's version ordering: <0, 0 or >0."""
     left, right = version_parts(a), version_parts(b)
@@ -126,16 +132,31 @@ def parse_request(dependency, constraint):
         raise ResolveError(f"{module}: requested capabilities are not supported")
     strictly = spec.get("strictly")
     version = strictly or spec.get("requires") or spec.get("prefers")
+    if spec.get("prefers", version) != version:
+        raise ResolveError(f"{module}: 'prefers' that differs from the required version is not supported")
     if version and re.search(r"[\[\]\(\),+]|^latest\.", version):
         raise ResolveError(f"{module}: dynamic version {version} is not supported")
     category = dependency.get("attributes", {}).get("org.gradle.category")
+    if category == "enforced-platform":
+        raise ResolveError(f"{module}: enforcedPlatform is not supported")
     excludes = frozenset(f"{e.get('group', '*')}:{e.get('module', '*')}" for e in dependency.get("excludes", []))
-    return Request(module, version, bool(strictly), constraint, category in ("platform", "enforced-platform"), excludes)
+    return Request(module, version, bool(strictly), constraint, category == "platform", excludes)
 
 
 def is_excluded(module, excludes):
     group, name = module.split(":")
-    return any(pattern in excludes for pattern in (module, f"{group}:*", f"*:{name}"))
+    return any(pattern in excludes for pattern in (module, f"{group}:*", f"*:{name}", "*:*"))
+
+
+def intersect_excludes(left, right):
+    """Patterns matching exactly the modules both sets exclude."""
+    both = set()
+    for a in left:
+        for b in right:
+            parts = [x if y in ("*", x) else y if x == "*" else None for x, y in zip(a.split(":"), b.split(":"))]
+            if None not in parts:
+                both.add(":".join(parts))
+    return frozenset(both)
 
 
 def select_variant(metadata, usage, platform, module):
@@ -173,8 +194,9 @@ def pom_metadata(gav, pom, usage):
     project = ElementTree.fromstring(pom)
     for element in project.iter():
         element.tag = element.tag.rsplit("}", 1)[-1]
-    if project.find("parent") is not None or project.find("dependencyManagement") is not None:
-        raise ResolveError(f"{gav} has only a POM, with a parent or dependencyManagement; not supported")
+    for unsupported in ("parent", "dependencyManagement", "distributionManagement/relocation"):
+        if project.find(unsupported) is not None:
+            raise ResolveError(f"{gav} has only a POM, with {unsupported}; not supported")
     scopes = {"compile"} if usage == "kotlin-api" else {"compile", "runtime"}
     dependencies = []
     for d in project.findall("dependencies/dependency"):

@@ -92,8 +92,8 @@ scripts/ci/check-generated-sources.sh
 # MANDATORY after changing a web dependency: edit third_party/kmp_klibs/wasmjs.deps.json (the source
 # of truth for the Bazel wasm build), then regenerate the lock and commit both. While Gradle still
 # builds the web (`web_dist_gradle`, wasmJs tests), change kmp/build.gradle.kts too: nothing compares them.
-# For a dependency MODULE.bazel also pins, the check fails if the version matches none of its pins
-# there, unless recorded in `differs_from_module_bazel`. Python only; CI runs it without `--write`.
+# For a dependency MODULE.bazel also pins, the check fails unless every pin there has the same
+# version, or the exact difference is recorded in `differs_from_module_bazel`.
 scripts/ci/check-klib-lock.sh --write
 # Its tests: python3 -m unittest third_party/kmp_klibs/resolve_lock_test.py
 ```

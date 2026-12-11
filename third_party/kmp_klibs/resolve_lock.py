@@ -91,7 +91,7 @@ _PLATFORM_SUFFIXES = ("", "-jvm", "-android", "-desktop")
 
 
 def module_bazel_drift(deps, module_bazel):
-    """Direct wasm dependencies that MODULE.bazel pins, for the JVM or Android, at other versions."""
+    """Direct wasm dependencies for which any JVM or Android pin in MODULE.bazel is another version."""
     pinned = collections.defaultdict(set)
     code = "\n".join(line.split("#", 1)[0] for line in module_bazel.splitlines())
     for group, name, version in re.findall(r'"([\w.\-]+):([\w.\-]+):([\w.\-]+)"', code):
@@ -108,9 +108,10 @@ def module_bazel_drift(deps, module_bazel):
     problems, differing = [], set()
     for module, version in sorted(declared.items()):
         theirs = set().union(*(pinned.get(module + suffix, set()) for suffix in _PLATFORM_SUFFIXES))
-        if theirs and version not in theirs:
+        if theirs and theirs != {version}:
             differing.add(module)
-            if allowed.get(module, {}).get("module_bazel") != sorted(theirs):
+            recorded = allowed.get(module, {})
+            if (recorded.get("wasm"), recorded.get("module_bazel")) != (version, sorted(theirs)):
                 problems.append(f"{module}: wasmjs.deps.json has {version}, MODULE.bazel has {sorted(theirs)}")
     problems += [f"{m}: listed in differs_from_module_bazel but no longer differs" for m in sorted(set(allowed) - differing)]
     return problems

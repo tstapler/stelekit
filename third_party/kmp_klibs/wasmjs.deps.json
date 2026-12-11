@@ -68,13 +68,40 @@
         "artifact": "org.jetbrains.skiko:skiko-js-wasm-runtime"
     },
     "differs_from_module_bazel": {
+        "io.ktor:ktor-serialization-kotlinx-json": {
+            "wasm": "3.1.3",
+            "module_bazel": ["3.1.3", "3.5.1"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        },
         "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose": {
+            "wasm": "2.8.4",
             "module_bazel": ["2.9.6"],
             "reason": "MODULE.bazel pins the 2.9.6 that Compose needs on the JVM; the web compiles against 2.8.4 and links the 2.9.6 Compose pulls in."
         },
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose": {
+            "wasm": "2.8.4",
             "module_bazel": ["2.9.6"],
             "reason": "MODULE.bazel pins 2.9.6 for the JVM; nothing raises it on wasmJs."
+        },
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core": {
+            "wasm": "1.10.2",
+            "module_bazel": ["1.10.2", "1.11.0"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        },
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test": {
+            "wasm": "1.10.2",
+            "module_bazel": ["1.10.2", "1.11.0"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        },
+        "org.jetbrains.kotlinx:kotlinx-datetime": {
+            "wasm": "0.7.1",
+            "module_bazel": ["0.7.1", "0.7.1-0.6.x-compat"],
+            "reason": "Android needs the compat build for Kable."
+        },
+        "org.jetbrains.kotlinx:kotlinx-serialization-json": {
+            "wasm": "1.10.0",
+            "module_bazel": ["1.10.0", "1.11.0"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
         }
     }
 }

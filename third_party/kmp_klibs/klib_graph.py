@@ -5,6 +5,7 @@ because the lock must list klibs in Gradle's order, which is the order the compi
 """
 
 import collections
+import functools
 import io
 import json
 import zipfile
@@ -14,7 +15,8 @@ from klib_maven import (
     Request,
     ResolveError,
     artifact_path,
-    compare_versions,
+    conflict_order,
+    intersect_excludes,
     is_excluded,
     parse_request,
     pom_metadata,
@@ -60,12 +62,17 @@ class Graph:
         path = artifact_path(module, version, f"{module.split(':')[1]}-{version}.module")
         try:
             return json.loads(self.repository.fetch(path))
+        except ValueError as e:
+            raise ResolveError(f"{path}: not JSON; delete it from {self.repository.cache} and retry") from e
         except NotFound:
             pom = path[: -len("module")] + "pom"
             return pom_metadata(f"{module}:{version}", self.repository.fetch(pom), self.usage)
 
     def platform(self, module):
-        return any(e.request.platform for e in self.modules[module].incoming)
+        kinds = {e.request.platform for e in self.modules[module].incoming if not e.request.constraint}
+        if len(kinds) > 1:
+            raise ResolveError(f"{module}: requested both as a library and as a platform; not supported")
+        return True in kinds
 
     def variant(self, module):
         metadata = self.metadata(module, self.modules[module].version)
@@ -92,7 +99,7 @@ class Graph:
             for e in self.modules[name].incoming
             if not e.request.constraint
         ]
-        return frozenset.intersection(*paths) if paths else self.excludes
+        return functools.reduce(intersect_excludes, paths) if paths else self.excludes
 
     def node_excludes_of_source(self, edge):
         expanded = self.modules[edge.source].expanded
@@ -109,6 +116,7 @@ class Graph:
         self.enqueue(ROOT)
         for _ in range(100_000):
             if not self.queue:
+                self.verify()
                 return self
             key = self.queue.popleft()
             self.queued.discard(key)
@@ -116,11 +124,39 @@ class Graph:
                 self.visit(key[0])
         raise ResolveError("dependency graph did not settle")
 
+    def verify(self):
+        """Checks the finished graph from the root, independently of how traversal got there."""
+        reached, todo = {ROOT}, [ROOT]
+        requests = []
+        while todo:
+            name = todo.pop()
+            excludes = self.node_excludes(name)
+            for r in self.requests(name):
+                if is_excluded(r.module, excludes):
+                    continue
+                requests.append(r)
+                if not r.constraint and r.module not in reached:
+                    target = self.modules.get(r.module)
+                    if not target or not target.hard() or target.version is None:
+                        raise ResolveError(f"{r.module}: required by {name or 'the root'} but not resolved")
+                    reached.add(r.module)
+                    todo.append(r.module)
+        for r in requests:
+            if r.module in reached and r.version:
+                chosen = self.modules[r.module].version
+                if conflict_order(chosen, r.version) < 0:
+                    raise ResolveError(f"{r.module}: resolved {chosen}, below the required {r.version}")
+        orphans = sorted(n for n, m in self.modules.items() if m.hard() and n not in reached)
+        if orphans:
+            raise ResolveError(f"resolved but not reachable from the root: {orphans}")
+
     def visit(self, name):
         node = self.modules[name]
         if name != ROOT and not node.hard():
             self.remove_outgoing(name)
             return
+        if name != ROOT and node.version is None:
+            return  # a versionless dependency; the constraint that versions it will queue this again
         state = (node.version, self.node_excludes(name))
         if node.expanded != state:
             self.remove_outgoing(name)
@@ -187,10 +223,10 @@ class Graph:
         strict = {e.request.version for e in edges if e.request.strictly}
         best = None
         for version in versions:
-            if best is None or compare_versions(version, best) > 0:
+            if best is None or conflict_order(version, best) > 0:
                 best = version
         if strict:
-            if len(strict) > 1 or compare_versions(best, max(strict)) > 0:
+            if len(strict) > 1 or conflict_order(best, max(strict)) > 0:
                 raise ResolveError(f"{node.name}: strict version {sorted(strict)} conflicts with {sorted(set(versions))}")
             best = next(iter(strict))
         if best != node.version:
@@ -208,6 +244,10 @@ class Graph:
                 target.deferred = None
             if edge in target.pending:
                 target.pending.remove(edge)
+                if target.deferred and not target.pending:
+                    # The constraints it was waiting for are gone, so nothing else would attach it.
+                    held, target.deferred = target.deferred, None
+                    self.attach(held)
             if edge in target.incoming:
                 target.incoming.remove(edge)
                 if not target.hard():
