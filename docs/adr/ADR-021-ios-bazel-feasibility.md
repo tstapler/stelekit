@@ -1,10 +1,46 @@
-# ADR-021: iOS (Kotlin/Native) under Bazel: do not migrate yet; run a bounded spike
+# ADR-021: iOS (Kotlin/Native) under Bazel
 
 **Date**: 2026-12-09
-**Status**: Proposed (research only, no build changes)
+**Status**: Accepted with results (2026-12-11). The owner chose full Bazel builds, so option D was built without option A first; it supersedes the recommendation below.
 **Context**: bazel-full-ci-migration, remaining Gradle-only items
 
 Evidence labels: **VERIFIED** = opened or ran it (source cited). **INFERRED** = reasoned from verified facts. **UNVERIFIED** = needs the spike.
+
+## Results (2026-12-11)
+
+`//kmp/ios` builds the iOS simulator (arm64) target with option D, `kitterion/rules_kotlin_native` pinned by commit and sha256, and `.github/workflows/ci-ios.yml` runs it instead of the Gradle JVM compile.
+
+| Stage | Target | Result |
+|---|---|---|
+| Swift shims and cinterop | `//kmp/ios:PingShim_cinterop`, `:FoundationModelsShim_cinterop` | Passes (VERIFIED, [run 48768512282](https://github.com/tstapler/stelekit/actions/runs/48768512282)) |
+| `commonMain` + `iosMain` klib | `//kmp/ios:kmp_klib` | Passes (VERIFIED, same run) |
+| Static framework link | `//kmp/ios:kmp_framework` | Passes in 34 min on a cold cache (VERIFIED, same run). That run then failed in the job's own output check (`bazel info` could not resolve the `--platforms` repo name), fixed afterwards. |
+
+Dependency klibs are pinned in `third_party/kmp_klibs/ios_simulator_arm64.lock.json`, written by `resolve_lock.py` from `ios_simulator_arm64.deps.json`. Its first version came from a Gradle task, and the resolver reproduced it byte for byte.
+
+What it took:
+
+| Failure | Fix |
+|---|---|
+| `Error in fail: This rule has been removed from Bazel` in `nlohmann_json`, a `rules_swift` dependency | override to `3.12.0.bcr.1` |
+| cinterop: `It seems that library is using clang modules` | `-fmodules` |
+| cinterop with `-fmodules`: intermittent `NullPointerException` | a module cache per action (it stopped; the cause is INFERRED) |
+| `NoClassDefFoundError: com/intellij/psi/PsiElement` | the embeddable Compose and serialization plugins |
+| `OutOfMemoryError: Java heap space` linking with 5 GB on the 7 GB arm64 runner ([run 48764390235](https://github.com/tstapler/stelekit/actions/runs/48764390235)) | `macos-26-intel` (14 GB) with a 10 GB heap |
+
+`iosMain` had never been compiled, so it also needed API fixes and missing `actual` declarations. Several of those are stubs.
+
+### Not covered
+
+- Nothing runs: no simulator tests, and `iosApp` is not built against the framework. A green job means the code compiles and links.
+- Only `iosSimulatorArm64`; `iosArm64` (device) and `iosX64` are not built. The framework is static, and was not compared with a Gradle build.
+- Compose resource files are not packaged into the framework (INFERRED from the targets: only the generated accessor sources are inputs).
+- Stubs: `GitManager` returns not supported; `PlatformFileOpener` and `PlatformBottomBar` do nothing; `ResourceLoader` returns null.
+- The database directory reported as `"."` is not where `NativeSqliteDriver` stores databases, so changing a graph's path would not move its database (INFERRED from the code).
+- The Keychain store ignores the `SecItemAdd` status.
+- The three Gradle-only benchmark files (`kmp/modules_manifest.bzl`) are no longer compiled on pull requests.
+
+The sections below are the research as written on 2026-12-09, before any iOS build.
 
 ## Context
 
