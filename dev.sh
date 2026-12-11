@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run the desktop app from source against scratch data. With ibazel on PATH it rebuilds and restarts on every save.
-# Every run records a JFR profile in kmp/build/profiles; scripts/convert-jfr.sh runs on exit, Ctrl+C included.
+# Every start records a JFR profile in kmp/build/profiles; scripts/convert-jfr.sh converts the newest on exit.
 # Extra arguments go to the app, e.g. ./dev.sh --jvm_flag=-Dskiko.fps.enabled=true
 set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -30,7 +30,8 @@ else
 fi
 profiles="$root/kmp/build/profiles"
 mkdir -p "$profiles"
-jfr="$profiles/run-$(date +%Y-%m-%d_%H-%M-%S).jfr"
+# %t is the JVM start time, so an ibazel restart does not overwrite the previous recording.
+jfr="$profiles/run-%t.jfr"
 # disk=true writes chunks continuously, so the data survives SIGKILL.
 flags=("--jvm_flag=-XX:StartFlightRecording=filename=$jfr,settings=profile,disk=true,dumponexit=true")
 for lib in /home/linuxbrew/.linuxbrew/lib/libasyncProfiler.so /usr/local/lib/libasyncProfiler.so \
@@ -43,13 +44,15 @@ for lib in /home/linuxbrew/.linuxbrew/lib/libasyncProfiler.so /usr/local/lib/lib
   fi
 done
 
-trap : INT # Ctrl+C stops the app; the script goes on to convert the profile.
-status=0
-"$runner" run //kmp:desktop_app -- \
+# The runner is exec'd so signals reach it directly; this watcher converts the profile once it is gone.
+(
+  trap '' INT HUP
+  while kill -0 $$ 2>/dev/null; do sleep 1; done
+  scripts/convert-jfr.sh
+) &
+exec "$runner" run //kmp:desktop_app -- \
   "${flags[@]}" \
   "--jvm_flag=-Dstelekit.devDataDir=$data" \
   "--jvm_flag=-Dstelekit.devGraphPath=$graph" \
   "--jvm_flag=-Dapp.version=$(cat version.txt)" \
-  "$@" || status=$?
-scripts/convert-jfr.sh || true
-exit "$status"
+  "$@"

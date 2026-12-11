@@ -161,8 +161,14 @@ sh_test(
     name = "jvm_benchmark_list_test",
     size = "small",
     srcs = ["jmh-list-test.sh"],
-    args = ["$(rootpath //kmp/src/jvmMain/kotlin:jvm_benchmark)"],
-    data = ["//kmp/src/jvmMain/kotlin:jvm_benchmark"],
+    args = [
+        "$(rootpath //kmp/src/jvmMain/kotlin:jvm_benchmark)",
+        "$(rootpaths //kmp/src/jvmMain/kotlin:jmh_srcs)",
+    ],
+    data = [
+        "//kmp/src/jvmMain/kotlin:jmh_srcs",
+        "//kmp/src/jvmMain/kotlin:jvm_benchmark",
+    ],
 )
 
 # Library stats for a graph: bazel run //kmp:graph_stats -- /abs/path/to/graph
@@ -382,7 +388,7 @@ kt_wasm_web_bundle(
 exports_files(["config/detekt/detekt.yml"], visibility = ["//buildSrc:__pkg__"])
 
 # ── Detekt linting (ADR-008) ──────────────────────────────────────────────────
-# Lint: bazel test //kmp:detekt      Rewrite the baseline: bazel run //kmp:detekt_baseline
+# Lint: bazel test //kmp:detekt      Rewrite the baseline (from the repo root): bazel run //kmp:detekt_baseline
 # "output was not created" means detekt itself crashed (e.g. bad config).
 _DETEKT_SRCS = [
     "//kmp/src/androidMain/kotlin:detekt_srcs",

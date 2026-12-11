@@ -107,8 +107,8 @@ build --noshow_loading_progress
 # ── Compose recomposition report ─────────────────────────────────────────────
 # bazel build --config=recomposition //kmp:recomposition_report
 # Writes kmp-recomposition_report-{composables.txt,composables.csv,classes.txt,module.json} to
-# /tmp/stelekit-recomposition. They are not declared outputs, so the compile must run unsandboxed and uncached;
-# after deleting them, `bazel clean` before running it again.
+# /tmp/stelekit-recomposition. They are not declared outputs, so the compile must run unsandboxed and uncached.
+# An up-to-date build writes nothing: `rm -f bazel-bin/kmp/recomposition_report-kt.jar` first.
 build:recomposition --strategy=KotlinCompile=local
 build:recomposition --disk_cache= --noremote_accept_cached
 

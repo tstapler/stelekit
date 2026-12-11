@@ -84,6 +84,14 @@ kmp_umbrella_library(
 )
 
 # Desktop application binary
+# jvm_main_lib carries the Linux Skia natives; macOS/Windows add their own.
+_HOST_SKIKO = select({
+    ":macos_x64": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_macos_x64"],
+    "@platforms//os:macos": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_macos_arm64"],
+    "@platforms//os:windows": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_windows_x64"],
+    "//conditions:default": [],
+})
+
 kt_jvm_binary(
     name = "desktop_app",
     jvm_flags = [
@@ -94,7 +102,7 @@ kt_jvm_binary(
     ],
     main_class = "dev.stapler.stelekit.desktop.MainKt",
     visibility = ["//visibility:public"],
-    runtime_deps = [":jvm_main_lib"],
+    runtime_deps = [":jvm_main_lib"] + _HOST_SKIKO,
 )
 
 # Same entry point as desktop_app, as a java_binary so `desktop_app_fat_deploy.jar` (the single fat jar jpackage
@@ -103,13 +111,8 @@ java_binary(
     name = "desktop_app_fat",
     main_class = "dev.stapler.stelekit.desktop.MainKt",
     visibility = ["//kmp:__pkg__"],
-    # jvm_main_lib carries the Linux Skia natives; macOS/Windows packaging adds its own (package-desktop.sh drops the Linux ones).
-    runtime_deps = [":jvm_main_lib"] + select({
-        ":macos_x64": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_macos_x64"],
-        "@platforms//os:macos": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_macos_arm64"],
-        "@platforms//os:windows": ["@maven_desktop//:org_jetbrains_compose_desktop_desktop_jvm_windows_x64"],
-        "//conditions:default": [],
-    }),
+    # package-desktop.sh drops the Linux Skia natives from the macOS/Windows packages.
+    runtime_deps = [":jvm_main_lib"] + _HOST_SKIKO,
 )
 
 config_setting(
@@ -151,9 +154,15 @@ java_plugin(
     ],
 )
 
+filegroup(
+    name = "jmh_srcs",
+    srcs = glob(["dev/stapler/stelekit/benchmarks/*.kt"]),
+    visibility = ["//kmp:__pkg__"],
+)
+
 kt_jvm_library(
     name = "jmh_benchmarks",
-    srcs = glob(["dev/stapler/stelekit/benchmarks/*.kt"]),
+    srcs = [":jmh_srcs"],
     associates = [":jvm_main_lib"] + kmp_module_labels(),
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     plugins = [":jmh_processor"],
