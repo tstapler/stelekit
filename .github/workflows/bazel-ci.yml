@@ -447,7 +447,7 @@ jobs:
 
   # ── Incremental coverage over the changed lines (scripts/ci/bazel-diff-coverage.py) ─────────────────────
   # One job per test tier, then the gate. A core-file change selects nearly every test and nothing is cached
-  # for it (the change invalidates exactly the selected tests). Cold: JVM ~19 min, Android ~30 min at --jobs=2.
+  # for it (the change invalidates exactly the selected tests). Worst case seen: JVM 25 min, Android 21 min.
   bazel-coverage-tests:
     name: Bazel coverage tests
     needs: changes
