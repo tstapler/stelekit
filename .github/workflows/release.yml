@@ -370,6 +370,7 @@ jobs:
     runs-on: macos-latest
     needs: [resolve-version]
     if: always() && needs.resolve-version.result == 'success'
+    timeout-minutes: 90
     permissions:
       contents: read
 
@@ -378,82 +379,37 @@ jobs:
 
       - uses: actions/setup-java@v6
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          java-version: "21"
+          distribution: "temurin"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
 
-      - name: Install Bazelisk
-        run: brew install bazelisk
+      - name: Package dmg (ad-hoc signed)
+        uses: nick-fields/retry@v4
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        with:
+          shell: bash
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: scripts/ci/package-desktop-release.sh "$VERSION" "$RUNNER_TEMP/release-macos"
 
-      - name: Generate icon.icns
-        run: |
-          bazel build //kmp/src/jvmMain/resources/icons:icon_icns
-          cp bazel-bin/kmp/src/jvmMain/resources/icons/icon.icns \
-             kmp/src/jvmMain/resources/icons/icon.icns
-
-      - name: Package desktop distributable
-        run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :kmp:createDistributable --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
-
-      - name: Ad-hoc codesign app bundle
-        run: |
-          APP=$(find kmp/build/compose/binaries/main/app -name "*.app" -maxdepth 1 | head -1)
-          codesign --sign - --force --deep "$APP"
-
-      - name: Package DMG
-        run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :kmp:packageDmg --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
-
-      - name: Rename distributable with version
-        run: |
-          DIST=$(find kmp/build/compose/binaries/main -type f -name "*.dmg" | head -1)
-          mv "$DIST" "kmp/build/compose/binaries/main/SteleKit-${{ needs.resolve-version.outputs.version }}-macos.dmg"
-
-      - name: Smoke-test DMG startup
-        run: |
-          DMG=$(find kmp/build/compose/binaries/main -name "*-macos.dmg" | head -1)
-          hdiutil attach "$DMG" -mountpoint /tmp/stelekit-smoke -nobrowse -quiet
-          sudo xattr -rd com.apple.quarantine /tmp/stelekit-smoke/stelekit.app 2>/dev/null || true
-
-          /tmp/stelekit-smoke/stelekit.app/Contents/MacOS/stelekit >/tmp/stelekit-smoke.log 2>&1 &
-          APP_PID=$!
-
-          sleep 2
-          TIMEOUT=30
-          ELAPSED=2
-          PASSED=false
-          while [ $ELAPSED -lt $TIMEOUT ]; do
-            if kill -0 $APP_PID 2>/dev/null; then
-              PASSED=true
-              break
-            fi
-            sleep 2
-            ELAPSED=$((ELAPSED + 2))
-          done
-
-          if [ "$PASSED" = "true" ]; then
-            echo "Smoke test passed — app still running after ${ELAPSED}s"
-            kill $APP_PID 2>/dev/null || true
-          else
-            wait $APP_PID; EXIT_CODE=$?
-            echo "Smoke test FAILED — app exited within ${TIMEOUT}s (code $EXIT_CODE)"
-            cat /tmp/stelekit-smoke.log || true
-            hdiutil detach /tmp/stelekit-smoke -quiet || true
-            exit 1
-          fi
-          hdiutil detach /tmp/stelekit-smoke -quiet || true
+      - name: Smoke-test the dmg
+        run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-macos/*.dmg
 
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-macos
-          path: kmp/build/compose/binaries/main/SteleKit-*.dmg
+          path: ${{ runner.temp }}/release-macos/SteleKit-*.dmg
+          if-no-files-found: error
           retention-days: 30
 
   # ── Desktop: Windows ───────────────────────────────────────────────────────
@@ -462,69 +418,57 @@ jobs:
     runs-on: windows-latest
     needs: [resolve-version]
     if: always() && needs.resolve-version.result == 'success'
+    timeout-minutes: 90
     permissions:
       contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      BAZELISK_SKIP_WRAPPER: "true"  # tools/bazel is a shell script that bazelisk cannot exec on Windows
 
     steps:
       - uses: actions/checkout@v7
 
       - uses: actions/setup-java@v6
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          java-version: "21"
+          distribution: "temurin"
 
-      - uses: gradle/actions/setup-gradle@v6
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
 
-      - name: Package desktop distributable
-        shell: bash
+      # The Android profgen repository rule shells out to `unzip`; Git for Windows ships one.
+      - name: Put Git's unzip on PATH
         run: |
-          APP_VERSION="${{ needs.resolve-version.outputs.version }}"
-          ./gradlew :kmp:packageDistributionForCurrentOS :kmp:createDistributable --no-daemon --build-cache \
-            -PappVersion="${APP_VERSION#v}"
+          test -x /usr/bin/unzip
+          cygpath -w /usr/bin >> "$GITHUB_PATH"
 
-      - name: Smoke-test app startup
-        shell: pwsh
-        run: |
-          $exe = Get-ChildItem -Recurse "kmp\build\compose\binaries\main\app" -Filter "stelekit.exe" | Select-Object -First 1
-          if (-not $exe) { Write-Error "stelekit.exe not found"; exit 1 }
+      - name: Package msi
+        uses: nick-fields/retry@v4
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        with:
+          shell: bash
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: scripts/ci/package-desktop-release.sh "$VERSION" "$RUNNER_TEMP/release-windows"
 
-          $proc = Start-Process -FilePath $exe.FullName -RedirectStandardError "$env:TEMP\stelekit-smoke.log" -PassThru
-          Start-Sleep 2
-          $timeout = 30
-          $elapsed = 2
-          $passed = $false
-          while ($elapsed -lt $timeout) {
-            if (-not $proc.HasExited) {
-              $passed = $true
-              break
-            }
-            Start-Sleep 2
-            $elapsed += 2
-          }
-
-          if ($passed) {
-            Write-Host "Smoke test passed — app still running after ${elapsed}s"
-            Stop-Process -Id $proc.Id -Force
-          } else {
-            Write-Host "Smoke test FAILED — app exited within ${timeout}s (code $($proc.ExitCode))"
-            Get-Content "$env:TEMP\stelekit-smoke.log" -ErrorAction SilentlyContinue
-            exit 1
-          }
-
-      - name: Rename distributable with version
-        shell: bash
-        run: |
-          # Exclude the createDistributable app/ tree; only rename the installer produced by packageDistributionForCurrentOS
-          DIST=$(find kmp/build/compose/binaries/main -type f \( -name "*.msi" -o -name "*.exe" \) ! -path "*/app/*" | head -1)
-          EXT="${DIST##*.}"
-          mv "$DIST" "kmp/build/compose/binaries/main/SteleKit-${{ needs.resolve-version.outputs.version }}-windows.$EXT"
+      - name: Install the msi and smoke-test
+        run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-windows/*.msi
 
       - uses: actions/upload-artifact@v7
         with:
           name: desktop-windows
-          path: kmp/build/compose/binaries/main/SteleKit-*
+          path: ${{ runner.temp }}/release-windows/SteleKit-*.msi
+          if-no-files-found: error
           retention-days: 30
 
   # ── Create GitHub Release ──────────────────────────────────────────────────

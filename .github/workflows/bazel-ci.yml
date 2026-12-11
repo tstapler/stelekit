@@ -71,10 +71,12 @@ jobs:
       - name: Fetch appimagetool
         run: scripts/ci/fetch-appimagetool.sh "$HOME/.local/bin/appimagetool"
 
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
+      - name: Use the committed version
+        run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
+
       - name: Package deb, rpm and AppImage
         uses: nick-fields/retry@v4
-        env:
-          VERSION: v0.0.1
         with:
           timeout_minutes: 40
           max_attempts: 2
@@ -111,7 +113,7 @@ jobs:
           test -s opt/stelekit/lib/app/stelekit.cfg
           test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
 
-  # ── macOS dmg / Windows msi (candidate builds; release.yml still uses Gradle) ──
+  # ── macOS dmg / Windows msi (the same scripts release.yml runs) ─────────────
   bazel-desktop-package-macos:
     name: Bazel desktop dmg (macOS)
     needs: changes
@@ -137,29 +139,21 @@ jobs:
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - name: Build fat jar and icon
-        run: bazel build //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar //kmp/src/jvmMain/resources/icons:icon_icns
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
+      - name: Use the committed version
+        run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
 
       - name: Package dmg (ad-hoc signed)
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/release-macos"
-          kmp/package-desktop.sh --type dmg --out "$out" --version v0.0.1 --commit "$(git rev-parse --short=8 HEAD)" \
-            --jar "$PWD/bazel-bin/kmp/src/jvmMain/kotlin/desktop_app_fat_deploy.jar" \
-            --icon-icns "$PWD/bazel-bin/kmp/src/jvmMain/resources/icons/icon.icns" --icon unused
-          mv "$out"/*.dmg "$out/SteleKit-v0.0.1-macos.dmg"
-          ls -l "$out"
+        uses: nick-fields/retry@v4
+        with:
+          shell: bash
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: scripts/ci/package-desktop-release.sh "$VERSION" "$RUNNER_TEMP/release-macos"
 
-      - name: Smoke-test DMG
-        run: |
-          set -euo pipefail
-          mnt=/tmp/stelekit-smoke
-          hdiutil attach "$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg" -mountpoint "$mnt" -nobrowse -quiet
-          # The comparison step cannot attach this image again while it is still mounted here.
-          detach() { for _ in 1 2 3 4 5; do hdiutil detach "$mnt" -quiet && return; sleep 3; done; hdiutil detach "$mnt" -force; }
-          trap detach EXIT
-          test "$(plutil -extract NSSupportsAutomaticGraphicsSwitching raw "$mnt/stelekit.app/Contents/Info.plist")" = true
-          scripts/ci/smoke-desktop-app.sh "$mnt/stelekit.app/Contents/MacOS/stelekit"
+      - name: Smoke-test the dmg
+        run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-macos/*.dmg
 
       - name: Compare contents with the latest release dmg
         env:
@@ -185,7 +179,7 @@ jobs:
           [ -n "$tag" ] || { echo "::error::no recent release has a macos.dmg asset"; exit 1; }
           gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*macos.dmg' -O release.dmg
           list release.dmg /tmp/m-rel release.txt
-          list "$RUNNER_TEMP/release-macos/SteleKit-v0.0.1-macos.dmg" /tmp/m-new candidate.txt
+          list "$RUNNER_TEMP/release-macos/SteleKit-$VERSION-macos.dmg" /tmp/m-new candidate.txt
           ls -l release.dmg "$RUNNER_TEMP"/release-macos/*.dmg
           echo "--- native libs, release vs candidate"
           grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' release.txt || true
@@ -237,29 +231,21 @@ jobs:
           test -x /usr/bin/unzip
           cygpath -w /usr/bin >> "$GITHUB_PATH"
 
-      - name: Build fat jar
-        run: bazel --output_user_root=C:/b build --verbose_failures --action_env=PATH --host_action_env=PATH //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
+      - name: Use the committed version
+        run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
 
       - name: Package msi
-        run: |
-          set -euo pipefail
-          out="$RUNNER_TEMP/release-windows"
-          mkdir -p "$out"
-          kmp/package-desktop.sh --type msi --out "$(cygpath -u "$out")" --version v0.0.1 --commit "$(git rev-parse --short=8 HEAD)" \
-            --jar "$PWD/bazel-bin/kmp/src/jvmMain/kotlin/desktop_app_fat_deploy.jar" \
-            --icon unused --icon-ico "$PWD/kmp/src/jvmMain/resources/icons/icon.ico"
-          mv "$out"/*.msi "$out/SteleKit-v0.0.1-windows.msi"
-          ls -l "$out"
+        uses: nick-fields/retry@v4
+        with:
+          shell: bash
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: scripts/ci/package-desktop-release.sh "$VERSION" "$RUNNER_TEMP/release-windows"
 
-      - name: Install msi
-        shell: pwsh
-        run: |
-          $msi = Get-ChildItem "$env:RUNNER_TEMP\release-windows" -Filter *.msi | Select-Object -First 1
-          $p = Start-Process msiexec -ArgumentList "/i `"$($msi.FullName)`" /qn /l*v $env:RUNNER_TEMP\msi.log" -Wait -PassThru
-          if ($p.ExitCode -ne 0) { Get-Content "$env:RUNNER_TEMP\msi.log" -Tail 40; exit 1 }
-
-      - name: Smoke-test installed app
-        run: scripts/ci/smoke-desktop-app.sh "/c/Program Files/stelekit/stelekit.exe"
+      - name: Install the msi and smoke-test
+        run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-windows/*.msi
 
       - name: Compare contents with the latest release msi
         env:
@@ -272,7 +258,7 @@ jobs:
             --jq 'map(select((.draft or .prerelease | not) and any(.assets[]; .name | endswith("windows.msi"))))[0].tag_name // empty')
           [ -n "$tag" ] || { echo "::error::no recent release has a windows.msi asset"; exit 1; }
           gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*windows.msi' -O release.msi
-          cand="$RUNNER_TEMP/release-windows/SteleKit-v0.0.1-windows.msi"
+          cand="$RUNNER_TEMP/release-windows/SteleKit-$VERSION-windows.msi"
           for f in release candidate; do
             src=release.msi; [ $f = candidate ] && src=$cand
             msiexec //a "$(cygpath -w "$(realpath "$src")")" //qn TARGETDIR="$(cygpath -w "$cmp/$f")"
