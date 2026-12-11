@@ -51,7 +51,8 @@ concurrency:
 jobs:
   ios-framework:
     name: iOS Framework Link Check
-    runs-on: macos-latest
+    # The framework link needs more than the 7 GB of the arm64 runner; this one has 14 GB.
+    runs-on: macos-26-intel
     timeout-minutes: 90
 
     steps:
