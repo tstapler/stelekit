@@ -6,8 +6,8 @@
 # Usage: scripts/ci/coverage-run.sh [outdir]      (default: coverage-baseline-out)
 # Env:   TIER_TIMEOUT (default 90m), SAMPLE_SECS (default 5), BAZEL_FLAGS, BAZEL_ANDROID_FLAGS
 #
-# Test failures do not stop the run: the report is still produced and the exit code recorded in
-# runtime.json. A tier that produces no report fails the script.
+# A failing tier does not stop the run: both tiers and the totals are still written. The script then
+# exits nonzero, because some targets (:common_tests) run nowhere else.
 set -uo pipefail
 
 repo_root=$(git rev-parse --show-toplevel)
@@ -48,8 +48,12 @@ measure() { # tier command...
     now=$(date +%s)
     record "$tier" "$((now - start))" "$peak" "$code" "$*"
     echo "coverage-run: $tier exit=$code seconds=$((now - start)) peak_rss_mb=$peak" >&2
-    [ "$code" -eq 0 ] || echo "::warning::coverage-run: $tier exited $code; see the log for failing tests"
+    if [ "$code" -ne 0 ]; then
+        echo "::error::coverage-run: $tier exited $code (3 = failing tests); see the log"
+        broken=1
+    fi
 }
+broken=0
 
 cov=(timeout "$tier_timeout" scripts/ci/bazel-diff-coverage.py --baseline --out "$out" --tier)
 
@@ -92,3 +96,5 @@ print(json.dumps(totals, indent=2))
 if missing:
     sys.exit("coverage-run: missing report(s): " + ", ".join(missing))
 PY
+totals_code=$?
+[ "$totals_code" -eq 0 ] && [ "$broken" -eq 0 ]

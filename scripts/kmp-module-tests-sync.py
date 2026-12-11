@@ -228,21 +228,33 @@ ANDROID_UNSUPPORTED = {
 }
 
 
-def common_test_classes():
-    """Every concrete commonTest class with an @Test of its own or inherited from a commonTest base."""
-    found = {}  # fq name -> (is concrete, declares @Test, supertype text)
-    for f in sorted(glob.glob("kmp/src/commonTest/kotlin/**/*.kt", recursive=True)):
-        src = COMMENT.sub("", open(f, encoding="utf-8").read())
+# Strings are matched so that a "image/*" literal does not open a comment that swallows the code after it.
+STRING_OR_COMMENT = re.compile(r'(\"\"\"[\s\S]*?\"\"\"|"(?:\\.|[^"\\\n])*"|\'(?:\\.|[^\'\\\n])+\')|/\*[\s\S]*?\*/|//[^\n]*')
+CLASS_HEAD = re.compile(r"^(?:@[\w.]+(?:\([^)\n]*\))?\s+)*((?:(?:internal|public|open|private|abstract|final|data|sealed)\s+)*)class\s+(\w+)",
+                        re.M)
+
+
+def common_test_classes(root="kmp/src/commonTest/kotlin/"):
+    """Every concrete top-level commonTest class with an @Test of its own or inherited from a commonTest base."""
+    found = {}  # fq name -> (is concrete, declares @Test, text before the body)
+    for f in sorted(glob.glob(root + "**/*.kt", recursive=True)):
+        src = STRING_OR_COMMENT.sub(lambda m: '""' if m.group(1) else " ", open(f, encoding="utf-8").read())
         pkg = re.search(r"^package ([\w.]+)", src, re.M).group(1)
-        heads = list(re.finditer(r"^((?:(?:internal|public|open|private|abstract|final)\s+)*)class\s+(\w+)", src, re.M))
+        heads = list(CLASS_HEAD.finditer(src))
         for i, h in enumerate(heads):
             body = src[h.end(): heads[i + 1].start() if i + 1 < len(heads) else len(src)]
-            concrete = "abstract" not in h.group(1) and "private" not in h.group(1)
+            concrete = not {"abstract", "private", "sealed"} & set(h.group(1).split())
             found[pkg + "." + h.group(2)] = (concrete, bool(re.search(r"@(?:[\w.]+\.)?Test\b", body)),
                                              body.split("{", 1)[0])
     tested = {n.rsplit(".", 1)[1] for n, v in found.items() if v[1]}
-    return sorted(n for n, (concrete, own, head) in found.items()
-                  if concrete and (own or any(re.search(r":.*\b%s\b\s*\(" % b, head, re.S) for b in tested)))
+    while True:  # a base may itself only inherit its tests
+        more = {n for n, (_, _, head) in found.items()
+                if n.rsplit(".", 1)[1] not in tested
+                and any(re.search(r":.*\b%s\b\s*[(<]" % b, head, re.S) for b in tested)}
+        if not more:
+            break
+        tested |= {n.rsplit(".", 1)[1] for n in more}
+    return sorted(n for n, v in found.items() if v[0] and n.rsplit(".", 1)[1] in tested)
 
 
 def suite_members():

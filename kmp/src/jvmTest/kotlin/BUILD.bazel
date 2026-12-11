@@ -83,6 +83,7 @@ kt_jvm_test(
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     # Source-scanning audit tests walk up from the working directory (the runfiles root) to find these paths.
     data = [
+        "//kmp:sqldelight_schema_source",
         "//kmp/src/commonMain/kotlin:source_audit_sources",
         "//kmp/src/wasmJsMain/kotlin:git_sources",
         "//site/src/content/docs/user:user_docs",
@@ -107,6 +108,8 @@ kt_jvm_test(
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         # Software rendering for CI (no GPU required)
         "-Djava.awt.headless=false",
+        # QueryPlanAuditTest's coverage check returns early (passes) without it.
+        "-Dstelekit.sq.file=$(rootpath //kmp:sqldelight_schema_source)",
     ],
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     plugins = [
