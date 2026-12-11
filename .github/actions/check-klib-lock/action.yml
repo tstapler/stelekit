@@ -1,0 +1,46 @@
+name: Check the wasm library lock
+description: >
+  Runs scripts/ci/check-klib-lock.sh (Gradle), unless these exact inputs have already passed it. Keyed
+  on content, so a merge or a skipped run can never leave an unverified lock marked good.
+
+inputs:
+  gradle-cache-encryption-key:
+    description: Passed to setup-gradle.
+    required: false
+
+runs:
+  using: composite
+  steps:
+    - id: passed
+      uses: actions/cache/restore@v6
+      with:
+        path: .klib-lock-passed
+        key: klib-lock-passed-${{ hashFiles('**/*.gradle.kts', 'gradle.properties', 'gradle/**', 'buildSrc/src/**', 'kotlin-js-store/**', 'third_party/kmp_klibs/**', 'third_party/web_bundler/package.json', 'scripts/ci/check-klib-lock.sh') }}
+        lookup-only: true
+
+    - uses: actions/setup-java@v6
+      if: steps.passed.outputs.cache-hit != 'true'
+      with:
+        java-version: '21'
+        distribution: 'temurin'
+
+    - uses: tstapler/gha-actions/gradle-ci-memory@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
+      if: steps.passed.outputs.cache-hit != 'true'
+
+    - uses: gradle/actions/setup-gradle@v6
+      if: steps.passed.outputs.cache-hit != 'true'
+      with:
+        cache-encryption-key: ${{ inputs.gradle-cache-encryption-key }}
+
+    - name: Check the wasm library lock
+      if: steps.passed.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        scripts/ci/check-klib-lock.sh --no-daemon --build-cache
+        touch .klib-lock-passed
+
+    - uses: actions/cache/save@v6
+      if: steps.passed.outputs.cache-hit != 'true'
+      with:
+        path: .klib-lock-passed
+        key: ${{ steps.passed.outputs.cache-primary-key }}

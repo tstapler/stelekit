@@ -6,6 +6,16 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/../.."
 
+# The generators must be the versions the Gradle (iOS) build uses.
+plugin_version() { sed -n "s/.*id(\"$1\") version \"\([^\"]*\)\".*/\1/p" settings.gradle.kts; }
+sqldelight=$(plugin_version app.cash.sqldelight)
+compose=$(plugin_version org.jetbrains.compose)
+if ! grep -qF "\"app.cash.sqldelight:core:$sqldelight\"" MODULE.bazel ||
+  ! grep -qF "\"compose-gradle-plugin\", \"$compose\"" MODULE.bazel; then
+  echo "codegen_maven in MODULE.bazel must use SQLDelight $sqldelight and Compose $compose (settings.gradle.kts)."
+  exit 1
+fi
+
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
 bazel run "$@" //tools/codegen:generate -- "$PWD" "$out"

@@ -67,8 +67,8 @@ jobs:
             echo "kmp=false" >> "$GITHUB_OUTPUT"
           fi
 
-  # The Bazel web build compiles committed copies of generated sources; a stale one must not deploy.
-  # The Gradle-resolved wasm library lock is checked by ci.yml when dependencies change.
+  # The Bazel web build compiles committed copies of generated sources and the wasm library lock; a
+  # stale one must not deploy. Gradle runs only if this exact lock has not passed before.
   check-generated:
     runs-on: ubuntu-24.04
     needs: check-changes
@@ -87,6 +87,9 @@ jobs:
           external-cache: true
           cache-save: false
       - run: scripts/ci/check-generated-sources.sh
+      - uses: ./.github/actions/check-klib-lock
+        with:
+          gradle-cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   build-demo:
     # The image bazel-ci.yml's bazel-web job builds and tests the web app on.

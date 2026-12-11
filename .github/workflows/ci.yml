@@ -155,7 +155,7 @@ jobs:
 
   # ── Checked-in generated sources staleness check ─────────────────────────
   # The Bazel builds compile committed copies: generated code (checked with Bazel) and the wasm
-  # library lock (resolved by Gradle, so checked only when something that decides it changed).
+  # library lock (resolved by Gradle).
   sqldelight-sync:
     name: Generated sources
     needs: changes
@@ -165,8 +165,6 @@ jobs:
 
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0  # merge-base diff for the klib lock inputs
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
@@ -180,30 +178,10 @@ jobs:
       - name: Check committed generated sources
         run: scripts/ci/check-generated-sources.sh
 
-      - id: klib
-        name: Did the wasm library lock's inputs change?
+      - uses: ./.github/actions/check-klib-lock
         if: ${{ !cancelled() }}
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: scripts/ci/check-klib-lock.sh --needed "$BASE_SHA" | tee -a "$GITHUB_OUTPUT"
-
-      - uses: actions/setup-java@v6
-        if: ${{ !cancelled() && steps.klib.outputs.needed == 'true' }}
         with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: tstapler/gha-actions/gradle-ci-memory@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
-        if: ${{ !cancelled() && steps.klib.outputs.needed == 'true' }}
-
-      - uses: gradle/actions/setup-gradle@v6
-        if: ${{ !cancelled() && steps.klib.outputs.needed == 'true' }}
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Check the wasm library lock
-        if: ${{ !cancelled() && steps.klib.outputs.needed == 'true' }}
-        run: scripts/ci/check-klib-lock.sh --no-daemon --build-cache
+          gradle-cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   # Detekt and the Android build, unit and emulator tests run in bazel-ci.yml.
 

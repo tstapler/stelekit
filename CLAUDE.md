@@ -87,7 +87,7 @@ timeout 30m bazel build //kmp:android_app --config=android
 # the result. The CI job "Generated sources" and the website deploy run the same script.
 scripts/ci/check-generated-sources.sh
 # MANDATORY after changing dependencies: the wasm klib lock (third_party/kmp_klibs) is still resolved
-# by Gradle. CI runs this only when a Gradle build file or the lock changes.
+# by Gradle. CI and the site deploy run this only when a Gradle build file or the lock has changed.
 scripts/ci/check-klib-lock.sh
 ```
 
