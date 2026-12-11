@@ -38,7 +38,7 @@ private class DeleteTestSettings : Settings {
     override fun containsKey(key: String) = store.containsKey(key)
 }
 
-/** Deleting a sketch from the Sketches list: confirm first, cancel keeps it (Gradle-only Compose host test, see BUILD.bazel). */
+/** Deleting a sketch from the Sketches list: confirm first, cancel keeps it. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp")

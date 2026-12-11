@@ -15,7 +15,6 @@ import kotlin.test.assertTrue
 /**
  * Task 6.2.4a, requirements metric 2 (a) on Android: the same event script as the JVM test (`ArchitectureScenarioTest`) run
  * under Robolectric must produce the same scene as the golden, the same Clean and Sketchy draw lists and stay within 60 steps.
- * Gradle-only: it needs the commonTest `ArchitectureScenario` fixtures, which the Bazel android target does not carry.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])

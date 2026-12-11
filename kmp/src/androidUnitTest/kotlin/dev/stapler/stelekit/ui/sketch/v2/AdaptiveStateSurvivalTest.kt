@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.1.3 (UX-93): fold, unfold, rotation and recreation keep the selection, tool, tool lock, open tab, view, the
- * text being typed and the focused control. Robolectric; Gradle-only like the other Compose host tests.
+ * text being typed and the focused control. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

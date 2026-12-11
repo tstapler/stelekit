@@ -23,11 +23,9 @@ import kotlin.test.assertTrue
  * ## Test 1 — static schema sync (auto-derived, zero maintenance)
  *
  * Reads `SteleDatabase.sq` and extracts every `CREATE TABLE IF NOT EXISTS <name>`. Asserts
- * each name appears in a SQL statement inside [MigrationRunner.all]. Under Gradle the file is
- * located via the `stelekit.sq.file` system property injected by the `jvmTest` task; under
- * Bazel it's bundled as a classpath resource instead (see
- * `kmp/src/businessTest/kotlin/BUILD.bazel`'s `sqldatabase_schema_as_resource` target) since
- * Bazel has no equivalent Gradle-task-injected-property mechanism.
+ * each name appears in a SQL statement inside [MigrationRunner.all]. The file is bundled as a
+ * classpath resource (see `kmp/src/businessTest/kotlin/BUILD.bazel`'s
+ * `sqldatabase_schema_as_resource` target).
  *
  * **Would have caught the original bug**: `image_annotations` was in `.sq` with `IF NOT EXISTS`
  * but absent from `MigrationRunner.all` — this test would have FAILED.
@@ -44,10 +42,8 @@ import kotlin.test.assertTrue
  */
 class MigrationRunnerSchemaSyncTest {
 
-    /** Bazel path first (classpath resource), then the Gradle system property. */
     private val sqContent: String? by lazy {
         javaClass.classLoader.getResourceAsStream("SteleDatabase.sq")?.bufferedReader()?.readText()
-            ?: System.getProperty("stelekit.sq.file")?.let { File(it).readText() }
     }
 
     private lateinit var tempFile: File
@@ -263,6 +259,4 @@ class MigrationRunnerSchemaSyncTest {
 
 private const val SQ_CONTENT_NOT_FOUND_MESSAGE =
     "Could not locate SteleDatabase.sq: no 'SteleDatabase.sq' classpath resource " +
-        "(Bazel — check kmp/src/businessTest/kotlin/BUILD.bazel's " +
-        "sqldatabase_schema_as_resource target) and system property 'stelekit.sq.file' " +
-        "not set (Gradle — injected by the jvmTest task in kmp/build.gradle.kts)."
+        "(check kmp/src/businessTest/kotlin/BUILD.bazel's sqldatabase_schema_as_resource target)."

@@ -44,7 +44,7 @@ import kotlin.test.assertSame
 
 /**
  * Story 4.2.5: the v2 editor edits named dimensions and zones of a converted sheet with the v1 components, one model write
- * per commit. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * per commit. Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

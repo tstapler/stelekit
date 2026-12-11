@@ -203,8 +203,7 @@ maven.install(
     # com.jcraft:jsch is abandoned (unmaintained, no ED25519/ECDSA/OpenSSH key support) —
     # org.eclipse.jgit.ssh.jsch pulls it in transitively, but com.github.mwiede:jsch (a
     # maintained, drop-in-compatible fork, same com.jcraft.jsch package) is the intended
-    # sole jsch implementation on the classpath. Mirrors kmp/build.gradle.kts's
-    # `exclude(group = "com.jcraft", module = "jsch")` on the Gradle side.
+    # sole jsch implementation on the classpath. Excludes com.jcraft:jsch from the JGit dependency.
     # This hub is Android's (desktop uses maven_desktop). Root POMs and KMP metadata would otherwise
     # pull desktop builds, whose classes shadow the Android ones in the APK.
     excluded_artifacts = [
@@ -750,7 +749,7 @@ maven.install(
 use_repo(maven, "detekt_maven")
 
 # Generators behind //tools/codegen: the SQLDelight and Compose resource code the Gradle plugins run.
-# Keep versions equal to settings.gradle.kts. Repin: REPIN=1 bazel run @codegen_maven//:pin
+# Keep versions equal to the SQLDelight and Compose runtimes (scripts/ci/check-generated-sources.sh checks). Repin: REPIN=1 bazel run @codegen_maven//:pin
 maven.install(
     name = "codegen_maven",
     artifacts = [

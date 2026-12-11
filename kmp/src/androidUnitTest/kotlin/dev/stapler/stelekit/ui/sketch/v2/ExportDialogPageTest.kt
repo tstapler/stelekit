@@ -38,7 +38,7 @@ import kotlin.test.assertTrue
 /**
  * E7: the page section of the export dialog at phone width (360 dp wide; 1500 dp tall so the long dialog shows whole in one image). The tests assert the dialog's state (the fit check text, the
  * tiling choice, the remembered setup); captures are compared with the references in snapshots/images under Bazel.
- * Robolectric. Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
+ * Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

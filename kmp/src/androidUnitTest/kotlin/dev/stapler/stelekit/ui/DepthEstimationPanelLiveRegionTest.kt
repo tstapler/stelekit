@@ -1,7 +1,7 @@
 // Copyright (c) 2026 Tyler Stapler
 // SPDX-License-Identifier: Elastic-2.0
 
-// jvmTest-reason: n/a (androidUnitTest, Robolectric); Gradle-only, not registered in AllAndroidUnitTests.
+// jvmTest-reason: n/a (androidUnitTest, Robolectric)
 package dev.stapler.stelekit.ui
 
 import androidx.compose.runtime.getValue

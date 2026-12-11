@@ -25,7 +25,7 @@ import kotlin.test.assertEquals
 
 /**
  * Story 4.1.4, Task 4.1.4b (UX-36): the "Solving..." indicator and its Cancel appear only once a solve is slow, as static text.
- * Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

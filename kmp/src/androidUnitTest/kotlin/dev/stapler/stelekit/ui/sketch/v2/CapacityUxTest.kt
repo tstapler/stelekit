@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 2.2.4, Task 2.2.4a/b (UX-73): the hard-cap message and its three actions, the constraint-cap and low-memory toasts.
- * Robolectric; Gradle-only like the other Compose host tests.
+ * Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-mdpi")

@@ -31,7 +31,6 @@ import kotlin.test.assertTrue
 /**
  * Tasks 6.2.6b and 6.2.6c (UX-78): the restore and delete-backups confirmations. Cancel is focused first, the loss is
  * stated before anything runs, and only the confirm button acts. Robolectric, so no display is needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w800dp-h800dp-mdpi")

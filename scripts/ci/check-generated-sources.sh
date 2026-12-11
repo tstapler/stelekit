@@ -17,13 +17,6 @@ if [ -z "$sqldelight" ] || [ -z "$compose" ] ||
   echo "codegen_maven in MODULE.bazel must use SQLDelight '$sqldelight' and Compose '$compose' (the runtime versions there)."
   exit 1
 fi
-# The remaining Gradle build applies these plugins too, until settings.gradle.kts is deleted.
-if [ -f settings.gradle.kts ] &&
-  { ! grep -qF "id(\"app.cash.sqldelight\") version \"$sqldelight\"" settings.gradle.kts ||
-    ! grep -qF "id(\"org.jetbrains.compose\") version \"$compose\"" settings.gradle.kts; }; then
-  echo "settings.gradle.kts must use SQLDelight '$sqldelight' and Compose '$compose'."
-  exit 1
-fi
 
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT

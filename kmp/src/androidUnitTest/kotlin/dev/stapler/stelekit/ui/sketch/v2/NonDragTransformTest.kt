@@ -39,7 +39,6 @@ import kotlin.test.assertTrue
 
 /**
  * Stories 3.6.3 and the pan pad (UX-40, UX-120, WCAG 2.5.7): every drag has a taps-only alternative. Robolectric;
- * Gradle-only like the other Compose host tests (see BUILD.bazel).
  */
 @OptIn(androidx.compose.ui.test.ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

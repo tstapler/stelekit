@@ -34,7 +34,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Story 4.5a: Maximize, raw-edit escape, Ctrl+Shift+Enter, the four-row flag matrix, one editor per block. Gradle-only (Compose host). */
+/** Story 4.5a: Maximize, raw-edit escape, Ctrl+Shift+Enter, the four-row flag matrix, one editor per block. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

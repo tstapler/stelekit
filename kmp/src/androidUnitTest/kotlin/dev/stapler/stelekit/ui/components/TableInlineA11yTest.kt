@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Story 4.5e, inline portion: cell actions, one polite announcement, focus return, strip traversal group. Gradle-only (Compose host). */
+/** Story 4.5e, inline portion: cell actions, one polite announcement, focus return, strip traversal group. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

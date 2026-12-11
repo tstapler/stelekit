@@ -8,30 +8,31 @@ SteleKit is a Kotlin Multiplatform (KMP) migration of Logseq — a Markdown-base
 
 ## Bazel Build Commands
 
-**Bazel is the canonical build system.** Use Bazel for all JVM/Desktop, Android, and Web
-work. Gradle is kept only for iOS (no Bazel KMP support yet) and benchmarks until those
-are migrated (Epic 7).
+**Bazel is the only build system** (there is no Gradle wrapper, `build.gradle.kts` or `settings.gradle.kts`).
+It builds JVM/Desktop, Android, Web and iOS. Dependency versions live in `MODULE.bazel` (JVM, Android,
+codegen), `third_party/kmp_klibs/*.deps.json` (wasmJs and iOS klibs) and `version.txt` (app version).
 
-| Gradle (legacy) | Bazel (canonical) |
-|--------|-------|
-| `./gradlew run` | `bazel run //kmp:desktop_app` |
-| `./gradlew jvmTest` | `bazel test //kmp:jvm_tests` |
-| `./gradlew allTests` | `bazel test //...` |
-| `./gradlew ciCheck` | `bazel test //... --config=ci` |
-| `./gradlew :androidApp:assembleRelease` | `bazel build //androidApp:android_app --config=android-release --define=app_version=X.Y.Z` (release.yml still builds with Gradle). `scripts/ci/check-apk-contents.sh <apk> --release` fails when permissions, components, assets or native libraries are missing; needs the SDK command-line tools for `profgen` |
-| `./gradlew installAndroid` | `bazel mobile-install //kmp:android_app --config=android` |
-| `./gradlew packageDistributionForCurrentOS` | Linux: `bazel run //kmp:package_desktop -- --type deb\|rpm\|app-image --version X.Y.Z --out /abs/dir` (release.yml uses `scripts/ci/package-linux-release.sh`); macOS and Windows are still Gradle |
-| `./gradlew testDebugUnitTest` | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |
-| `./gradlew :androidApp:connectedDebugAndroidTest` / `:kmp:connectedDebugAndroidTest` | `bazel test //androidApp:android_app_instrumented_tests --config=android-device` / `bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device` (one connected device or emulator with animations off; `--test_env=INSTRUMENT_CLASS=<fqcn>` limits the run; runner: `third_party/android_instrumented`) |
-| `./gradlew :androidApp:testDebugUnitTest` | `bazel test //androidApp:android_app_unit_tests --config=android` |
-| `./gradlew :androidApp:assembleDebug` | `bazel build //androidApp:android_app --config=android` (the real app: `androidApp/src/main`, version from `version.txt`, `--define=git_commit=<sha>`) |
-| `./gradlew wasmJsBrowserDistribution` | `bazel build //kmp:web_app` |
-| `./gradlew :kmp:jvmBenchmark` | `bazel run -c opt //kmp:jvm_benchmark -- [regex] [JMH flags]` |
-| `./gradlew :kmp:graphStats -PgraphPath=P` | `bazel run //kmp:graph_stats -- P` |
-| `./gradlew :kmp:runSync -Pargs=...` | `bazel run //kmp:run_sync -- --graph P` |
-| `-PrecompositionReport` | `bazel build --config=recomposition //kmp:recomposition_report` (output: `/tmp/stelekit-recomposition`) |
-| `./gradlew run` with JFR, `:kmp:convertLastProfile` | `./dev.sh`, `scripts/convert-jfr.sh` |
-| `./gradlew detektBaseline` | `bazel run //kmp:detekt_baseline` |
+| Task | Command |
+|------|---------|
+| Run desktop | `bazel run //kmp:desktop_app` (`./dev.sh` for scratch data and JFR) |
+| JVM tests | `bazel test //kmp:jvm_tests` |
+| All tests | `bazel test //...` |
+| CI gate | `bazel test //... --config=ci` |
+| Release APK | `bazel build //androidApp:android_app --config=android-release --define=app_version=X.Y.Z`, then `scripts/ci/sign-android-release.sh <in> <out>` with `ANDROID_KEYSTORE_PATH` etc. (release.yml). `scripts/ci/check-apk-contents.sh <apk> --release` fails when permissions, components, assets or native libraries are missing; needs the SDK command-line tools for `profgen` |
+| Install on a device | `bazel mobile-install //kmp:android_app --config=android` |
+| Desktop package | `bazel run //kmp:package_desktop -- --type deb\|rpm\|app-image --version X.Y.Z --out /abs/dir` (Linux; release.yml uses `scripts/ci/package-linux-release.sh` and `scripts/ci/package-desktop-release.sh`) |
+| Android unit tests | `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android` |
+| Android instrumented tests | `bazel test //androidApp:android_app_instrumented_tests --config=android-device` / `bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device` (one connected device or emulator with animations off; `--test_env=INSTRUMENT_CLASS=<fqcn>` limits the run) |
+| `androidApp` unit tests | `bazel test //androidApp:android_app_unit_tests --config=android` |
+| Debug APK | `bazel build //androidApp:android_app --config=android` (the real app: `androidApp/src/main`, version from `version.txt`, `--define=git_commit=<sha>`) |
+| Web bundle | `bazel build //kmp:web_app` |
+| JMH | `bazel run -c opt //kmp:jvm_benchmark -- [regex] [JMH flags]` |
+| Graph stats | `bazel run //kmp:graph_stats -- P` |
+| Run sync | `bazel run //kmp:run_sync -- --graph P` |
+| Recomposition report | `bazel build --config=recomposition //kmp:recomposition_report` (output: `/tmp/stelekit-recomposition`) |
+| JFR profile | `./dev.sh`, `scripts/convert-jfr.sh` |
+| Detekt baseline | `bazel run //kmp:detekt_baseline` |
+| iOS (macOS only) | `bazel build --config=ios-sim //kmp/ios:kmp_framework`; `iosApp` runs it from an Xcode phase (`iosApp/README.md`) |
 
 ```bash
 # Launch desktop app
@@ -97,12 +98,11 @@ timeout 30m bazel build //kmp:android_app --config=android
 #   DEMO_DIST=<dir> WASM_UNIT_GREP='<ClassName>' bunx playwright test tests/wasm-unit.spec.ts
 
 # MANDATORY after changing a .sq file, composeResources or demo-graph: Bazel compiles checked-in
-# copies (kmp/src/generated, DemoFileSystem.kt). //tools/codegen rewrites them without Gradle; commit
+# copies (kmp/src/generated, DemoFileSystem.kt). //tools/codegen rewrites them; commit
 # the result. The CI job "Generated sources" and the website deploy run the same script.
 scripts/ci/check-generated-sources.sh
 # MANDATORY after changing a web dependency: edit third_party/kmp_klibs/wasmjs.deps.json (the source
-# of truth for the Bazel wasm build), then regenerate the lock and commit both. While Gradle still
-# builds the web (`web_dist_gradle`, wasmJs tests), change kmp/build.gradle.kts too: nothing compares them.
+# of truth for the Bazel wasm build), then regenerate the lock and commit both.
 # For a dependency MODULE.bazel also pins, the check fails unless every pin there has the same
 # version, or the exact difference is recorded in `differs_from_module_bazel`.
 scripts/ci/check-klib-lock.sh --write
@@ -153,67 +153,37 @@ done
 pgrep -f '<output_base_hash>' | xargs -r kill -9
 ```
 
+### Dependency updates
+
+Dependabot covers only GitHub Actions (`.github/dependabot.yml`); everything else is updated by hand. Change the version in `MODULE.bazel` (Maven pins; one version per artifact across hubs), then repin the hub: `REPIN=1 bazel run @<hub>//:pin` (`@maven_desktop`, `@maven`, `@detekt_maven`, `@codegen_maven`, `@jmh_maven`, ...). For `bazel_dep` modules edit the version and run `bazel mod deps --lockfile_mode=update`. Klib versions (wasmJs, iOS): `third_party/kmp_klibs/*.deps.json`, then `scripts/ci/check-klib-lock.sh --write`. `scripts/ci/check-maven-pinned.sh` and the "Generated sources" job fail on drift.
+
 ### Two Maven hubs: `@maven` is Android's, `@maven_desktop` is every JVM target's
 
 In one hub, androidx root POMs put `-android` variants on the desktop classpath. A dependency used by both is declared in both `maven.install` blocks in `MODULE.bazel`; shared sources get a twin target (`*_jvm`/`*_android`, `stats`/`stats_android`). Repin with `REPIN=1 bazel run @maven_desktop//:pin` (or `@maven//:pin`). The Compose and serialization compiler plugins still come from `@maven`, so a Kotlin bump moves both hubs. `DesktopBundledResourcesTest` fails if Android classes return.
 
 ### Bazel JVM module split (W9 stage A)
 
-The JVM sources (`commonMain` + `jvmCommonMain` + `jvmMain`) are not one library any more: `kmp/modules_manifest.bzl` assigns **every file to exactly one module** (`core`, `fusion`, `model`, `platform`, `sched`, `persist`, `sketch_core`, `devices`, `ai`, `git`, `merge`, `asset`, `console`, `export`, `transfer`, `sketch_runtime`, `ui_found`, `ui_main`, `ui_sketch`, `ui_app`,  — 20 generated libraries — plus the prebuilt `stats`/`mermaid`, the umbrella's `app` layer and the `gradle_only` files nothing compiles) and lists each module's direct module deps. `//kmp/modules` builds one `kt_jvm_library` per module (each with its own `common_srcs` expect/actual pair and friend access to the modules below it); `//kmp/src/jvmMain/kotlin:jvm_main_lib` is an umbrella that compiles `app` and re-exports all modules, so `desktop_app` and the test libraries still depend on one label. Android is **not** split (`android_main` still compiles all of `commonMain`).
+The JVM sources (`commonMain` + `jvmCommonMain` + `jvmMain`) are not one library any more: `kmp/modules_manifest.bzl` assigns **every file to exactly one module** (`core`, `fusion`, `model`, `platform`, `sched`, `persist`, `sketch_core`, `devices`, `ai`, `git`, `merge`, `asset`, `console`, `export`, `transfer`, `sketch_runtime`, `ui_found`, `ui_main`, `ui_sketch`, `ui_app`,  — 20 generated libraries — plus the prebuilt `stats`/`mermaid`, and the umbrella's `app` layer) and lists each module's direct module deps. `//kmp/modules` builds one `kt_jvm_library` per module (each with its own `common_srcs` expect/actual pair and friend access to the modules below it); `//kmp/src/jvmMain/kotlin:jvm_main_lib` is an umbrella that compiles `app` and re-exports all modules, so `desktop_app` and the test libraries still depend on one label. Android is **not** split (`android_main` still compiles all of `commonMain`).
 
 - **New or moved source file:** run `scripts/kmp-modules-sync.py` (adds it to the module that owns its directory, drops deleted files) or edit the manifest by hand. `ModuleManifestGuardTest` fails if a file is in no module or two, if the module graph has a cycle, or if a file imports a declaration from a module outside its dependency closure. A new import that points "up" the DAG is a layering violation: extract a port or move the type down (see `project_plans/rules-kotlin-wasm-kmp/w9-module-split-analysis.md`), do not add a back edge.
 - **Test targets** that need `internal` access list `["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels()` (from `//kmp:modules.bzl`) in `associates`.
 - **Per-module test targets** (e.g. `//kmp/modules:transfer_tests`) depend on the module, not the umbrella, so an edit outside the module's closure leaves them cached. Business tests that reference one module chain live in `//kmp/modules:<module>_business_tests` (generated by `scripts/kmp-module-tests-sync.py`; `//kmp:business_tests` is a `test_suite` over them plus the umbrella-bound audits/wiring tests). jvmTest classes that need no display (no Compose UI test, AWT/Swing or window) and reference one module chain live in `//kmp/modules:<module>_jvm_tests` the same way (`//kmp:jvm_tests` is a `test_suite` over them, `mermaid_jvm_tests` and the umbrella-bound `jvm_tests`, which keeps the UI, desktop, audit and wiring tests). Those targets carry the `jvm_module_tests` tag; the business CI job filters them out because the JVM job runs them.
-- Gradle is unaffected: the manifest only describes Bazel targets, and no source file moved directories.
 
 ### Sketch CLI for agents (headless)
 
 `scripts/sketch-cli <build|render|validate|canonicalize|describe|from-excalidraw|to-excalidraw|place>` (Bazel `//kmp:sketch_cli`; sources `kmp/src/jvmMain/kotlin/dev/stapler/stelekit/cli/Sketch*.kt`, module `app`) lets an external agent read, render and author v2 sheets without the app. It reuses `SheetCodecV2`, `SvgExporter`, the Compose painter and `SidecarCodec`; format spec `docs/reference/sketch-format-v2.md`, JSON Schema `docs/reference/sketch-scene-v2.schema.json`, agent workflow `docs/agents/sketch-from-photo/SKILL.md`. When you add an element field or type to `SheetCodecV2`, update `SketchValidate`'s key table and the JSON Schema together (`SketchAgentCliTest` checks they agree) and the format doc.
 
-## Gradle Build & Run Commands
-
-**Always use `./gradlew`, never the system `gradle` command.** The wrapper pins Gradle 9.5.0; the system install is 9.3.1 and cannot share daemons with wrapper builds — using it silently doubles the daemon count and memory footprint.
+## Local checks
 
 ```bash
-# Run desktop app
-./gradlew run
-
-# Run all tests
-./gradlew allTests
-
-# Run JVM (desktop/shared) tests only
-./gradlew jvmTest
-
-# Run a single test class
-./gradlew jvmTest --tests "dev.stapler.stelekit.SomeTest"
-
-# Run Android tests
-./gradlew testDebugUnitTest
-
-# Build and install on connected Android device
-./gradlew installAndroid
-
-# Package desktop distributable
-./gradlew packageDistributionForCurrentOS
-
-# Run all CI checks locally (detekt + jvmTest + Android unit tests + assembleDebug)
-# Also compiles androidTest/ and WASM test sources to catch platform-specific type errors without a device.
-#
-# ciCheck's UI/screenshot tests (jvmTest) need a real X11 display. Never assume Wayland means no
-# display is needed, or that no display means Xvfb is needed but unavailable — a native Wayland
-# session has no X11 DISPLAY at all (XWayland doesn't start lazily), while an X11 session or a
-# Wayland session with XWayland already running both work directly. `scripts/jvm-display-check.sh`
-# checks which case this session is actually in and wraps with `xvfb-run --auto-servernum` only
-# when needed:
-scripts/jvm-display-check.sh -- ./gradlew ciCheck
-# If it reports no display and no Xvfb, either install Xvfb once (`sudo pacman -S xorg-server-xvfb`
-# on Arch/Manjaro) or run `./gradlew jvmTest --tests '*BusinessTest'` / `testDebugUnitTest`
-# (Robolectric — headless, no display needed) for signal in the meantime — see "Testing best
-# practices" below on when a Compose-behavior test belongs in androidUnitTest instead of jvmTest.
-# Run instrumented tests on a connected device/emulator (adb must see the device):
-./gradlew ciCheck -PciInstrumentedTests
-# README sync is not covered by ciCheck — run separately:
-# bash scripts/generate-readme.sh && git diff --exit-code README.md
+# jvm_tests' UI/screenshot tests need a real X11 display. Never assume Wayland means no display is
+# needed: a native Wayland session has no X11 DISPLAY at all (XWayland doesn't start lazily), while
+# an X11 session or a Wayland session with XWayland already running both work directly.
+# `scripts/jvm-display-check.sh` checks which case this session is in and wraps with
+# `xvfb-run --auto-servernum` only when needed:
+scripts/jvm-display-check.sh -- bazel test //kmp:jvm_tests \
+  --sandbox_add_mount_pair=/tmp/.X11-unix --test_env=DISPLAY --test_env=XAUTHORITY
+# README sync is not covered by `bazel test`: bash scripts/generate-readme.sh && git diff --exit-code README.md
 
 # wasmJs tests run in a real browser through Bazel: see //kmp:web_test_bundle above.
 
@@ -253,7 +223,7 @@ All shared code lives in `kmp/src/`:
 | `jvmMain` | Desktop entry point, file watching, JVM logging |
 | `androidMain` | Android entry point, driver factory |
 | `iosMain` | iOS driver |
-| `jsMain` | Web (enabled via `gradle.properties` `enableJs=true`) |
+| `wasmJsMain` | Web (Compose/Wasm), built by `//kmp:web_app` |
 | `jvmTest` / `commonTest` / `businessTest` | Tests |
 
 ## Architecture
@@ -577,10 +547,10 @@ profiling, SLO alerts). Test source sets:
 - `jvmTest` — JVM UI + integration tests (uses Roborazzi for screenshot tests; also runs
   everything in `businessTest`)
 - `androidUnitTest` — Android local unit tests (Robolectric)
-- `iosTest` — iOS-target tests
+- `iosTest` — iOS-target tests; not compiled or run under Bazel (no Kotlin/Native test rule, see `docs/adr/ADR-021-ios-bazel-feasibility.md`)
 - `wasmJsTest` — Web (WASM/JS) tests, only compiled when `-PenableJs=true`
 
-### Wiring and test-hygiene gates (businessTest, run under Gradle and Bazel)
+### Wiring and test-hygiene gates (businessTest, run under Bazel)
 
 - `WiringCompletenessTest`: every implementation of a seam interface (`WiringAudit.SEAMS`) must be constructed (`Name(`) in a composition root (`WiringRoots`), or be listed in `kmp/src/businessTest/resources/wiring-allowlist.txt`. **A PR that wires or deletes a listed class deletes its allowlist line** (a constructed class that is still listed fails as stale). Entries expire 90 days after their date, two renewals max; `scripts/ci/reachability-baseline.txt` is the separate name-based scan input (the reachability step of the `Quick checks` CI job) and shrinks in the same PR.
 - A new wired seam also adds a `wiring-catalog.txt` line (`Seam  EntryPointTest  effect:<label>`); the entry-point test drives `WiredAppFixture`/`DesktopWiredAppFixture` and calls `ObservableEffect.assert("<label>") { ... }` about runtime state.
@@ -591,12 +561,12 @@ profiling, SLO alerts). Test source sets:
 ### Testing best practices
 
 - **A Compose-behavior test (dialog gating, text/content assertions, click handlers) that doesn't
-  need true pixel rendering belongs in `androidUnitTest` (Robolectric, `./gradlew
-  testDebugUnitTest`), not `jvmTest`.** Robolectric runs headless — no X11 display, no Xvfb —
+  need true pixel rendering belongs in `androidUnitTest` (Robolectric, `bazel test
+  //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android`), not `jvmTest`.** Robolectric runs headless — no X11 display, no Xvfb —
   so these tests give real signal on any machine, including one with no display at all. Reserve
   `jvmTest` for what actually needs a real renderer: Roborazzi screenshot tests and
   desktop-platform-specific code. See `NewGraphFlowTest.kt` / `AddGraphAppOwnedTest.kt` for the
-  pattern. Always run `scripts/jvm-display-check.sh` (see the Bazel/Gradle command tables above)
+  pattern. Always run `scripts/jvm-display-check.sh` (see the command table above)
   before treating a `jvmTest` UI-test failure as real — check display availability, don't guess
   it from the session type.
 - **Test pure logic in `commonMain`/`commonTest`, not per-platform.** If a function doesn't
@@ -612,7 +582,7 @@ profiling, SLO alerts). Test source sets:
   to enumerate, not a replacement for readable baseline coverage.
 - **`kotest-assertions-core` and `kotest-property` are plain KMP libraries, not the Kotest Spec
   runner.** They're used from ordinary `kotlin.test`-annotated `@Test` functions (no
-  `StringSpec`/`FunSpec`, no Kotest Gradle plugin, no KSP) — this project deliberately did not
+  `StringSpec`/`FunSpec`, no Kotest plugin, no KSP) — this project deliberately did not
   adopt the Kotest test framework/runner because its wasmJs support is feature-limited
   (annotation-based config doesn't work there) and JUnit5 (`kotlin.test`) already covers every
   target this project builds for.
@@ -636,7 +606,7 @@ Reading Compose code is not seeing it. For any change under `ui/` (the sketch ed
   # images: kmp/src/androidUnitTest/snapshots/images/*.png
   ```
   **Every captured image is also a reference**, committed under `kmp/src/androidUnitTest/snapshots/images/` and compared on each `bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests`. A mismatch leaves `<name>_compare.png` in the target's test outputs (the CI artifact `bazel-android-unit-test-logs`). After an intended UI change, or when adding a capture, run `scripts/screenshots.sh record`, open the changed PNGs and commit them. A capture must not depend on the clock, leftover logs or a running animation.
-  Register a new class in `AllAndroidUnitTests.kt`. Gradle runs it either way; only Bazel needs the entry, and only the Bazel run of `AllAndroidUnitTestsCompletenessTest` catches a missing one.
+  Register a new class in `AllAndroidUnitTests.kt`; `bazel test` runs only the listed classes; `AllAndroidUnitTestsCompletenessTest` catches a missing one.
 - **Touch behaviour needs the emulator.** The headless render shows layout, not hit areas or gestures. Use the `Pixel_Fold` AVD (see "Android debugging"). Tool code must size touch targets in dp: `ToolContext.pxPerDp` carries the density, and hit tolerances come from `ToolContext.hitTolerancePx(touch)`, never a bare pixel constant.
 - **Web.** `scripts/serve-web.sh` serves the app on port 8765; open it with the Chrome tools, resize the window to a phone width (about 390 px) and to desktop width, and screenshot both. The browser tests run from `//kmp:web_test_bundle` (above). Desktop: `./dev.sh` (or the `stelekit-ui` skill).
 - Check at least: the narrow phone width, a long label or title, the large-font setting, and that every tool and panel is reachable without a keyboard.
@@ -650,13 +620,13 @@ Releases are managed by [Release Please](https://github.com/googleapis/release-p
 3. **Merging that PR is what cuts the release.** On merge, `release-please` sets `release_created=true` and the same workflow run builds and publishes: Android release APK, Desktop (Linux/Windows/macOS) distributables, a GitHub Release tagged `vX.Y.Z`, the Homebrew formula, and the F-Droid index.
 4. **The website redeploys independently of releases.** `.github/workflows/pages.yml` triggers on every push to `main` (not just release merges) and rebuilds/deploys the wasmJs web app via `bazel build //kmp:web_app --define=git_commit=<sha>` — the web build's version string is whatever is currently committed in `version.txt`. This means a plain push to `main` (before any release PR is merged) already ships the latest web app under the previous version number.
 5. **To force an immediate release without waiting for a release-please PR merge**, use `workflow_dispatch` on `release.yml` with an explicit `version` input (e.g. `v1.2.3`) — this skips Release Please and builds/publishes immediately: `gh workflow run release.yml -f version=v1.2.3`.
-6. **App version at runtime** is resolved by the shared `resolveAppVersion()` function in `kmp/build.gradle.kts`: explicit `-PappVersion` (used by CI release builds, sourced from the release tag) → committed `version.txt` (local/dev builds and the web deploy) → `"dev"` fallback. JVM/Desktop reads it via `-Dapp.version` system property (`DeviceInfo.jvm.kt`); wasmJs has no runtime system-property equivalent, so it's baked in at compile time into a generated `WASM_APP_VERSION` constant (Bazel: `//kmp:wasm_version_info`; Gradle: `generateWasmVersionInfo`) consumed by `DeviceInfo.js.kt`.
+6. **App version at runtime**: committed `version.txt` (local/dev builds and the web deploy), or the release tag via `--define=app_version=X.Y.Z` (Android) / `--version` (desktop packaging, which sets `-Dapp.version`; `DeviceInfo.jvm.kt` reads it); `"dev"` is the fallback. wasmJs has no runtime system-property equivalent, so the version is baked in at compile time into a generated `WASM_APP_VERSION` constant (`//kmp:wasm_version_info`) consumed by `DeviceInfo.js.kt`.
 
 ## Key Files
 
 | File | Role |
 |------|------|
-| `kmp/build.gradle.kts` | All dependencies, targets, SQLDelight config |
+| `MODULE.bazel`, `kmp/BUILD.bazel` | All dependencies, targets, codegen |
 | `kmp/src/commonMain/.../ui/App.kt` | Root Compose composable, screen routing |
 | `kmp/src/commonMain/.../ui/AppState.kt` | Global app state model |
 | `kmp/src/commonMain/.../db/GraphManager.kt` | Multi-graph lifecycle |

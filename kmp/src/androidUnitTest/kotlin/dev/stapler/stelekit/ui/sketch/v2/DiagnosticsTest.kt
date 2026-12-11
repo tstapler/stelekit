@@ -23,7 +23,7 @@ import kotlin.test.assertEquals
 
 /**
  * Story 3.6.4 (Task 3.6.4b; UX-48): the host composable and its live regions over the port and the notice queue. Virtual time:
- * the host's clock is a variable the test sets. Robolectric; Gradle-only like the other Compose host tests.
+ * the host's clock is a variable the test sets. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-mdpi")

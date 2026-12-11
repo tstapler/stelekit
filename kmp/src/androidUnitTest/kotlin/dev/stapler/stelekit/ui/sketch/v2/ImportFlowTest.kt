@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 5.1.5 (UX-50, UX-51, UX-53, UX-54, UX-56, UX-135): the import dialogs over the real controller and a real `HistoryV2`.
- * Robolectric. Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
+ * Robolectric.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)

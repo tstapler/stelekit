@@ -116,7 +116,7 @@ Compose:
     active: false
 
 # Only override rules that differ from Detekt defaults.
-# buildUponDefaultConfig = true in build.gradle.kts means defaults apply for everything not listed here.
+# `build_upon_default_config = True` in kmp/BUILD.bazel means defaults apply for everything not listed here.
 
 coroutines:
   active: true

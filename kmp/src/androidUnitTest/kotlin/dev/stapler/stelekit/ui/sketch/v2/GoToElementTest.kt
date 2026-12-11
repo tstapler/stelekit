@@ -48,8 +48,8 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.6.5 (UX U5): "Go to element..." reaches an element that the 200-node semantics cap leaves out: search by label,
- * jump, select, and the element's semantics node is emitted and focusable. Robolectric; Gradle-only like the other Compose
- * host tests (see BUILD.bazel). The announcement text is asserted; what a screen reader speaks is not claimed.
+ * jump, select, and the element's semantics node is emitted and focusable. Robolectric.
+ * The announcement text is asserted; what a screen reader speaks is not claimed.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

@@ -62,7 +62,7 @@ The "Build kmp.framework with Bazel" phase runs `build-kmp.sh` before compiling 
 3. unpacks the Compose resources into `iosApp.app/compose-resources/`, where Compose
    Multiplatform's iOS resource reader looks.
 
-| Xcode SDK, arch | Bazel config | Gradle target it replaces |
+| Xcode SDK, arch | Bazel config | Kotlin/Native target |
 |---|---|---|
 | `iphonesimulator`, arm64 | `--config=ios-sim` | `iosSimulatorArm64` |
 | `iphoneos`, arm64 | `--config=ios-device` | `iosArm64` |
@@ -78,8 +78,8 @@ the same Swift sources.
 
 ### Not available under Bazel yet
 
-- **iOS tests.** `kmp/src/iosTest` (and `commonTest` on iOS) is neither compiled nor run. Gradle
-  declared those tasks.
+- **iOS tests.** `kmp/src/iosTest` (and `commonTest` on iOS) is neither compiled nor run: no rule runs a test binary on the simulator and the klib
+  lock has no `kotlin-test` (see `docs/adr/ADR-021-ios-bazel-feasibility.md`).
 - **Kotlin debug info.** `Debug` builds with `-c fastbuild`, so there are no Kotlin breakpoints or
   assertions. `KMP_BAZEL_FLAGS=-c dbg` adds them; it has never been tried.
 - **`Release`.** The `-c opt` path and archiving have never been built.
