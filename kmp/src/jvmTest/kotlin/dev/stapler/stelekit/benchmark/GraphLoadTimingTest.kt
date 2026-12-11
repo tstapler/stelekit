@@ -17,6 +17,7 @@ import dev.stapler.stelekit.repository.GraphBackend
 import dev.stapler.stelekit.repository.InMemoryBlockRepository
 import dev.stapler.stelekit.repository.InMemoryPageRepository
 import dev.stapler.stelekit.repository.RepositoryFactoryImpl
+import dev.stapler.stelekit.repository.RepositorySet
 import dev.stapler.stelekit.repository.createGraphLoader
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,13 +51,13 @@ import kotlin.time.measureTime
  *
  * System properties:
  *   -DSTELEKIT_GRAPH_PATH=/path           real graph path (tests 3, 5)
- *   -DSTELEKIT_BENCH_CONFIG=TINY|SMALL|MEDIUM|LARGE|MESH  (default: SMALL)
+ *   -DSTELEKIT_BENCH_CONFIG=TINY|SMALL|MEDIUM|LARGE|XLARGE|MESH  (default: SMALL)
  *   -DSTELEKIT_BENCH_PAGES=<n>
  *   -DSTELEKIT_BENCH_JOURNALS=<n>
  *   -DSTELEKIT_BENCH_DENSITY=<0.0-1.0>
  *
  * JFR profiling:
- *   ./gradlew :kmp:jvmTestProfile -PgraphPath=/your/graph
+ *   scripts/benchmark-local.sh /your/graph
  */
 class GraphLoadTimingTest {
 
@@ -73,12 +74,14 @@ class GraphLoadTimingTest {
     private val fileSystem = PlatformFileSystem()
 
     private fun syntheticConfig(): SyntheticGraphGenerator.Config {
-        val preset = when (System.getProperty("STELEKIT_BENCH_CONFIG", "SMALL").uppercase()) {
+        val preset = when (val name = System.getProperty("STELEKIT_BENCH_CONFIG", "SMALL").uppercase()) {
             "TINY"   -> SyntheticGraphGenerator.TINY
+            "SMALL"  -> SyntheticGraphGenerator.SMALL
             "MEDIUM" -> SyntheticGraphGenerator.MEDIUM
             "LARGE"  -> SyntheticGraphGenerator.LARGE
+            "XLARGE" -> SyntheticGraphGenerator.XLARGE
             "MESH"   -> SyntheticGraphGenerator.MESH
-            else     -> SyntheticGraphGenerator.SMALL
+            else     -> error("Unknown STELEKIT_BENCH_CONFIG '$name'")
         }
         return preset.copy(
             pageCount    = System.getProperty("STELEKIT_BENCH_PAGES")?.toIntOrNull()     ?: preset.pageCount,
@@ -87,8 +90,21 @@ class GraphLoadTimingTest {
         )
     }
 
+    // PlatformFileSystem rejects paths outside user.home unless registered; an unregistered /tmp graph loads nothing.
     private fun tempDir(prefix: String): File =
-        Files.createTempDirectory(prefix).toFile().also { it.deleteOnExit() }
+        Files.createTempDirectory(prefix).toFile().also {
+            it.deleteOnExit()
+            fileSystem.registerGraphRoot(it.absolutePath)
+        }
+
+    // Without a graphId the factory opens no telemetry DB, so give the collector a throwaway one.
+    private suspend fun attachQueryStats(repoSet: RepositorySet, dir: File): Pair<QueryStatsRepository, PooledJdbcSqliteDriver> {
+        val driver = PooledJdbcSqliteDriver("jdbc:sqlite:${File(dir, "telemetry.db").absolutePath}", java.util.Properties(), poolSize = 1)
+        TelemetryDatabase.Schema.create(driver).await()
+        val repository = QueryStatsRepository(TelemetryDatabase(driver))
+        repoSet.queryStatsCollector!!.setRepository(repository)
+        return repository to driver
+    }
 
     private fun syntheticPage() = Page(
         uuid      = PageUuid("jank-journal-page"),
@@ -372,16 +388,14 @@ class GraphLoadTimingTest {
             println("\n[synthetic/SQLite] ${stats.pageCount} pages, ${stats.journalCount} journals, ${stats.totalLinks} links")
             val factory = RepositoryFactoryImpl(DriverFactory(), "jdbc:sqlite:${File(dir, "bench.db").absolutePath}")
             val repoSet = factory.createRepositorySet(GraphBackend.SQLDELIGHT, scope)
-            // Without a graphId the factory opens no telemetry DB, so give the collector a throwaway one.
-            val telemetryDriver = PooledJdbcSqliteDriver("jdbc:sqlite:${File(dir, "telemetry.db").absolutePath}", java.util.Properties(), poolSize = 1)
-            TelemetryDatabase.Schema.create(telemetryDriver).await()
-            val queryStatsRepository = QueryStatsRepository(TelemetryDatabase(telemetryDriver))
-            repoSet.queryStatsCollector!!.setRepository(queryStatsRepository)
+            val (queryStatsRepository, telemetryDriver) = attachQueryStats(repoSet, dir)
             val loader  = GraphLoader(fileSystem, repoSet.pageRepository, repoSet.blockRepository,
                                       externalWriteActor = repoSet.writeActor, histogramWriter = repoSet.histogramWriter)
             val result = loadAndTime(dir.absolutePath, loader, "synthetic / SQLite") {
                 repoSet.pageRepository.getAllPagesSnapshot().getOrNull()?.size ?: 0
             }
+            assertTrue(result.pageCount >= stats.pageCount,
+                "only ${result.pageCount} of ${stats.pageCount} pages loaded — the timings measure nothing")
             assertTrue(result.totalMs < 60_000L,
                 "SQLite synthetic load took ${result.totalMs}ms — catastrophic regression detected (> 60s)")
 
@@ -409,8 +423,6 @@ class GraphLoadTimingTest {
                 java.io.File(outputDir, "benchmark-load.json"),
                 mapOf(
                     "graphConfig"  to System.getProperty("STELEKIT_BENCH_CONFIG", "SMALL").lowercase(),
-                    // Use generator stats for accurate count — result.pageCount queries getAllPages()
-                    // before the async write actor drains, so it returns 0.
                     "pageCount"    to (stats.pageCount + stats.journalCount),
                     "journalCount" to stats.journalCount,
                     "phase1TtiMs"  to result.phase1TtiMs,
@@ -548,6 +560,7 @@ class GraphLoadTimingTest {
             SyntheticGraphGenerator(cfg).generate(dir)
             val factory = RepositoryFactoryImpl(DriverFactory(), "jdbc:sqlite:${File(dir, "largepage.db").absolutePath}")
             val repoSet = factory.createRepositorySet(GraphBackend.SQLDELIGHT, scope)
+            val (queryStatsRepository, telemetryDriver) = attachQueryStats(repoSet, dir)
             val loader = repoSet.createGraphLoader(fileSystem)
             loader.loadGraphProgressive(
                 notesPath             = EffectiveNotesPath(dir.absolutePath),
@@ -595,22 +608,17 @@ class GraphLoadTimingTest {
                 "if null, indexRemainingPages did not complete or the page name changed")
             repoSet.blockRepository.getBlocksForPage(densePage.uuid).first()
 
-            // Flush and assert blocks:select p99. If the query stats repository is wired,
-            // the stat MUST be present — silently passing when stats aren't flushed masks
-            // the regression guard.
-            repoSet.queryStatsCollector?.drainNow()
-            if (repoSet.queryStatsRepository != null) {
-                val blocksSelectStat = repoSet.queryStatsRepository
-                    .getTopByTotalMs("unknown", 50)
-                    .find { it.tableName == "blocks" && it.operation == "select" }
-                assertNotNull(blocksSelectStat,
-                    "blocks:select stat must be present when queryStatsRepository is wired")
-                val p99 = blocksSelectStat.estimatePercentile(0.99)
-                println("[large-page] blocks:select p99=${p99}ms (calls=${blocksSelectStat.calls})")
-                assertTrue(p99 < 200,
-                    "blocks:select p99=${p99}ms exceeds 200ms — likely missing composite index " +
-                    "idx_blocks_page_uuid_position (production impact: p99 was 203 seconds on Android)")
-            }
+            repoSet.queryStatsCollector!!.drainNow()
+            val blocksSelectStat = queryStatsRepository
+                .getTopByTotalMs("unknown", 50)
+                .find { it.tableName == "blocks" && it.operation == "select" }
+            assertNotNull(blocksSelectStat, "no blocks:select stat recorded")
+            val p99 = blocksSelectStat.estimatePercentile(0.99)
+            println("[large-page] blocks:select p99=${p99}ms (calls=${blocksSelectStat.calls})")
+            assertTrue(p99 < 200,
+                "blocks:select p99=${p99}ms exceeds 200ms — likely missing composite index " +
+                "idx_blocks_page_uuid_position (production impact: p99 was 203 seconds on Android)")
+            telemetryDriver.close()
             factory.close()
         } finally {
             scope.cancel()

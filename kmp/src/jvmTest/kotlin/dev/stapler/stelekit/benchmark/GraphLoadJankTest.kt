@@ -23,7 +23,7 @@ import kotlinx.coroutines.runBlocking
  * by a wide margin, investigate GraphLoader, the parser, or database write latency.
  *
  * Run with JFR profiling to identify the bottleneck:
- *   ./gradlew :kmp:jvmTestProfile -PgraphPath=/your/graph
+ *   scripts/benchmark-local.sh /your/graph
  */
 class GraphLoadJankTest {
 

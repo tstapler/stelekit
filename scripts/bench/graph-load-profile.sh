@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Bazel port of `./gradlew :kmp:jvmTestProfile`: runs GraphLoadTimingTest + UserSessionBenchmarkTest under JFR and
-# the async-profiler wall-clock agent, then writes the same kmp/build/reports/* files and benchmarks/history summary.
+# Runs GraphLoadTimingTest + UserSessionBenchmarkTest under JFR and the async-profiler wall-clock agent, then
+# writes kmp/build/reports/* and a benchmarks/history summary.
 #
-#   scripts/bench/graph-load-profile.sh [--ap-lib /path/libasyncProfiler.so] [--graph /path] [--config XLARGE] [--saf]
+#   scripts/bench/graph-load-profile.sh [--ap-lib /path/libasyncProfiler.so] [--graph /path] [--config TINY|SMALL|MEDIUM|LARGE|XLARGE|MESH] [--saf]
 #
 # Env: BAZEL (default `bazel`), BAZEL_ARGS (extra args, e.g. a lock/timeout wrapper goes in BAZEL itself).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 REPORTS="$ROOT/kmp/build/reports"
-AP_LIB="${AP_LIB:-}"; GRAPH=""; CONFIG="XLARGE"; SAF=false
+AP_LIB="${AP_LIB:-}"; GRAPH=""; CONFIG="SMALL"; SAF=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --ap-lib) AP_LIB="$2"; shift 2 ;;
@@ -20,12 +20,13 @@ while [[ $# -gt 0 ]]; do
 done
 if [[ -z "$AP_LIB" ]]; then
   for c in "$ROOT/async-profiler-4.4-linux-x64/lib/libasyncProfiler.so" /opt/homebrew/lib/libasyncProfiler.dylib \
-           /usr/local/lib/libasyncProfiler.dylib /usr/local/lib/libasyncProfiler.so; do
+           /usr/local/lib/libasyncProfiler.dylib /usr/local/lib/libasyncProfiler.so \
+           /home/linuxbrew/.linuxbrew/lib/libasyncProfiler.so; do
     [[ -f "$c" ]] && { AP_LIB="$c"; break; }
   done
 fi
 mkdir -p "$REPORTS"
-# Only this run's outputs: Gradle shares the directory.
+# Only this run's outputs: other tools share the directory.
 for f in graph-load.jfr graph-load-wall.jfr graph-load-alloc.collapsed graph-load-cpu.collapsed threads.collapsed \
          flamegraph.html benchmark-load.json benchmark-jank.json benchmark-query-stats.json benchmark-session.json \
          benchmark-session-saf.json benchmark-session-spans.json benchmark-session-query-stats.json; do

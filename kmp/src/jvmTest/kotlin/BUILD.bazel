@@ -181,8 +181,7 @@ kt_jvm_test(
     ],
 )
 
-# Load benchmark under a profiler; run via scripts/bench/graph-load-profile.sh. jvm_flags mirror Gradle's
-# jvmTestProfile worker (512m default heap, -ea), so the two jobs' numbers are comparable.
+# Load benchmark under a profiler; run via scripts/bench/graph-load-profile.sh.
 # JUnitCore runs both classes in one JVM, hence one JFR recording.
 kt_jvm_test(
     name = "graph_load_profile",

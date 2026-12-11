@@ -1,6 +1,9 @@
 # Writes benchmarks/history/<ts>_<sha>.json. Usage: gen-benchmark-summary.py <repo_root> <reports_dir>
-# Same logic as the jvmTestProfile doLast in kmp/build.gradle.kts (drop that copy when Gradle retires).
 import sys, json, os, subprocess, datetime, collections
+
+# Bump when a harness change makes numbers incomparable with older history; PR baselines never cross epochs.
+# 2: the synthetic graph is really loaded. Entries without the field timed an empty load (Gradle, ~2 ms).
+BENCH_EPOCH = 2
 
 root_dir = sys.argv[1]
 reports_dir = sys.argv[2]
@@ -62,7 +65,7 @@ now = datetime.datetime.now(datetime.timezone.utc)
 timestamp = now.strftime("%Y-%m-%d %H:%M:%S UTC")
 file_slug = now.strftime("%Y-%m-%d_%Hh%Mm%Ss")
 
-summary = {"timestamp": timestamp, "gitSha": sha, "branch": branch}
+summary = {"timestamp": timestamp, "gitSha": sha, "branch": branch, "benchEpoch": BENCH_EPOCH}
 summary.update(data)
 summary["allocHotspots"] = hotspots
 summary["cpuHotspots"] = cpu_hotspots
