@@ -68,10 +68,10 @@ class ModuleManifestGuardTest {
         val violations = ArrayList<String>()
         for ((path, text) in sourceUniverse) {
             val from = ownerOf[path] ?: continue
-            if (from == GRADLE_ONLY) continue
+            if (from == JMH) continue
             for (import in IMPORT.findAll(text).map { it.groupValues[1] }) {
                 val target = resolve(import, declaredIn) ?: continue
-                val owners = target.mapNotNull { ownerOf[it] }.filter { it != GRADLE_ONLY }.toSet()
+                val owners = target.mapNotNull { ownerOf[it] }.filter { it != JMH }.toSet()
                 if (owners.isEmpty() || owners.any { it == from || it in closure.getValue(from) }) continue
                 violations += "$path (module $from) imports $import from ${owners.sorted()}"
             }
@@ -135,7 +135,7 @@ class ModuleManifestGuardTest {
     private companion object {
         const val MANIFEST_RESOURCE = "modules_manifest.bzl"
         const val MANIFEST_REPO_PATH = "kmp/modules_manifest.bzl"
-        const val GRADLE_ONLY = "gradle_only"
+        const val JMH = "jmh"
         const val STATS = "stats"
         const val MAX_LISTED = 25
         val JVM_SOURCE_SETS = setOf("commonMain", "jvmCommonMain", "jvmMain")

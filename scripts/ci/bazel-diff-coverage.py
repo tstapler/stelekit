@@ -297,12 +297,12 @@ def use_repo_paths(xml, android, index):
     ET.ElementTree(report).write(xml, encoding="utf-8", xml_declaration=True)
 
 
-def gradle_only_sources(manifest="kmp/modules_manifest.bzl"):
-    """Files Bazel never compiles (JMH benchmarks), from the module manifest's `gradle_only` entry."""
+def jmh_sources(manifest="kmp/modules_manifest.bzl"):
+    """JMH benchmarks, which no test target compiles: the module manifest's `jmh` entry."""
     if not os.path.isfile(manifest):
         return set()
     with open(manifest, encoding="utf-8") as f:
-        m = re.search(r'"gradle_only":\s*\{.*?"srcs":\s*\[(.*?)\]', f.read(), re.S)
+        m = re.search(r'"jmh":\s*\{.*?"srcs":\s*\[(.*?)\]', f.read(), re.S)
     return {f"kmp/src/{p}" for p in re.findall(r'"([^"]+)"', m.group(1))} if m else set()
 
 
@@ -311,7 +311,7 @@ def missing_from_reports(main_changed, reports):
     listed = {f"kmp/src/{p.get('name')}/{s.get('name')}"
               for xml in reports for p in ET.parse(xml).getroot().iter("package")
               for s in p.findall("sourcefile")}
-    exempt = gradle_only_sources()
+    exempt = jmh_sources()
     missing = []
     for path in main_changed:
         with open(path, encoding="utf-8") as f:

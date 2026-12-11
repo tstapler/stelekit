@@ -12,11 +12,13 @@ Developer commands:
 See CLAUDE.md for the full Gradle → Bazel command equivalence table.
 """
 
-load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_test")
+load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_create_baseline", "detekt_test")
 load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
 load("@rules_android//rules:rules.bzl", "aar_import", "android_library")
 load("@rules_java//java:defs.bzl", "java_import")
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_BUSINESS_TESTS", "KMP_MODULE_JVM_TESTS")
+load("//kmp:modules.bzl", "kmp_recomposition_report")
 load("//third_party/rules_kotlin_wasm:defs.bzl", "kt_wasm_binary", "kt_wasm_klib", "kt_wasm_opt")
 load("//third_party/web_bundler:defs.bzl", "kt_wasm_web_bundle")
 
@@ -144,6 +146,41 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+alias(
+    name = "run_sync",
+    actual = "//kmp/src/jvmMain/kotlin:run_sync",
+)
+
+alias(
+    name = "jvm_benchmark",
+    actual = "//kmp/src/jvmMain/kotlin:jvm_benchmark",
+)
+
+# Fails when the annotation processor stops registering a benchmark class.
+sh_test(
+    name = "jvm_benchmark_list_test",
+    size = "small",
+    srcs = ["jmh-list-test.sh"],
+    args = [
+        "$(rootpath //kmp/src/jvmMain/kotlin:jvm_benchmark)",
+        "$(rootpaths //kmp/src/jvmMain/kotlin:jmh_srcs)",
+    ],
+    data = [
+        "//kmp/src/jvmMain/kotlin:jmh_srcs",
+        "//kmp/src/jvmMain/kotlin:jvm_benchmark",
+    ],
+)
+
+# Library stats for a graph: bazel run //kmp:graph_stats -- /abs/path/to/graph
+alias(
+    name = "graph_stats",
+    actual = "//kmp/src/jvmTest/kotlin:graph_stats",
+    testonly = True,
+)
+
+# bazel build --config=recomposition //kmp:recomposition_report (.bazelrc says where the report goes)
+kmp_recomposition_report(name = "recomposition_report")
+
 # ── Android ───────────────────────────────────────────────────────────────────
 
 alias(
@@ -201,52 +238,7 @@ alias(
     visibility = ["//visibility:public"],
 )
 
-# ── Gradle fallback for the web bundle ───────────────────────────────────────
-# `bazel build //kmp:web_dist_gradle` runs Gradle's wasmJsBrowserDistribution, unsandboxed because
-# Gradle resolves its own dependencies. Delete once a release has shipped from //kmp:web_dist.
-# Everything Gradle reads for the bundle. Without these Bazel never re-ran the action after an edit.
-# scripts/ci/check-web-srcs.sh fails if a file under commonMain or wasmJsMain is missing.
-filegroup(
-    name = "web_srcs",
-    srcs = [
-        "build.gradle.kts",
-        "gradle.properties",
-    ] + glob([
-        "src/commonMain/composeResources/**",
-        "src/commonMain/sqldelight/**",
-        "src/commonMain/sqldelightTelemetry/**",
-    ]),
-)
-
-genrule(
-    name = "web_dist_gradle",
-    srcs = [
-        ":web_srcs",
-        "//:web_build_files",
-        "//buildSrc:web_build_files",
-        "//androidApp:web_build_files",
-        "//kmp/src/commonMain/kotlin:web_srcs",
-        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:web_srcs",
-        "//kmp/src/commonMain/resources:web_srcs",
-        "//kmp/src/wasmJsMain/kotlin:web_srcs",
-        "//kmp/src/wasmJsMain/resources:web_srcs",
-    ],
-    outs = ["web_dist_gradle.tar.gz"],
-    cmd = """
-        WORKSPACE=$$(dirname $$(realpath gradlew)) && \
-        "$$WORKSPACE/gradlew" :kmp:wasmJsBrowserDistribution \
-          --project-dir "$$WORKSPACE" \
-          -PenableJs=true --no-daemon --quiet && \
-        tar -czf $(OUTS) -C "$$WORKSPACE/kmp/build/dist/wasmJs/productionExecutable" .
-    """,
-    tags = [
-        "local",
-        "manual",
-    ],
-    visibility = ["//visibility:public"],
-)
-
-# ── Kotlin/Wasm without Gradle (third_party/rules_kotlin_wasm) ───────────────
+# ── Kotlin/Wasm (third_party/rules_kotlin_wasm) ───────────────
 # Same compiler options as the Kotlin Gradle plugin.
 _WASM_OPTS = [
     # Out-of-bounds array access throws instead of trapping (kmp/build.gradle.kts sets it too).
@@ -396,30 +388,45 @@ kt_wasm_web_bundle(
 exports_files(["config/detekt/detekt.yml"], visibility = ["//buildSrc:__pkg__"])
 
 # ── Detekt linting (ADR-008) ──────────────────────────────────────────────────
-# Run: bazel test //kmp:detekt. Mirrors the `detekt { }` block in build.gradle.kts; keep them in step.
-# "output was not created" means detekt itself crashed (e.g. bad config); run the Gradle task to see why.
+# Lint: bazel test //kmp:detekt      Rewrite the baseline (from the repo root): bazel run //kmp:detekt_baseline
+# "output was not created" means detekt itself crashed (e.g. bad config).
+_DETEKT_SRCS = [
+    "//kmp/src/androidMain/kotlin:detekt_srcs",
+    "//kmp/src/commonMain/kotlin:detekt_srcs",
+    "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:detekt_srcs",
+    "//kmp/src/iosMain/kotlin:detekt_srcs",
+    "//kmp/src/jvmCommonMain/kotlin:detekt_srcs",
+    "//kmp/src/jvmMain/kotlin:detekt_srcs",
+]
+
+# Detekt does not resolve plugin dependencies, so every jar is listed.
+_DETEKT_PLUGINS = [
+    "//buildSrc:detekt_rules_jar",
+    "@detekt_maven//:io_nlopez_compose_rules_common_detekt",
+    "@detekt_maven//:io_nlopez_compose_rules_detekt",
+    # The Compose rules need a newer stdlib than the one bundled in the detekt CLI.
+    "@detekt_maven//:org_jetbrains_kotlin_kotlin_stdlib",
+]
+
 detekt_test(
     name = "detekt",
-    srcs = [
-        "//kmp/src/androidMain/kotlin:detekt_srcs",
-        "//kmp/src/commonMain/kotlin:detekt_srcs",
-        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:detekt_srcs",
-        "//kmp/src/iosMain/kotlin:detekt_srcs",
-        "//kmp/src/jvmCommonMain/kotlin:detekt_srcs",
-        "//kmp/src/jvmMain/kotlin:detekt_srcs",
-    ],
+    size = "small",
+    srcs = _DETEKT_SRCS,
     baseline = "config/detekt/baseline.xml",
     build_upon_default_config = True,
     cfgs = ["config/detekt/detekt.yml"],
     html_report = True,
     parallel = True,
-    size = "small",
-    # Detekt does not resolve plugin dependencies, so every jar is listed.
-    plugins = [
-        "//buildSrc:detekt_rules_jar",
-        "@detekt_maven//:io_nlopez_compose_rules_common_detekt",
-        "@detekt_maven//:io_nlopez_compose_rules_detekt",
-        # The Compose rules need a newer stdlib than the one bundled in the detekt CLI.
-        "@detekt_maven//:org_jetbrains_kotlin_kotlin_stdlib",
-    ],
+    plugins = _DETEKT_PLUGINS,
+)
+
+detekt_create_baseline(
+    name = "detekt_baseline",
+    srcs = _DETEKT_SRCS,
+    baseline = "config/detekt/baseline.xml",
+    build_upon_default_config = True,
+    cfgs = ["config/detekt/detekt.yml"],
+    parallel = True,
+    plugins = _DETEKT_PLUGINS,
+    tags = ["manual"],
 )

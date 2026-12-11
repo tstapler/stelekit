@@ -319,8 +319,8 @@ class ExecutableCodeTest(unittest.TestCase):
                     'const val S = "fun a() { }"'):
             self.assertFalse(cov.has_executable_code(src), src)
 
-    def test_gradle_only_sources_are_read_from_the_manifest(self):
-        found = cov.gradle_only_sources(str(REPO / "kmp/modules_manifest.bzl"))
+    def test_jmh_sources_are_read_from_the_manifest(self):
+        found = cov.jmh_sources(str(REPO / "kmp/modules_manifest.bzl"))
         self.assertTrue(found)
         for path in found:
             self.assertTrue((REPO / path).is_file(), path)

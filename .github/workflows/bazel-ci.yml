@@ -347,7 +347,7 @@ jobs:
           timeout_minutes: 12
           max_attempts: 2
           retry_wait_seconds: 30
-          command: set -o pipefail; bazel build //kmp:desktop_app --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-jvm-build.log"
+          command: set -o pipefail; bazel build //kmp:desktop_app //kmp:run_sync //kmp:graph_stats //kmp:jvm_benchmark --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-jvm-build.log"
 
       - name: Run JVM tests
         # --flaky_test_attempts=3: same real-GraalJS timing flake as the
@@ -444,7 +444,7 @@ jobs:
             git status --porcelain -- kmp/modules  # a new generated suite is untracked, which diff misses
             test -z "$(git status --porcelain -- kmp/modules)"
             # -jvm_module_tests: the <module>_jvm_tests targets run in bazel-jvm, through //kmp:jvm_tests.
-            bazel test //kmp:business_tests //kmp/modules:all --build_tests_only \
+            bazel test //kmp:business_tests //kmp:jvm_benchmark_list_test //kmp/modules:all --build_tests_only \
               --test_tag_filters=-jvm_module_tests \
               --config=remote-cache \
               --test_env=LFS_DIFFERENTIAL_REQUIRED=true \
@@ -972,8 +972,7 @@ jobs:
           retention-days: 7
 
   # ── Detekt (ADR-008) ────────────────────────────────────────────────────────
-  # The lint gate. `./gradlew :kmp:detekt` still works locally and shows why detekt itself crashed,
-  # which this rule does not.
+  # The lint gate.
   bazel-detekt:
     name: Bazel Detekt
     needs: changes

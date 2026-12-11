@@ -53,3 +53,10 @@ exports_files(
     ["AllCommonAndroidTests.kt"],
     visibility = ["//kmp/src/commonTest/kotlin:__pkg__"],
 )
+
+# Read by TestRegistrationAuditTest.
+filegroup(
+    name = "module_suite_sources",
+    srcs = glob(["All*ModuleTests.kt"], allow_empty = False),
+    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)

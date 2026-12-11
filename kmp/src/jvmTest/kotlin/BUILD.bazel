@@ -21,7 +21,7 @@ Or via alias: bazel test //kmp:jvm_tests
 
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_JVM_TESTS")
 load("//kmp:modules.bzl", "kmp_module_labels")
-load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_test")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_test")
 load("@rules_java//java:defs.bzl", "java_library")
 
 # Bundles App.kt/GraphContentGraphIoSetup.kt/GraphContentViewModelSetup.kt as
@@ -41,6 +41,21 @@ _MODULE_JVM_TEST_FILES = [
     path[len("jvmTest/kotlin/"):]
     for spec in KMP_MODULE_JVM_TESTS.values()
     for path in spec["tests"]
+]
+
+# Run in :jvm_scenario_tests, which also compiles the commonTest/businessTest fixtures they drive. One list for
+# both targets; AllJvmScenarioTestsCompletenessTest fails on a class here that the suite does not name.
+_SCENARIO_TEST_FILES = [
+    "dev/stapler/stelekit/AllJvmScenarioTests.kt",
+    "dev/stapler/stelekit/AllJvmScenarioTestsCompletenessTest.kt",
+    "dev/stapler/stelekit/sketch/v2/ArchitectureScenarioTest.kt",
+    "dev/stapler/stelekit/sketch/v2/DeterminismSpikeJvmTest.kt",
+    "dev/stapler/stelekit/sketch/v2/LargeSceneDegradationTest.kt",
+    "dev/stapler/stelekit/sketch/v2/ParityV1SuiteTest.kt",
+    "dev/stapler/stelekit/sketch/v2/RenderedSliceScenarioTest.kt",
+    "dev/stapler/stelekit/sketch/v2/ToolsEndToEndTest.kt",
+    "dev/stapler/stelekit/sketch/v2/WiringV2DesktopEntryPointTest.kt",
+    "dev/stapler/stelekit/ui/sketch/v2/SketchExportRunnerPngTest.kt",
 ]
 
 # Sources (tests and their helpers) compiled by the per-module jvm test targets.
@@ -68,17 +83,7 @@ kt_jvm_test(
             "dev/stapler/stelekit/ui/components/MermaidSecurityDirectiveTest.kt",
             # Story 6.2.2 budget gate: wall-clock sensitive, so it has its own exclusive target (sketch_engine_budgets) and the `sketch-engine-budgets` CI job.
             "**/SketchEngineBenchmark.kt",
-            # Run in :jvm_scenario_tests, which also compiles the commonTest/businessTest fixtures they drive.
-            "dev/stapler/stelekit/AllJvmScenarioTests.kt",
-            "**/ArchitectureScenarioTest.kt",
-            "**/DeterminismSpikeJvmTest.kt",
-            "**/LargeSceneDegradationTest.kt",
-            "**/ParityV1SuiteTest.kt",
-            "**/RenderedSliceScenarioTest.kt",
-            "**/ToolsEndToEndTest.kt",
-            "**/WiringV2DesktopEntryPointTest.kt",
-            "**/SketchExportRunnerPngTest.kt",
-        ] + _MODULE_JVM_TEST_FILES,
+        ] + _SCENARIO_TEST_FILES + _MODULE_JVM_TEST_FILES,
     ),
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     # Source-scanning audit tests walk up from the working directory (the runfiles root) to find these paths.
@@ -149,19 +154,8 @@ kt_jvm_test(
 
 kt_jvm_test(
     name = "jvm_scenario_tests",
-    srcs = ["dev/stapler/stelekit/AllJvmScenarioTests.kt"] + [
-        "dev/stapler/stelekit/%s.kt" % t
-        for t in [
-            "sketch/v2/ArchitectureScenarioTest",
-            "sketch/v2/DeterminismSpikeJvmTest",
-            "sketch/v2/LargeSceneDegradationTest",
-            "sketch/v2/ParityV1SuiteTest",
-            "sketch/v2/RenderedSliceScenarioTest",
-            "sketch/v2/ToolsEndToEndTest",
-            "sketch/v2/WiringV2DesktopEntryPointTest",
-            "ui/sketch/v2/SketchExportRunnerPngTest",
-            "wiring/DesktopWiredAppFixture",
-        ]
+    srcs = _SCENARIO_TEST_FILES + [
+        "dev/stapler/stelekit/wiring/DesktopWiredAppFixture.kt",
     ] + [
         "//kmp/src/commonTest/kotlin:dev/stapler/stelekit/%s.kt" % f
         for f in [
@@ -305,6 +299,22 @@ kt_jvm_test(
     ],
 )
 
+# bazel run //kmp:graph_stats -- /abs/path/to/graph
+kt_jvm_binary(
+    name = "graph_stats",
+    testonly = True,
+    srcs = ["dev/stapler/stelekit/stats/LibraryWrappedTest.kt"],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    main_class = "dev.stapler.stelekit.stats.LibraryWrappedTestKt",
+    visibility = ["//kmp:__pkg__"],
+    deps = [
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats",
+        "//kmp/src/jvmMain/kotlin:jvm_main_lib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+    ],
+)
+
 # Mermaid engine tests — the GraalJS-backed tests split out of :jvm_tests so this
 # target rebuilds and reruns only when mermaid sources change (it depends on
 # //kmp/src/jvmMain/kotlin:mermaid_lib, never on the UI monolith). Only engine
@@ -427,5 +437,11 @@ kt_jvm_test(
 filegroup(
     name = "test_audit_sources",
     srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)
+
+# Read by TestRegistrationAuditTest.
+exports_files(
+    ["BUILD.bazel"],
     visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
 )

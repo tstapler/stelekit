@@ -2075,7 +2075,7 @@ KMP_MODULES = {
    "jvmMain/kotlin/dev/stapler/stelekit/vault/JvmCryptoEngine.kt"
   ]
  },
- "gradle_only": {
+ "jmh": {
   "deps": [],
   "srcs": [
    "jvmMain/kotlin/dev/stapler/stelekit/benchmarks/AhoCorasickBenchmark.kt",

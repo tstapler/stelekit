@@ -20,7 +20,7 @@ os.chdir(ROOT)
 MANIFEST_OUT = "kmp/module_tests_manifest.bzl"
 HEADER = "KMP_MODULE_TESTS = "
 # Modules whose tests stay with the existing registries (the umbrella) or have their own Bazel package.
-SKIP_MODULES = {"app", "mermaid", "stats", "gradle_only"}
+SKIP_MODULES = {"app", "mermaid", "stats", "jmh"}
 
 
 def load_modules():
@@ -443,10 +443,12 @@ JVM_KEEP = {
 def jvm_build_excludes():
     """Regexes for the jvm_tests glob's literal excludes (BUILD.bazel), so files Bazel never compiles do not pin helpers."""
     text = re.sub(r"#[^\n]*", "", open(JVM_BUILD, encoding="utf-8").read())
-    block = text[text.index("exclude = ["):]
-    block = block[:block.index("]")]
+    patterns = []
+    for opening in ("exclude = [", "_SCENARIO_TEST_FILES = ["):
+        block = text[text.index(opening) + len(opening):]
+        patterns += re.findall(r'"([^"]+)"', block[:block.index("]")])
     out = []
-    for pat in re.findall(r'"([^"]+)"', block):
+    for pat in patterns:
         rx = re.escape(pat).replace(r"\*\*/", "(?:.*/)?").replace(r"\*\*", ".*").replace(r"\*", "[^/]*")
         out.append(re.compile(rx + "$"))
     return out

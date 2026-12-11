@@ -107,19 +107,18 @@ breakdown — pair with the in-app Frame Overlay for per-frame timing detail.
 
 ## 5. Compose compiler recomposition report (`-PrecompositionReport`)
 
-Gradle only: there is no Bazel equivalent yet.
-
 The Compose compiler can emit a per-composable breakdown of whether each function is
 skippable, restartable, read-only, or inline. Non-skippable composables recompose on
 every parent recomposition — finding and fixing them eliminates the most common source
 of UI jank.
 
 ```bash
-./gradlew :kmp:jvmTest -PrecompositionReport
-# Output: kmp/build/reports/recomposition/
-#   kmp_release-composables.txt  — per-composable stats
-#   kmp_release-composables.csv  — CSV for spreadsheet analysis
-#   kmp_release-module.json      — module summary (skippable vs. restartable counts)
+rm -f bazel-bin/kmp/recomposition_report-kt.jar   # an up-to-date build writes nothing
+bazel build --config=recomposition //kmp:recomposition_report
+# Output: /tmp/stelekit-recomposition/
+#   kmp-recomposition_report-composables.txt  — per-composable stats
+#   kmp-recomposition_report-composables.csv  — CSV for spreadsheet analysis
+#   kmp-recomposition_report-module.json      — module summary (skippable vs. restartable counts)
 ```
 
 **Reading the report:**
@@ -137,10 +136,6 @@ a `List<T>` instead of `ImmutableList<T>`, a lambda not wrapped in `remember`, e
 - Replace `List<T>` with `@Immutable`-annotated wrapper or `kotlinx.collections.immutable`
 - Wrap lambdas passed as parameters in `remember { ... }`
 - Mark data classes `@Stable` or `@Immutable` when their fields are known-stable
-
-**Implementation note:** the `composeCompiler { }` block in `kmp/build.gradle.kts` is
-only active when `-PrecompositionReport` is passed — it adds zero overhead in normal
-builds.
 
 ---
 

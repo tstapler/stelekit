@@ -24,7 +24,10 @@ import kotlinx.benchmark.State
 import kotlinx.coroutines.flow.last
 import kotlinx.coroutines.runBlocking
 import org.openjdk.jmh.annotations.Level
+import org.openjdk.jmh.annotations.Fork
+import org.openjdk.jmh.annotations.Measurement
 import org.openjdk.jmh.annotations.Scope
+import org.openjdk.jmh.annotations.Warmup
 import kotlin.time.Clock
 
 /**
@@ -33,9 +36,12 @@ import kotlin.time.Clock
  * Setup: 2 000-page in-memory SQLite DB with 5 blocks/page = 10 000 blocks total.
  * The DB is created once per trial via [setup] so all @Benchmark methods share a warm DB.
  *
- * Run via: ./gradlew :kmp:jvmBenchmark
+ * Run via: bazel run //kmp:jvm_benchmark -- SearchBenchmark
  */
 @State(Scope.Benchmark)
+@Fork(1)
+@Warmup(iterations = 3, time = 1)
+@Measurement(iterations = 5, time = 1)
 @BenchmarkMode(Mode.SampleTime)
 @OutputTimeUnit(BenchmarkTimeUnit.MILLISECONDS)
 open class SearchBenchmark {

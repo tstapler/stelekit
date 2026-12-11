@@ -7,13 +7,21 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/../.."
 
-# The generators must be the versions the Gradle (iOS) build uses.
-plugin_version() { sed -n "s/.*id(\"$1\") version \"\([^\"]*\)\".*/\1/p" settings.gradle.kts; }
-sqldelight=$(plugin_version app.cash.sqldelight)
-compose=$(plugin_version org.jetbrains.compose)
-if ! grep -qF "\"app.cash.sqldelight:core:$sqldelight\"" MODULE.bazel ||
+# The generators must be the versions of the runtimes the generated code is compiled against.
+version_of() { sed -n "s/.*\"$1:\([^\"]*\)\".*/\1/p" MODULE.bazel | head -n 1; }
+sqldelight=$(version_of app.cash.sqldelight:runtime-jvm)
+compose=$(version_of org.jetbrains.compose.components:components-resources-desktop)
+if [ -z "$sqldelight" ] || [ -z "$compose" ] ||
+  ! grep -qF "\"app.cash.sqldelight:core:$sqldelight\"" MODULE.bazel ||
   ! grep -qF "\"compose-gradle-plugin\", \"$compose\"" MODULE.bazel; then
-  echo "codegen_maven in MODULE.bazel must use SQLDelight $sqldelight and Compose $compose (settings.gradle.kts)."
+  echo "codegen_maven in MODULE.bazel must use SQLDelight '$sqldelight' and Compose '$compose' (the runtime versions there)."
+  exit 1
+fi
+# The remaining Gradle build applies these plugins too, until settings.gradle.kts is deleted.
+if [ -f settings.gradle.kts ] &&
+  { ! grep -qF "id(\"app.cash.sqldelight\") version \"$sqldelight\"" settings.gradle.kts ||
+    ! grep -qF "id(\"org.jetbrains.compose\") version \"$compose\"" settings.gradle.kts; }; then
+  echo "settings.gradle.kts must use SQLDelight '$sqldelight' and Compose '$compose'."
   exit 1
 fi
 

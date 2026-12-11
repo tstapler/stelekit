@@ -167,6 +167,35 @@ kt_jvm_library(
     deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
 )
 
+# The BUILD files and module suites TestRegistrationAuditTest reads, as "test-registration/..." resources.
+genrule(
+    name = "test_registration_inputs",
+    srcs = [
+        "//kmp/modules:module_suite_sources",
+        "//kmp/src/androidUnitTest/kotlin:BUILD.bazel",
+        "//kmp/src/commonTest/kotlin:BUILD.bazel",
+        "//kmp/src/jvmTest/kotlin:BUILD.bazel",
+    ],
+    outs = [
+        "test-registration/androidUnitTest.bazel",
+        "test-registration/commonTest.bazel",
+        "test-registration/jvmTest.bazel",
+        "test-registration/module-suites.txt",
+    ],
+    cmd = """
+        cp $(location //kmp/src/androidUnitTest/kotlin:BUILD.bazel) $(location test-registration/androidUnitTest.bazel)
+        cp $(location //kmp/src/commonTest/kotlin:BUILD.bazel) $(location test-registration/commonTest.bazel)
+        cp $(location //kmp/src/jvmTest/kotlin:BUILD.bazel) $(location test-registration/jvmTest.bazel)
+        cat $(locations //kmp/modules:module_suite_sources) > $(location test-registration/module-suites.txt)
+    """,
+)
+
+java_library(
+    name = "test_registration_inputs_as_resources",
+    resources = [":test_registration_inputs"],
+    resource_strip_prefix = "kmp/src/businessTest/kotlin",
+)
+
 # Test files that run in //kmp/modules:<module>_business_tests instead (scripts/kmp-module-tests-sync.py).
 _MODULE_BUSINESS_TEST_FILES = [
     path[len("businessTest/kotlin/"):]
@@ -223,6 +252,7 @@ kt_jvm_test(
         ":excalidraw_fixtures_as_resources",
         ":reachability_baseline_as_resource",
         ":observable_effect",
+        ":test_registration_inputs_as_resources",
     ],
     visibility = ["//kmp:__subpackages__"],
 )

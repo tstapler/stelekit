@@ -71,7 +71,7 @@ class SyntheticGraphGenerator(val config: Config = Config()) {
         val MEDIUM = Config(pageCount =   500, journalCount =  90, linkDensity = 0.25f, blocksPerPage = 4..20, hierarchyDepth = 4)
         val LARGE  = Config(pageCount =  2000, journalCount = 365, linkDensity = 0.35f, blocksPerPage = 3..25, hierarchyDepth = 4)
         // Calibrated to 2× a real ~4k-page / 6-year personal library
-        // (measured via ./gradlew :kmp:graphStats -PgraphPath=~/Documents/personal-wiki/logseq).
+        // (measured via bazel run //kmp:graph_stats -- <graph dir>).
         // Real: 3989 pages, 1465 journals, 0.18 block-link density, p25/p75 blocks/page = 3..63.
         val XLARGE = Config(
             pageCount         = 7_978,
