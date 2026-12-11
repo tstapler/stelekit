@@ -1,0 +1,185 @@
+"""Maven side of resolve_lock.py: downloads, Gradle version ordering and metadata parsing."""
+
+import collections
+import hashlib
+import os
+import pathlib
+import re
+import time
+import urllib.error
+import urllib.request
+from xml.etree import ElementTree
+
+
+class ResolveError(Exception):
+    pass
+
+
+class NotFound(ResolveError):
+    pass
+
+
+class Repository:
+    """Maven repositories tried in order, with an on-disk cache of what they returned."""
+
+    def __init__(self, urls, cache):
+        self.urls = urls
+        self.cache = pathlib.Path(cache)
+        self.memory = {}
+
+    def fetch(self, path, sha256=None):
+        if path not in self.memory:
+            cached = self.cache / path
+            data = cached.read_bytes() if cached.is_file() else None
+            if data is None or (sha256 and sha256_of(data) != sha256):
+                data = self._download(path)
+                cached.parent.mkdir(parents=True, exist_ok=True)
+                partial = cached.with_name(f"{cached.name}.{os.getpid()}.part")
+                partial.write_bytes(data)
+                partial.replace(cached)
+            self.memory[path] = data
+        data = self.memory[path]
+        if sha256 and sha256_of(data) != sha256:
+            raise ResolveError(f"{path}: sha256 {sha256_of(data)} differs from the published {sha256}")
+        return data
+
+    def _download(self, path):
+        for attempt in range(3):
+            errors, missing = [], 0
+            for url in self.urls:
+                try:
+                    with urllib.request.urlopen(f"{url}/{path}", timeout=60) as response:
+                        return response.read()
+                except OSError as e:
+                    errors.append(f"{url}: {e}")
+                    missing += _is_missing(e)
+            if missing == len(self.urls):
+                raise NotFound(f"{path} is in none of the repositories")
+            time.sleep(5 * (attempt + 1))
+        raise ResolveError(f"cannot download {path}:\n  " + "\n  ".join(errors))
+
+
+def _is_missing(error):
+    """HTTP 404, or its file:// equivalent."""
+    if isinstance(error, urllib.error.HTTPError):
+        return error.code == 404
+    return isinstance(getattr(error, "reason", None), FileNotFoundError)
+
+
+def sha256_of(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def artifact_path(module, version, file_name):
+    group, name = module.split(":")
+    for part in (group, name, version, file_name):
+        # These come from downloaded metadata and become URL and cache paths.
+        if not re.fullmatch(r"[\w.+\-]+", part) or ".." in part:
+            raise ResolveError(f"{module}:{version}: unsafe path component {part!r}")
+    return f"{group.replace('.', '/')}/{name}/{version}/{file_name}"
+
+
+# --- versions -----------------------------------------------------------------
+
+_SPECIAL = {"dev": -1, "rc": 1, "snapshot": 2, "final": 3, "ga": 4, "release": 5, "sp": 6}
+
+
+def version_parts(version):
+    return re.findall(r"\d+|[^\d.\-_+]+", version)
+
+
+def compare_versions(a, b):
+    """Gradle's version ordering: <0, 0 or >0."""
+    left, right = version_parts(a), version_parts(b)
+    for x, y in zip(left, right):
+        if x == y:
+            continue
+        if x.isdigit() and y.isdigit():
+            if int(x) != int(y):
+                return int(x) - int(y)
+            continue
+        if x.isdigit() or y.isdigit():
+            return 1 if x.isdigit() else -1
+        rank = _SPECIAL.get(x.lower(), 0) - _SPECIAL.get(y.lower(), 0)
+        if rank:
+            return rank
+        return -1 if x < y else 1
+    if len(left) == len(right):
+        return 0
+    longer, sign = (left, 1) if len(left) > len(right) else (right, -1)
+    return sign if longer[min(len(left), len(right))].isdigit() else -sign
+
+
+# --- metadata -----------------------------------------------------------------
+
+Request = collections.namedtuple("Request", "module version strictly constraint platform excludes")
+
+
+def parse_request(dependency, constraint):
+    module = f"{dependency['group']}:{dependency['module']}"
+    spec = dependency.get("version", {})
+    if spec.get("rejects"):
+        raise ResolveError(f"{module}: version 'rejects' is not supported")
+    if dependency.get("requestedCapabilities"):
+        raise ResolveError(f"{module}: requested capabilities are not supported")
+    strictly = spec.get("strictly")
+    version = strictly or spec.get("requires") or spec.get("prefers")
+    if version and re.search(r"[\[\]\(\),+]|^latest\.", version):
+        raise ResolveError(f"{module}: dynamic version {version} is not supported")
+    category = dependency.get("attributes", {}).get("org.gradle.category")
+    excludes = frozenset(f"{e.get('group', '*')}:{e.get('module', '*')}" for e in dependency.get("excludes", []))
+    return Request(module, version, bool(strictly), constraint, category in ("platform", "enforced-platform"), excludes)
+
+
+def is_excluded(module, excludes):
+    group, name = module.split(":")
+    return any(pattern in excludes for pattern in (module, f"{group}:*", f"*:{name}"))
+
+
+def select_variant(metadata, usage, platform, module):
+    """The variant a wasmJs compile ('kotlin-api') or runtime ('kotlin-runtime') classpath gets."""
+    matches = []
+    for variant in metadata.get("variants", []):
+        attributes = variant.get("attributes", {})
+        category = attributes.get("org.gradle.category", "library")
+        offered = attributes.get("org.gradle.usage")
+        if platform:
+            wanted = "java-api" if usage == "kotlin-api" else "java-runtime"
+            if category == "platform" and offered == wanted:
+                matches.append((0, variant))
+            continue
+        if category != "library" or attributes.get("org.jetbrains.kotlin.platform.type") != "wasm":
+            continue
+        if attributes.get("org.jetbrains.kotlin.wasm.target", "js") != "js":
+            continue
+        if offered == usage:
+            matches.append((0, variant))
+        elif usage == "kotlin-api" and offered == "kotlin-runtime":
+            matches.append((1, variant))
+    if matches:
+        best = min(rank for rank, _ in matches)
+        matches = [v for rank, v in matches if rank == best]
+    if len(matches) != 1:
+        found = [v["name"] for v in matches] or [v["name"] for v in metadata.get("variants", [])]
+        problem = "several" if matches else "no"
+        raise ResolveError(f"{module}: {problem} wasmJs variant for {usage}; candidates {found}")
+    return matches[0]
+
+
+def pom_metadata(gav, pom, usage):
+    """Metadata for a module published without Gradle metadata: no klib, just its dependencies."""
+    project = ElementTree.fromstring(pom)
+    for element in project.iter():
+        element.tag = element.tag.rsplit("}", 1)[-1]
+    if project.find("parent") is not None or project.find("dependencyManagement") is not None:
+        raise ResolveError(f"{gav} has only a POM, with a parent or dependencyManagement; not supported")
+    scopes = {"compile"} if usage == "kotlin-api" else {"compile", "runtime"}
+    dependencies = []
+    for d in project.findall("dependencies/dependency"):
+        if d.findtext("scope", "compile") not in scopes or d.findtext("optional") == "true":
+            continue
+        group, name, version = (d.findtext(key, "") for key in ("groupId", "artifactId", "version"))
+        if not version or "${" in group + name + version or d.find("exclusions") is not None:
+            raise ResolveError(f"{gav}: POM dependency {group}:{name} needs features that are not supported")
+        dependencies.append({"group": group, "module": name, "version": {"requires": version}})
+    return {"pom": True, "variants": [{"name": "pom", "dependencies": dependencies}]}

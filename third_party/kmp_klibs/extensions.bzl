@@ -1,7 +1,8 @@
 """Downloads the wasmJs klibs recorded in wasmjs.lock.json as @kmp_wasm//:compile, //:link,
 //:test_compile and //:test_link.
 
-Regenerate the lock after a dependency change: scripts/ci/check-klib-lock.sh
+wasmjs.deps.json lists the direct dependencies. After changing it, regenerate the lock:
+scripts/ci/check-klib-lock.sh --write
 """
 
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive", "http_file")
@@ -54,11 +55,11 @@ def _kmp_klibs_impl(module_ctx):
         build_file_content = 'filegroup(name = "files", srcs = glob(["*.mjs", "*.wasm"]), visibility = ["//visibility:public"])',
     )
 
-    # webpack must bundle the npm packages Gradle would; the rest of package.json is the bundler itself.
+    # webpack must bundle the npm packages the klibs ask for; the rest of package.json is the bundler itself.
     declared = json.decode(module_ctx.read(Label("//third_party/web_bundler:package.json")))["dependencies"]
     app = {n: v for n, v in declared.items() if n not in ["mocha", "source-map-loader", "webpack", "webpack-cli"]}
     if app != lock["npm"]:
-        fail("third_party/web_bundler/package.json app packages %s differ from Gradle's %s" % (app, lock["npm"]))
+        fail("third_party/web_bundler/package.json app packages %s differ from wasmjs.lock.json's %s" % (app, lock["npm"]))
 
     _hub(
         name = "kmp_wasm",

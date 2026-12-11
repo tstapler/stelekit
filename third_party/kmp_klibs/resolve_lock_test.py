@@ -1,0 +1,312 @@
+"""Hermetic tests: a fake Maven repository on disk, reached over file:// URLs."""
+
+import contextlib
+import hashlib
+import io
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+import zipfile
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+
+import resolve_lock  # noqa: E402
+from klib_graph import Graph  # noqa: E402
+from klib_maven import Repository, ResolveError, artifact_path, compare_versions  # noqa: E402
+
+API, RUNTIME = "kotlin-api", "kotlin-runtime"
+
+
+def dep(coordinate, **extra):
+    group, module, version = coordinate.split(":")
+    return {"group": group, "module": module, "version": {"requires": version}, **extra}
+
+
+class FakeMaven:
+    def __init__(self, root):
+        self.root = pathlib.Path(root)
+
+    def put(self, coordinate, name, data):
+        module, version = coordinate.rsplit(":", 1)
+        path = self.root / artifact_path(module, version, name)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+
+    def library(self, coordinate, api=(), runtime=None, constraints=(), manifest=True, npm=None):
+        """A wasmJs library with an api and a runtime variant sharing one klib."""
+        name, version = coordinate.split(":")[1:]
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w") as klib:
+            klib.writestr("default/manifest" if manifest else "placeholder", coordinate)
+            if npm:
+                klib.writestr("package.json", json.dumps({"dependencies": npm}))
+        data = buffer.getvalue()
+        file = f"{name}-{version}.klib"
+        self.put(coordinate, file, data)
+        files = [{"name": file, "url": file, "sha256": hashlib.sha256(data).hexdigest()}]
+        variants = [
+            {
+                "name": usage,
+                "attributes": {"org.gradle.usage": usage, "org.jetbrains.kotlin.platform.type": "wasm"},
+                "dependencies": list(deps),
+                "dependencyConstraints": list(constraints),
+                "files": files,
+            }
+            for usage, deps in ((API, api), (RUNTIME, api if runtime is None else runtime))
+        ]
+        self.module(coordinate, variants)
+
+    def module(self, coordinate, variants):
+        name, version = coordinate.split(":")[1:]
+        self.put(coordinate, f"{name}-{version}.module", json.dumps({"variants": variants}).encode())
+
+    def pom(self, coordinate, body=""):
+        name, version = coordinate.split(":")[1:]
+        self.put(coordinate, f"{name}-{version}.pom", f"<project>{body}</project>".encode())
+
+
+class ResolverTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.dir = pathlib.Path(temp.name)
+        self.maven = FakeMaven(self.dir / "repo")
+        self.url = (self.dir / "repo").as_uri()
+
+    def resolve(self, *roots, usage=API, excludes=()):
+        repository = Repository([self.url], self.dir / "cache")
+        graph = Graph(repository, usage, [resolve_lock.coordinate(r) for r in roots], excludes)
+        return [gav for gav, *_ in graph.resolve().klibs()]
+
+
+class GraphTest(ResolverTest):
+    def test_consumers_are_listed_before_their_dependencies(self):
+        self.maven.library("g:base:1.0")
+        self.maven.library("g:top:1.0", api=[dep("g:base:1.0")])
+        self.assertEqual(self.resolve("g:base:1.0", "g:top:1.0"), ["g:top:1.0", "g:base:1.0"])
+
+    def test_highest_version_wins_and_the_loser_takes_its_dependencies_along(self):
+        self.maven.library("g:old-only:1.0")
+        self.maven.library("g:lib:1.0", api=[dep("g:old-only:1.0")])
+        self.maven.library("g:lib:1.1")
+        self.maven.library("g:user:1.0", api=[dep("g:lib:1.1")])
+        self.assertEqual(self.resolve("g:lib:1.0", "g:user:1.0"), ["g:user:1.0", "g:lib:1.1"])
+
+    def test_compile_and_runtime_follow_their_own_variant(self):
+        self.maven.library("g:internal:1.0")
+        self.maven.library("g:lib:1.0", api=[], runtime=[dep("g:internal:1.0")])
+        self.assertEqual(self.resolve("g:lib:1.0"), ["g:lib:1.0"])
+        self.assertEqual(self.resolve("g:lib:1.0", usage=RUNTIME), ["g:lib:1.0", "g:internal:1.0"])
+
+    def test_available_at_redirects_to_the_platform_module(self):
+        self.maven.library("g:lib-wasm-js:1.0")
+        redirect = {"group": "g", "module": "lib-wasm-js", "version": "1.0", "url": "unused"}
+        self.maven.module(
+            "g:lib:1.0",
+            [
+                {
+                    "name": "wasmJs",
+                    "attributes": {"org.gradle.usage": API, "org.jetbrains.kotlin.platform.type": "wasm"},
+                    "available-at": redirect,
+                },
+                {"name": "jvm", "attributes": {"org.gradle.usage": "java-api"}},
+            ],
+        )
+        self.assertEqual(self.resolve("g:lib:1.0"), ["g:lib-wasm-js:1.0"])
+
+    def test_wasi_variant_is_not_taken(self):
+        self.maven.module(
+            "g:lib:1.0",
+            [
+                {
+                    "name": "wasi",
+                    "attributes": {
+                        "org.gradle.usage": API,
+                        "org.jetbrains.kotlin.platform.type": "wasm",
+                        "org.jetbrains.kotlin.wasm.target": "wasi",
+                    },
+                }
+            ],
+        )
+        with self.assertRaisesRegex(ResolveError, "no wasmJs variant"):
+            self.resolve("g:lib:1.0")
+
+    def test_a_constraint_raises_a_version_but_never_adds_a_module(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.library("g:lib:2.0")
+        self.maven.library("g:rules:1.0", constraints=[dep("g:lib:2.0")])
+        self.assertEqual(self.resolve("g:rules:1.0"), ["g:rules:1.0"])
+        self.assertEqual(sorted(self.resolve("g:rules:1.0", "g:lib:1.0")), ["g:lib:2.0", "g:rules:1.0"])
+
+    def test_a_constraint_seen_before_the_dependency_still_applies(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.library("g:lib:2.0")
+        self.maven.library("g:rules:1.0", constraints=[dep("g:lib:2.0")])
+        self.maven.library("g:late:1.0", api=[dep("g:lib:1.0")])
+        self.maven.library("g:middle:1.0", api=[dep("g:late:1.0")])
+        self.assertIn("g:lib:2.0", self.resolve("g:rules:1.0", "g:middle:1.0"))
+
+    def test_platform_dependency_contributes_constraints_and_no_artifact(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.library("g:lib:2.0")
+        self.maven.module(
+            "g:bom:1.0",
+            [
+                {
+                    "name": "apiElements",
+                    "attributes": {"org.gradle.category": "platform", "org.gradle.usage": "java-api"},
+                    "dependencyConstraints": [dep("g:lib:2.0")],
+                }
+            ],
+        )
+        bom = dep("g:bom:1.0", attributes={"org.gradle.category": "platform"})
+        self.maven.library("g:user:1.0", api=[bom, dep("g:lib:1.0")])
+        self.assertEqual(self.resolve("g:user:1.0"), ["g:user:1.0", "g:lib:2.0"])
+
+    def test_excludes_on_a_dependency_and_on_the_whole_graph(self):
+        self.maven.library("g:unwanted:1.0")
+        self.maven.library("g:lib:1.0", api=[dep("g:unwanted:1.0")])
+        self.maven.library("g:user:1.0", api=[dep("g:lib:1.0", excludes=[{"group": "g", "module": "unwanted"}])])
+        self.assertEqual(self.resolve("g:user:1.0"), ["g:user:1.0", "g:lib:1.0"])
+        self.assertEqual(self.resolve("g:lib:1.0", excludes=["g:unwanted"]), ["g:lib:1.0"])
+
+    def test_strict_version_conflict_is_an_error(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.library("g:lib:2.0")
+        strict = {"group": "g", "module": "lib", "version": {"strictly": "1.0"}}
+        self.maven.library("g:strict:1.0", api=[strict])
+        with self.assertRaisesRegex(ResolveError, "strict version"):
+            self.resolve("g:strict:1.0", "g:lib:2.0")
+
+    def test_unsupported_metadata_is_an_error(self):
+        self.maven.library("g:ranged:1.0", api=[dep("g:lib:[1.0,2.0)")])
+        with self.assertRaisesRegex(ResolveError, "dynamic version"):
+            self.resolve("g:ranged:1.0")
+
+    def test_placeholder_klib_is_left_off_but_its_dependencies_stay(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.library("g:empty:1.0", api=[dep("g:lib:1.0")], manifest=False)
+        self.assertEqual(self.resolve("g:empty:1.0"), ["g:lib:1.0"])
+
+    def test_pom_only_module_contributes_its_dependencies(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.pom(
+            "g:plain:1.0",
+            "<dependencies><dependency><groupId>g</groupId><artifactId>lib</artifactId>"
+            "<version>1.0</version></dependency></dependencies>",
+        )
+        self.assertEqual(self.resolve("g:plain:1.0"), ["g:lib:1.0"])
+
+    def test_pom_with_a_parent_is_an_error(self):
+        self.maven.pom("g:child:1.0", "<parent/>")
+        with self.assertRaisesRegex(ResolveError, "parent"):
+            self.resolve("g:child:1.0")
+
+    def test_download_that_differs_from_the_published_sha256_is_an_error(self):
+        self.maven.library("g:lib:1.0")
+        self.maven.put("g:lib:1.0", "lib-1.0.klib", b"tampered")
+        with self.assertRaisesRegex(ResolveError, "sha256"):
+            self.resolve("g:lib:1.0")
+
+    def test_path_traversal_in_metadata_is_an_error(self):
+        with self.assertRaisesRegex(ResolveError, "unsafe path"):
+            artifact_path("g:lib", "1.0", "../../etc/passwd")
+
+
+class VersionTest(unittest.TestCase):
+    def test_gradle_ordering(self):
+        ascending = [
+            "1.0-dev",
+            "1.0-alpha",
+            "1.0-beta",
+            "1.0-rc",
+            "1.0-SNAPSHOT",
+            "1.0",
+            "1.0.1",
+            "1.2",
+            "1.10",
+        ]
+        for lower, higher in zip(ascending, ascending[1:]):
+            self.assertLess(compare_versions(lower, higher), 0, f"{lower} < {higher}")
+            self.assertGreater(compare_versions(higher, lower), 0, f"{higher} > {lower}")
+        # kotlinx-datetime's compatibility build outranks the plain release.
+        self.assertGreater(compare_versions("0.7.1-0.6.x-compat", "0.7.1"), 0)
+
+
+class LockTest(ResolverTest):
+    def setUp(self):
+        super().setUp()
+        self.maven.library("g:skiko:1.0")
+        self.maven.put("g:skiko-runtime:1.0", "skiko-runtime-1.0.jar", b"jar")
+        self.maven.library("g:app:1.0", api=[dep("g:skiko:1.0")], npm={"ws": "8.0.0"})
+        self.maven.library("g:app:2.0", api=[dep("g:skiko:1.0")])
+        self.maven.library("g:test:1.0")
+        self.deps = {
+            "repositories": [self.url],
+            "test_wasm": [],
+            "api": ["g:app:1.0"],
+            "wasm": [],
+            "common": [],
+            "common_test": ["g:test"],
+            "test_constraints": ["g:test:1.0"],
+            "excludes": [],
+            "npm": {"mermaid": "1.0.0"},
+            "skiko_runtime": {"version_of": "g:skiko", "artifact": "g:skiko-runtime"},
+            "differs_from_module_bazel": {},
+        }
+        self.module_bazel = ""
+
+    def run_tool(self, mode):
+        (self.dir / "deps.json").write_text(json.dumps(self.deps))
+        (self.dir / "MODULE.bazel").write_text(self.module_bazel)
+        output = io.StringIO()
+        with contextlib.redirect_stdout(output):
+            code = resolve_lock.main(
+                [mode, "--deps", str(self.dir / "deps.json"), "--lock", str(self.dir / "lock.json")]
+                + ["--module-bazel", str(self.dir / "MODULE.bazel"), "--cache", str(self.dir / "cache")]
+            )
+        return code, output.getvalue()
+
+    def test_lock_contents(self):
+        self.assertEqual(self.run_tool("--write")[0], 0)
+        lock = json.loads((self.dir / "lock.json").read_text())
+        self.assertEqual(lock["compile"], ["g:app:1.0", "g:skiko:1.0"])
+        self.assertEqual(sorted(lock["test_link"]), ["g:app:1.0", "g:skiko:1.0", "g:test:1.0"])
+        self.assertEqual(len(lock["artifacts"]), 3)
+        self.assertEqual(lock["npm"], {"mermaid": "1.0.0", "ws": "8.0.0"})
+        self.assertEqual(lock["skiko_runtime"]["sha256"], hashlib.sha256(b"jar").hexdigest())
+
+    def test_check_fails_after_a_version_change_until_the_lock_is_rewritten(self):
+        self.run_tool("--write")
+        self.assertEqual(self.run_tool("--check")[0], 0)
+        self.deps["api"] = ["g:app:2.0"]
+        before = (self.dir / "lock.json").read_text()
+        code, output = self.run_tool("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("out of date", output)
+        self.assertEqual((self.dir / "lock.json").read_text(), before, "--check must not write")
+        self.run_tool("--write")
+        self.assertEqual(self.run_tool("--check")[0], 0)
+
+    def test_version_that_disagrees_with_module_bazel_fails(self):
+        self.run_tool("--write")
+        self.module_bazel = '"g:app-jvm:2.0",  # "g:app:1.0" in a comment does not count\n'
+        code, output = self.run_tool("--check")
+        self.assertEqual(code, 1)
+        self.assertIn("g:app: wasmjs.deps.json has 1.0, MODULE.bazel has ['2.0']", output)
+
+    def test_recorded_difference_passes_until_it_goes_stale(self):
+        self.run_tool("--write")
+        self.deps["differs_from_module_bazel"] = {"g:app": {"module_bazel": ["2.0"], "reason": "test"}}
+        self.module_bazel = '"g:app:2.0"'
+        self.assertEqual(self.run_tool("--check")[0], 0)
+        self.module_bazel = '"g:app:3.0"'
+        self.assertEqual(self.run_tool("--check")[0], 1)
+        self.module_bazel = '"g:app:1.0"'
+        self.assertIn("no longer differs", self.run_tool("--check")[1])
+
+
+if __name__ == "__main__":
+    unittest.main()
