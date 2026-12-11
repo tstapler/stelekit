@@ -52,6 +52,9 @@ def run_problem(text, finished, numtests):
         return "fatal exception when running tests"
     if finished != (numtests or 0):
         return "%d tests finished, expected numtests=%s" % (finished, numtests)
+    # An @AfterClass failure sends no per-test status; only the summary shows it.
+    if re.search(r"^FAILURES!!!", tail, re.M):
+        return "runner reported FAILURES"
     return None
 
 
@@ -136,14 +139,17 @@ def main(argv):
     results, problem = parse(text)
     if status:
         last = text.strip().splitlines()[-1:] or [""]
-        problem = "adb exited %d: %s" % (status, last[0])
-    adb("uninstall", test_pkg, check=False)
-    adb("uninstall", app_pkg, check=False)
-    xml = os.environ.get("XML_OUTPUT_FILE")
-    if xml:
-        open(xml, "w").write(junit(results))
-    code, msg = verdict(results, problem)
-    print(msg)
+        problem = "; ".join(filter(None, ["adb exited %d: %s" % (status, last[0]), problem]))
+    # Uninstall after reporting, so a wedged device cannot swallow the report.
+    try:
+        xml = os.environ.get("XML_OUTPUT_FILE")
+        if xml:
+            open(xml, "w").write(junit(results))
+        code, msg = verdict(results, problem)
+        print(msg, flush=True)
+    finally:
+        adb("uninstall", test_pkg, check=False)
+        adb("uninstall", app_pkg, check=False)
     return code
 
 

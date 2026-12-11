@@ -20,6 +20,7 @@ expect crash_exception 1 "instrumentation crashed: java.lang.IllegalStateExcepti
 expect bad_code 1 "no INSTRUMENTATION_CODE: -1"
 expect unfinished 1 "1 tests finished, expected numtests=2"
 expect fatal 1 "fatal exception when running tests"
+expect afterclass 1 "runner reported FAILURES"
 
 # Without "external" Bazel may replay a cached device result.
 grep -q 'tags = \["manual",.*"external"' "$PWD/third_party/android_instrumented/defs.bzl" || fail 'defs.bzl: missing "external" tag'
@@ -46,6 +47,19 @@ device() { FAKE=$1 timeout "${2:-20}" python3 "$run" app.apk test.apk app.pkg te
 device ok || fail "fake run should pass: $(cat "$tmp/out")"
 grep -q 'tests="3" failures="0" skipped="2"' "$tmp/test.xml" || fail "XML counts: $(cat "$tmp/test.xml")"
 [[ $(grep -c '<skipped/>' "$tmp/test.xml") == 2 ]] || fail "XML should mark 2 testcases skipped"
+
+FIXTURE="$d/fail.txt" device ok && fail "failing run should fail"
+grep -q 'failures="1" skipped="0"' "$tmp/test.xml" || fail "XML failure count: $(cat "$tmp/test.xml")"
+
+FIXTURE="$d/crash.txt" device adb_dies
+grep -q 'adb exited 1: .*instrumentation crashed' "$tmp/out" || fail "crash reason lost: $(cat "$tmp/out")"
+
+# adb's own output is captured, so assert on the "+ adb" trace: both packages, after the verdict.
+uninstalls_after() { [[ $(sed -n "/$1/,\$p" "$tmp/out" | grep -c '^+ adb uninstall') == 2 ]]; }
+device ok
+uninstalls_after 'tests passed' || fail "cleanup after a pass: $(cat "$tmp/out")"
+XML_OUTPUT_FILE="$tmp/no/such/dir.xml" device ok && fail "unwritable XML should fail"
+uninstalls_after '+ adb shell' || fail "cleanup skipped when the report fails: $(cat "$tmp/out")"
 
 device install_fails && fail "install failure should fail"
 grep -q INSTALL_FAILED_INSUFFICIENT_STORAGE "$tmp/out" || fail "adb stderr lost: $(cat "$tmp/out")"
