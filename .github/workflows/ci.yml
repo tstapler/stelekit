@@ -237,7 +237,12 @@ jobs:
           set -o pipefail
           bazel test //kmp/src/jvmTest/kotlin:sketch_engine_budgets --config=remote-cache \
             --cache_test_results=no --test_output=all 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/sketch-budgets.log"
-          grep -c '^SKETCH-BENCH ' "$RUNNER_TEMP/sketch-budgets.log"
+          # Not anchored: JUnit's progress dots can prefix a line.
+          for k in frame_ms_500_elements solve_ms_100_constraints hit_test_candidates_5000 import_ms_5000_elements \
+                   draw_list_build_ms_5000 native_decode_ms_5000 encode_ms_5000 save_bytes_5000; do
+            grep -qF "SKETCH-BENCH {\"key\":\"sketch.$k\"" "$RUNNER_TEMP/sketch-budgets.log" \
+              || { echo "::error::no SKETCH-BENCH line for sketch.$k"; exit 1; }
+          done
 
   # ── Change-scoped quality gate: incremental coverage + mutation ──────────
   # Runs only the tests tied to the PR's changed files (see kmp/build.gradle.kts) under JaCoCo:
