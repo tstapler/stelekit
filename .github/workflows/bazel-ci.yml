@@ -283,6 +283,79 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-business-test.log
 
+  # ── Incremental coverage over the changed lines (Bazel twin of ci.yml's Gradle diff-coverage job) ─────────
+  # Non-required and non-blocking while its numbers are compared with the Gradle gate; the Gradle job stays.
+  bazel-diff-coverage:
+    name: Bazel incremental coverage (changed lines)
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # merge-base against the PR base branch
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: "platform-tools"
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false  # PR-only job: read the caches the main-branch runs wrote
+
+      - name: Install Xvfb and uv
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
+          pipx install uv==0.8.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch PR base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Incremental coverage gate (selected Bazel tests, JaCoCo agent)
+        timeout-minutes: 50
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          MUTATE_TIMEOUT: 20m  # report-only, like the Gradle job's PIT step
+          BAZEL_FLAGS: --config=remote-cache
+        run: >
+          xvfb-run --auto-servernum
+          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --android --mutation --out "$HOME/bazel-diff-coverage"
+
+      - name: Post diff-coverage summary
+        if: always()
+        run: |
+          f="$HOME/bazel-diff-coverage/diff-coverage.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bazel-diff-coverage-reports
+          path: |
+            ~/bazel-diff-coverage/*.xml
+            ~/bazel-diff-coverage/index.html
+            ~/bazel-diff-coverage/diff-coverage.md
+            ~/bazel-diff-coverage/pitest/
+          retention-days: 7
+
   # ── Android build ──────────────────────────────────────────────────────────
   bazel-android:
     name: Bazel Android build
