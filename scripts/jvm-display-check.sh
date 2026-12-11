@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Decides whether Compose Desktop's AWT-based UI/screenshot tests (bazel jvm_tests, gradle jvmTest)
+# Decides whether Compose Desktop's AWT-based UI/screenshot tests (bazel test //kmp:jvm_tests)
 # can run here, and if so, whether they need Xvfb.
 #
 # Xvfb itself doesn't care whether the host session is X11 or Wayland — it's a self-contained
@@ -41,8 +41,8 @@ report() {
     else
         echo "jvm-display-check: no reachable X11 display and xvfb-run is not installed — UI/screenshot tests can't run here." >&2
         echo "  Install once: sudo pacman -S xorg-server-xvfb   (Manjaro/Arch; CI installs the 'xvfb' apt package)" >&2
-        echo "  Or fall back: bazel test //kmp:business_tests / ./gradlew jvmTest --tests '*BusinessTest'  (no UI, unaffected)" >&2
-        echo "  Or use:       ./gradlew testDebugUnitTest  (Robolectric — headless, needs no display at all)" >&2
+        echo "  Or fall back: bazel test //kmp:business_tests  (no UI, unaffected)" >&2
+        echo "  Or use:       bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android  (Robolectric, needs no display)" >&2
     fi
 }
 

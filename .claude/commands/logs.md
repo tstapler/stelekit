@@ -23,7 +23,7 @@ Today's log:
 cat ~/.stelekit/logs/stelekit-$(date +%F).log
 ```
 
-If the file doesn't exist, the app is likely running via `./gradlew run` — logs go to stdout/stderr in that terminal.
+If the file doesn't exist, the app is likely running via `./dev.sh` or `bazel run //kmp:desktop_app` — logs go to stdout/stderr in that terminal.
 
 ### Log Format
 
@@ -156,10 +156,10 @@ grep 'duplicate\|Deleted duplicate\|Re-parented block' "$LOG"
 
 ### When Logs Aren't Available
 
-If `~/.stelekit/logs/` doesn't exist, the app was likely launched via Gradle:
+If `~/.stelekit/logs/` doesn't exist, the app was likely run from source:
 
 ```bash
-./gradlew kmp:run 2>&1 | tee /tmp/stelekit-run.log
+./dev.sh 2>&1 | tee /tmp/stelekit-run.log
 ```
 
 Then search `/tmp/stelekit-run.log` with the patterns above.

@@ -155,6 +155,13 @@ jobs:
       - name: Smoke-test the dmg
         run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-macos/*.dmg
 
+      - name: Install the dev variant (scripts/install-dev.sh)
+        run: |
+          scripts/install-dev.sh
+          app="$HOME/Applications/stelekit-dev.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = dev.stapler.stelekit.dev
+          "$app/Contents/MacOS/stelekit-dev" sketch help
+
       - name: Compare contents with the latest release dmg
         env:
           GH_TOKEN: ${{ github.token }}
@@ -225,9 +232,12 @@ jobs:
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
-      - name: Use the committed version
-        run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is). One patch above the committed
+      # version, so the upgrade test below installs a newer msi over a released one.
+      - name: Use the next patch version
+        run: |
+          IFS=. read -r major minor patch < <(tr -d '\r' < version.txt)  # CRLF checkout on Windows
+          echo "VERSION=v$major.$minor.$((patch + 1))" >> "$GITHUB_ENV"
 
       - name: Package msi
         uses: nick-fields/retry@v4
@@ -240,6 +250,14 @@ jobs:
 
       - name: Install the msi and smoke-test
         run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-windows/*.msi
+
+      # v0.127.12 is the last msi built with Gradle: existing installs must upgrade, not install side by side.
+      - name: Upgrade a Gradle-built install
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.127.12 -R "$GITHUB_REPOSITORY" -p '*windows.msi' -O "$RUNNER_TEMP/gradle-release.msi"
+          scripts/ci/test-msi-upgrade.sh "$RUNNER_TEMP/gradle-release.msi" "$RUNNER_TEMP"/release-windows/*.msi "$VERSION"
 
       - name: Compare contents with the latest release msi
         env:
