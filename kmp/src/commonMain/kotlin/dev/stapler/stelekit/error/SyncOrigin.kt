@@ -23,9 +23,3 @@ enum class SyncOrigin {
     Cli,
     Quiesce,
 }
-
-fun coverageGateCanary(n: Int): String {
-    val doubled = n * 2
-    val label = if (doubled > 10) "big" else "small"
-    return "$label:$doubled"
-}
