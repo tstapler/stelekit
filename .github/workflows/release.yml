@@ -444,12 +444,6 @@ jobs:
           external-cache: true
           cache-save: false
 
-      # The Android profgen repository rule shells out to `unzip`; Git for Windows ships one.
-      - name: Put Git's unzip on PATH
-        run: |
-          test -x /usr/bin/unzip
-          cygpath -w /usr/bin >> "$GITHUB_PATH"
-
       - name: Package msi
         uses: nick-fields/retry@v4
         env:

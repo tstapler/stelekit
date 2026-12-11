@@ -18,6 +18,9 @@ case "$(uname -s)" in
     icons=(--icon unused --icon-icns "$PWD/bazel-bin/kmp/src/jvmMain/resources/icons/icon.icns")
     ;;
   MINGW*|MSYS*)
+    # The Android profgen repository rule shells out to `unzip`; not every runner image's Git ships it.
+    command -v unzip || choco install unzip --version=6.0.0.20250209 -y --no-progress
+    command -v unzip
     # Short output root because of the Windows path length limit.
     bazel --output_user_root=C:/b build --verbose_failures --action_env=PATH --host_action_env=PATH "$jar"
     type=msi suffix=windows.msi

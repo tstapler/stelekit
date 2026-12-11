@@ -225,12 +225,6 @@ jobs:
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      # The Android profgen repository rule shells out to `unzip`; Git for Windows ships one.
-      - name: Put Git's unzip on PATH
-        run: |
-          test -x /usr/bin/unzip
-          cygpath -w /usr/bin >> "$GITHUB_PATH"
-
       # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
       - name: Use the committed version
         run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
