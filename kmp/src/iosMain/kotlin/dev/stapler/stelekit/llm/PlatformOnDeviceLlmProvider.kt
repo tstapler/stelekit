@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Tyler Stapler
 // SPDX-License-Identifier: Elastic-2.0
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class) // cinterop bindings
+
 package dev.stapler.stelekit.llm
 
 // Story 5.5c: replaces the Epic 1 placeholder (`null`) with the real Foundation Models

@@ -1,5 +1,7 @@
 // Copyright (c) 2026 Tyler Stapler
 // SPDX-License-Identifier: Elastic-2.0
+@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class) // cinterop bindings
+
 package dev.stapler.stelekit.llm
 
 import dev.stapler.stelekit.voice.IosOnDeviceLlmFormatterProvider
