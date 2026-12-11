@@ -369,8 +369,13 @@ class GraphLoadTimingTest {
             println("\n[synthetic/in-memory] ${stats.pageCount} pages, ${stats.journalCount} journals, ${stats.totalLinks} links")
             val pageRepo  = InMemoryPageRepository()
             val blockRepo = InMemoryBlockRepository()
-            loadAndTime(dir.absolutePath, GraphLoader(fileSystem, pageRepo, blockRepo), "synthetic / in-memory") {
-                pageRepo.getAllPagesSnapshot().getOrNull()?.size ?: 0
+            val loader    = GraphLoader(fileSystem, pageRepo, blockRepo)
+            try {
+                loadAndTime(dir.absolutePath, loader, "synthetic / in-memory") {
+                    pageRepo.getAllPagesSnapshot().getOrNull()?.size ?: 0
+                }
+            } finally {
+                loader.dispose() // stops the file watcher the load started
             }
             Unit
         } finally {
@@ -383,14 +388,18 @@ class GraphLoadTimingTest {
         val cfg    = syntheticConfig()
         val dir    = tempDir("stelekit-bench-sql")
         val scope  = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val cleanup = mutableListOf<() -> Unit>()
         try {
             val stats = SyntheticGraphGenerator(cfg).generate(dir)
             println("\n[synthetic/SQLite] ${stats.pageCount} pages, ${stats.journalCount} journals, ${stats.totalLinks} links")
             val factory = RepositoryFactoryImpl(DriverFactory(), "jdbc:sqlite:${File(dir, "bench.db").absolutePath}")
+            cleanup += factory::close
             val repoSet = factory.createRepositorySet(GraphBackend.SQLDELIGHT, scope)
             val (queryStatsRepository, telemetryDriver) = attachQueryStats(repoSet, dir)
+            cleanup += telemetryDriver::close
             val loader  = GraphLoader(fileSystem, repoSet.pageRepository, repoSet.blockRepository,
                                       externalWriteActor = repoSet.writeActor, histogramWriter = repoSet.histogramWriter)
+            cleanup += loader::dispose
             val result = loadAndTime(dir.absolutePath, loader, "synthetic / SQLite") {
                 repoSet.pageRepository.getAllPagesSnapshot().getOrNull()?.size ?: 0
             }
@@ -432,9 +441,8 @@ class GraphLoadTimingTest {
                 ),
             )
             writeQueryStatsJson(java.io.File(outputDir, "benchmark-query-stats.json"), queryStats)
-            telemetryDriver.close()
-            factory.close()
         } finally {
+            cleanup.asReversed().forEach { it() }
             scope.cancel()
             dir.deleteRecursively()
         }
@@ -490,11 +498,13 @@ class GraphLoadTimingTest {
         val cfg   = syntheticConfig()
         val dir   = tempDir("stelekit-jank-syn")
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val cleanup = mutableListOf<() -> Unit>()
         try {
             val stats = SyntheticGraphGenerator(cfg).generate(dir)
             println("\n[jank/synthetic] ${stats.pageCount} pages, ${stats.journalCount} journals, ${stats.totalLinks} links")
 
             val factory = RepositoryFactoryImpl(DriverFactory(), "jdbc:sqlite:${File(dir, "jank.db").absolutePath}")
+            cleanup += factory::close
             val repoSet = factory.createRepositorySet(GraphBackend.SQLDELIGHT, scope)
             val actor   = repoSet.writeActor ?: run {
                 println("[jank/synthetic] SKIPPED — no write actor (non-SQLDelight backend)")
@@ -502,6 +512,7 @@ class GraphLoadTimingTest {
             }
             val loader  = GraphLoader(fileSystem, repoSet.pageRepository, repoSet.blockRepository,
                                       externalWriteActor = actor, histogramWriter = repoSet.histogramWriter)
+            cleanup += loader::dispose
 
             val results = runWriteLatencyBenchmark(dir.absolutePath, actor, loader, "synthetic")
             printWriteLatencyReport("synthetic", results)
@@ -528,8 +539,8 @@ class GraphLoadTimingTest {
                     "jankFactor"        to (Math.round(jankFactor * 100.0) / 100.0),
                 ),
             )
-            factory.close()
         } finally {
+            cleanup.asReversed().forEach { it() }
             scope.cancel()
             dir.deleteRecursively()
         }
@@ -556,12 +567,16 @@ class GraphLoadTimingTest {
         val dir = java.io.File(System.getProperty("user.home"), ".stelekit-test-large-page-${System.nanoTime()}")
             .also { it.mkdirs() }
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        val cleanup = mutableListOf<() -> Unit>()
         try {
             SyntheticGraphGenerator(cfg).generate(dir)
             val factory = RepositoryFactoryImpl(DriverFactory(), "jdbc:sqlite:${File(dir, "largepage.db").absolutePath}")
+            cleanup += factory::close
             val repoSet = factory.createRepositorySet(GraphBackend.SQLDELIGHT, scope)
             val (queryStatsRepository, telemetryDriver) = attachQueryStats(repoSet, dir)
+            cleanup += telemetryDriver::close
             val loader = repoSet.createGraphLoader(fileSystem)
+            cleanup += loader::dispose
             loader.loadGraphProgressive(
                 notesPath             = EffectiveNotesPath(dir.absolutePath),
                 immediateJournalCount = 10,
@@ -615,12 +630,12 @@ class GraphLoadTimingTest {
             assertNotNull(blocksSelectStat, "no blocks:select stat recorded")
             val p99 = blocksSelectStat.estimatePercentile(0.99)
             println("[large-page] blocks:select p99=${p99}ms (calls=${blocksSelectStat.calls})")
+            // p99 is a histogram bucket bound (..., 100, 500), so this allows at most 100ms.
             assertTrue(p99 < 200,
-                "blocks:select p99=${p99}ms exceeds 200ms — likely missing composite index " +
+                "blocks:select p99 bucket=${p99}ms exceeds 100ms — likely missing composite index " +
                 "idx_blocks_page_uuid_position (production impact: p99 was 203 seconds on Android)")
-            telemetryDriver.close()
-            factory.close()
         } finally {
+            cleanup.asReversed().forEach { it() }
             scope.cancel()
             dir.deleteRecursively()
         }

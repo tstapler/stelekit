@@ -19,5 +19,5 @@ for f in sorted(glob.glob(os.path.join(history, "*.json")), reverse=True):
         if key(f) == want:
             print(f)
             break
-    except ValueError:  # old entries include invalid JSON
+    except ValueError:  # skip an unreadable entry rather than fail the job
         continue
