@@ -12,8 +12,11 @@ inline a function out of an instrumented jar (`Illegal LDC constant $jacocoData`
 PlatformLock.withLock inlined into //kmp/modules:persist). Attaching the agent leaves every compile
 action, and its cache entry, untouched.
 
+--baseline --tier T is the nightly's mode (coverage-run.sh): every test target of the tier, no diff, and
+JaCoCo's own XML (jacoco-T.xml) instead of the repo-path rewrite diff-cover needs.
+
 Usage: scripts/ci/bazel-diff-coverage.py [--base origin/main] [--threshold 80] [--out DIR]
-                                         [--android] [--all-tests] [--tier jvm|android | --gate | --mutation]
+                                         [--android] [--baseline] [--tier jvm|android | --gate | --mutation]
 Env:   BAZEL (default `bazel`), BAZEL_FLAGS (extra flags), BAZEL_ANDROID_FLAGS (after --config=android),
        JACOCO_HOME (jar cache)
 """
@@ -31,7 +34,7 @@ import time
 import urllib.request
 import xml.etree.ElementTree as ET
 
-JACOCO = "0.8.12"  # same as Gradle's jacoco toolVersion (coverage-baseline.yml)
+JACOCO = "0.8.12"
 JACOCO_JARS = {
     "agent": ("org.jacoco.agent", f"org.jacoco.agent-{JACOCO}-runtime.jar",
               "115e8e6e6593ca3a9892dfef695df4d487c706e59e71e64dc0ab95716ee02622"),
@@ -54,6 +57,8 @@ MAIN_SRC = re.compile(r"^kmp/src/(commonMain|jvmCommonMain|jvmMain|androidMain)/
 # Source sets a Bazel test can depend on; iosTest etc. have no targets and would fail the rdeps query.
 SRC_ANY = re.compile(r"^kmp/src/(commonMain|jvmCommonMain|jvmMain|androidMain|commonTest|businessTest|jvmTest"
                      r"|androidUnitTest)/kotlin/.+\.kt$")
+# commonTest on Android: `manual` so the PR gate skips it, so the baseline has to name it.
+ANDROID_MANUAL_TESTS = ["//kmp/src/androidUnitTest/kotlin:common_tests"]
 STATS = "kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats"
 # Every target that compiles main sources, and where its class jars land. A pattern matching nothing is fatal.
 JVM_BUILDS = ["//kmp/src/jvmMain/kotlin:jvm_main_lib", "//kmp/src/jvmMain/kotlin:mermaid_lib", f"//{STATS}:stats"]
@@ -105,6 +110,16 @@ def test_targets(bazel, files, android):
     q = f'{tests} except attr(tags, "\\bmanual\\b", {tests})'
     res = out([bazel, "query", "--keep_going", "--output=label", q])
     return sorted(t for t in res if is_android(t) == android and "detekt" not in t)
+
+
+def all_test_targets(bazel, android):
+    """Every JVM or Android unit test target of the app; `manual` ones (benchmarks, devices) only if listed above."""
+    tests = 'kind("(kt_jvm|android_local)_test rule", //kmp/... + //androidApp/...)'
+    res = out([bazel, "query", "--output=label", f'{tests} except attr(tags, "\\bmanual\\b", {tests})'])
+    found = [t for t in res if is_android(t) == android] + (ANDROID_MANUAL_TESTS if android else [])
+    if not found:
+        sys.exit("FAIL: the query found no test target")
+    return sorted(found)
 
 
 def download(urls, rounds=3):
@@ -190,11 +205,7 @@ def tier_applies(main_changed, android):
 
 def measure(a, bazel, flags, jac, src_files, android):
     """Returns (JaCoCo XML, bazel test exit code). No selected tests still yields a report, at 0%."""
-    if a.all_tests:
-        targets = (["//kmp/src/androidUnitTest/kotlin:android_unit_tests"] if android
-                   else ["//kmp:jvm_tests", "//kmp:business_tests"])
-    else:
-        targets = test_targets(bazel, src_files, android)
+    targets = all_test_targets(bazel, android) if a.baseline else test_targets(bazel, src_files, android)
     tier = "android" if android else "jvm"
     print(f"{tier} test targets: {targets}", file=sys.stderr)
     exec_dir = os.path.abspath(os.path.join(a.out, "exec"))
@@ -213,7 +224,8 @@ def measure(a, bazel, flags, jac, src_files, android):
     xml = os.path.join(a.out, f"jacoco-{tier}.xml")
     builds, pats = (ANDROID_BUILDS, ANDROID_JARS) if android else (JVM_BUILDS, JVM_JARS)
     report_xml(jac["cli"], exec_files, class_jars(bazel, flags, builds, cfg if android else [], pats), xml)
-    use_repo_paths(xml, android, source_index())
+    if not a.baseline:
+        use_repo_paths(xml, android, source_index())
     return xml, rc
 
 
@@ -420,11 +432,20 @@ def main():
     mode.add_argument("--tier", choices=["jvm", "android"], help="only run this tier's tests and write its XML")
     mode.add_argument("--gate", action="store_true", help="only gate the XML that both --tier runs left in --out")
     mode.add_argument("--mutation", action="store_true", help="only run PIT on the changed classes (report-only)")
-    ap.add_argument("--all-tests", action="store_true", help="skip selection, run the whole suites")
+    ap.add_argument("--baseline", action="store_true", help="with --tier: run every test, report whole-tree coverage")
     a = ap.parse_args()
+    if a.baseline and not a.tier:
+        ap.error("--baseline needs --tier")
     bazel = os.environ.get("BAZEL", "bazel")
     flags = shlex.split(os.environ.get("BAZEL_FLAGS", ""))
     os.makedirs(a.out, exist_ok=True)
+    jacoco_home = os.environ.get("JACOCO_HOME", os.path.expanduser("~/.cache/stelekit/jacoco"))
+
+    if a.baseline:
+        _, rc = measure(a, bazel, flags, fetch_jacoco(jacoco_home), [], a.tier == "android")
+        if rc:
+            print(f"FAIL: bazel test exited {rc}", file=sys.stderr)
+        return rc
 
     files = changed_files(a.base)
     main_changed = [f for f in files if MAIN_SRC.match(f)]
@@ -453,7 +474,7 @@ def main():
             print(f"FAIL: missing coverage report(s): {', '.join(absent)}", file=sys.stderr)
             return 1
     elif tiers:
-        jac = fetch_jacoco(os.environ.get("JACOCO_HOME", os.path.expanduser("~/.cache/stelekit/jacoco")))
+        jac = fetch_jacoco(jacoco_home)
         for tier in tiers:
             xml, rc = measure(a, bazel, flags, jac, src_files, tier == "android")
             test_rc |= rc

@@ -31,6 +31,9 @@ import dev.stapler.stelekit.parser.RealWorldMarkdownTest
 import dev.stapler.stelekit.parser.ReproduceIssueTest
 import dev.stapler.stelekit.parser.ReproductionTest
 import dev.stapler.stelekit.parser.TimestampParserTest
+import dev.stapler.stelekit.parsing.BlockConstructsSpec
+import dev.stapler.stelekit.parsing.InlineLinksSpec
+import dev.stapler.stelekit.parsing.OutlinerExtensionsSpec
 import dev.stapler.stelekit.parsing.OutlinerParserTest
 import dev.stapler.stelekit.parsing.TableBlockContentShapeTest
 import org.junit.runner.RunWith
@@ -70,6 +73,9 @@ import org.junit.runners.Suite
     ReproduceIssueTest::class,
     ReproductionTest::class,
     TimestampParserTest::class,
+    BlockConstructsSpec::class,
+    InlineLinksSpec::class,
+    OutlinerExtensionsSpec::class,
     OutlinerParserTest::class,
     TableBlockContentShapeTest::class,
 )

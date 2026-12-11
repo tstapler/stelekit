@@ -47,3 +47,9 @@ kt_jvm_test(
         "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
 )
+
+# Generated suite compiled into //kmp/src/commonTest/kotlin:common_tests_android_lib.
+exports_files(
+    ["AllCommonAndroidTests.kt"],
+    visibility = ["//kmp/src/commonTest/kotlin:__pkg__"],
+)

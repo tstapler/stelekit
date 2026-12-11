@@ -221,6 +221,8 @@ kt_jvm_library(
         "dev/stapler/stelekit/platform/V2StorageStatusTest.kt",
         "dev/stapler/stelekit/platform/SidecarLiveSetTest.kt",
         "dev/stapler/stelekit/platform/Utf8PrefixTest.kt",
+        "dev/stapler/stelekit/platform/sensor/SensorDataPropagationTest.kt",
+        "dev/stapler/stelekit/service/DroppedFileBytesTest.kt",
         "dev/stapler/stelekit/platform/diagnostics/ExitRecordFormatterTest.kt",
         "dev/stapler/stelekit/platform/diagnostics/LogRedactorTest.kt",
         "dev/stapler/stelekit/platform/diagnostics/ProcStatParserTest.kt",
@@ -700,7 +702,37 @@ kt_android_library(
 # The transfer module's commonTest sources, for //kmp/modules:transfer_tests (W9 G7: a per-module test target).
 exports_files(
     glob(["dev/**/*.kt"]),
-    visibility = ["//kmp/modules:__pkg__"],
+    visibility = [
+        "//kmp/modules:__pkg__",
+        "//kmp/src/jvmTest/kotlin:__pkg__",
+    ],
+)
+
+# Every common test compiled against Android's `actual`s, for //kmp/src/androidUnitTest/kotlin:common_tests.
+kt_android_library(
+    name = "common_tests_android_lib",
+    srcs = glob(["**/*.kt"]) + ["//kmp/modules:AllCommonAndroidTests.kt"],
+    custom_package = "dev.stapler.stelekit.commontests",
+    testonly = True,
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    associates = ["//kmp/src/androidMain/kotlin:android_main"],
+    tags = ["manual"],
+    visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
+    deps = [
+        "@maven//:com_squareup_okio_okio_fakefilesystem_jvm",
+        "@maven//:io_kotest_kotest_assertions_core_jvm",
+        "@maven//:io_kotest_kotest_property_jvm",
+        "@maven//:io_ktor_ktor_client_mock_jvm",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlin_kotlin_reflect",
+        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
 )
 
 # Every common test, for the wasmJs test compile (//kmp:web_test_klib).

@@ -2,8 +2,6 @@
 // SPDX-License-Identifier: Elastic-2.0
 
 import java.io.File as IoFile
-import java.security.MessageDigest
-import java.util.zip.ZipFile
 import java.text.SimpleDateFormat
 import java.util.Date
 import org.gradle.jvm.toolchain.JavaLanguageVersion
@@ -19,7 +17,6 @@ plugins {
     id("io.github.takahirom.roborazzi") version "1.59.0"
     id("org.jetbrains.kotlinx.benchmark")
     id("io.gitlab.arturbosch.detekt")
-    id("jacoco")
 }
 
 kotlin {
@@ -490,135 +487,6 @@ if (project.findProperty("enableJs") == "true") {
                 }
             }
         }
-    }
-}
-
-// A file's published name can differ from the cached one; the .module metadata maps them.
-// Ask Gradle for it: a restored CI cache need not hold the file, and guessing writes a bad URL.
-// `like` supplies the attributes that pick a variant when a module publishes several for one target.
-fun publishedKlibName(
-    id: org.gradle.api.artifacts.component.ModuleComponentIdentifier,
-    f: IoFile,
-    like: Configuration? = null,
-): String {
-    val module = configurations
-        .detachedConfiguration(dependencies.create("${id.group}:${id.module}:${id.version}@module"))
-        .apply {
-            isTransitive = false
-            like?.attributes?.let { from ->
-                from.keySet().forEach { key ->
-                    @Suppress("UNCHECKED_CAST")
-                    attributes.attribute(key as Attribute<Any>, from.getAttribute(key)!!)
-                }
-            }
-        }
-        .singleFile
-    val json = groovy.json.JsonSlurper().parse(module) as Map<*, *>
-    return (json["variants"] as List<*>)
-        .flatMap { ((it as Map<*, *>)["files"] as? List<*>).orEmpty() }
-        .map { it as Map<*, *> }
-        .firstOrNull { it["name"] == f.name }?.get("url") as String? ?: f.name
-}
-
-// ── Klib lock for the Bazel wasmJs build ───────────────────────────────────────
-// Gradle picks the wasm variants and versions; Bazel downloads exactly what is recorded here.
-// Regenerate after a dependency change: scripts/ci/check-klib-lock.sh
-if (project.findProperty("enableJs") == "true") {
-    tasks.register("dumpWasmJsKlibLock") {
-        notCompatibleWithConfigurationCache("resolves configurations at execution time")
-        val compile = configurations.named("wasmJsCompileClasspath")
-        val runtime = configurations.named("wasmJsRuntimeClasspath")
-        val testCompile = configurations.named("wasmJsTestCompileClasspath")
-        val testRuntime = configurations.named("wasmJsTestRuntimeClasspath")
-        val lockFile = rootProject.file("third_party/kmp_klibs/wasmjs.lock.json")
-        // Every npm package the app's code imports, including those klibs ask for (@js-joda/core).
-        dependsOn("wasmJsPackageJson")
-        val packageJson = rootProject.file("build/wasm/packages/stelekit-kmp/package.json")
-        doLast {
-            fun resolve(config: NamedDomainObjectProvider<Configuration>) = config.get().incoming.artifacts.artifacts
-                .mapNotNull { a ->
-                    (a.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)
-                        ?.let { it to a.file }
-                }
-                // Some publications ship an empty placeholder klib, which the Kotlin plugin leaves off.
-                .filter { (_, f) -> f.extension == "klib" && ZipFile(f).use { it.getEntry("default/manifest") != null } }
-
-            val compileFiles = resolve(compile)
-            val runtimeFiles = resolve(runtime)
-            val testCompileFiles = resolve(testCompile)
-            val testRuntimeFiles = resolve(testRuntime)
-            val entries = (compileFiles + runtimeFiles + testCompileFiles + testRuntimeFiles)
-                .distinctBy { it.second }.map { (id, f) ->
-                val sha = MessageDigest.getInstance("SHA-256").digest(f.readBytes())
-                    .joinToString("") { "%02x".format(it) }
-                linkedMapOf(
-                    "gav" to "${id.group}:${id.module}:${id.version}",
-                    "path" to "${id.group.replace('.', '/')}/${id.module}/${id.version}/${publishedKlibName(id, f)}",
-                    "sha256" to sha,
-                )
-            }
-            // Order matters to the compiler, so each scope keeps Gradle's.
-            fun names(files: List<Pair<org.gradle.api.artifacts.component.ModuleComponentIdentifier, IoFile>>) =
-                files.map { (id, _) -> "${id.group}:${id.module}:${id.version}" }
-            // The Skiko runtime ships as a jar beside the klib, at the same version.
-            val skiko = compileFiles.first { (id, _) -> id.group == "org.jetbrains.skiko" && id.module == "skiko-wasm-js" }.first
-            val runtimeJar = configurations
-                .detachedConfiguration(dependencies.create("org.jetbrains.skiko:skiko-js-wasm-runtime:${skiko.version}@jar"))
-                .apply { isTransitive = false }
-                .singleFile
-            val skikoRuntime = linkedMapOf(
-                "path" to "org/jetbrains/skiko/skiko-js-wasm-runtime/${skiko.version}/skiko-js-wasm-runtime-${skiko.version}.jar",
-                "sha256" to MessageDigest.getInstance("SHA-256").digest(runtimeJar.readBytes())
-                    .joinToString("") { "%02x".format(it) },
-            )
-            // third_party/web_bundler/package.json must declare these same versions.
-            val npm = ((groovy.json.JsonSlurper().parse(packageJson) as Map<*, *>)["dependencies"] as Map<*, *>)
-                .map { (k, v) -> k as String to v as String }.toMap().toSortedMap()
-
-            lockFile.parentFile.mkdirs()
-            lockFile.writeText(
-                groovy.json.JsonOutput.prettyPrint(
-                    groovy.json.JsonOutput.toJson(
-                        linkedMapOf(
-                            "artifacts" to entries, "compile" to names(compileFiles), "link" to names(runtimeFiles),
-                            "test_compile" to names(testCompileFiles), "test_link" to names(testRuntimeFiles),
-                            "skiko_runtime" to skikoRuntime, "npm" to npm,
-                        )
-                    )
-                ) + "\n"
-            )
-            logger.lifecycle("Wrote ${entries.size} klibs (${compileFiles.size} compile, ${runtimeFiles.size} link) to $lockFile")
-        }
-    }
-}
-
-// Same for the Bazel iOS simulator build (//kmp/ios:kmp_klib). Runs on any host: it only resolves.
-tasks.register("dumpIosKlibLock") {
-    notCompatibleWithConfigurationCache("resolves configurations at execution time")
-    val compile = configurations.named("iosSimulatorArm64CompileKlibraries")
-    val lockFile = rootProject.file("third_party/kmp_klibs/ios_simulator_arm64.lock.json")
-    doLast {
-        val artifacts = compile.get().incoming.artifacts.artifacts
-            .mapNotNull { a ->
-                (a.id.componentIdentifier as? org.gradle.api.artifacts.component.ModuleComponentIdentifier)
-                    ?.let { it to a.file }
-            }
-            .filter { (_, f) -> f.extension == "klib" && ZipFile(f).use { it.getEntry("default/manifest") != null } }
-            .map { (id, f) ->
-                val name = publishedKlibName(id, f, compile.get())
-                linkedMapOf(
-                    // One module can publish several klibs (its cinterop bindings).
-                    "name" to name.removeSuffix(".klib"),
-                    "path" to "${id.group.replace('.', '/')}/${id.module}/${id.version}/$name",
-                    "sha256" to MessageDigest.getInstance("SHA-256").digest(f.readBytes())
-                        .joinToString("") { "%02x".format(it) },
-                )
-            }
-            .sortedBy { it["path"] }
-        lockFile.writeText(
-            groovy.json.JsonOutput.prettyPrint(groovy.json.JsonOutput.toJson(linkedMapOf("artifacts" to artifacts))) + "\n"
-        )
-        logger.lifecycle("Wrote ${artifacts.size} klibs to $lockFile")
     }
 }
 
@@ -1313,26 +1181,6 @@ android {
     }
 }
 
-// ── Jacoco Code Coverage Configuration ──────────────────────────────────────────
-// Full-suite reports for coverage-baseline.yml. The per-PR gate is Bazel: scripts/ci/bazel-diff-coverage.py.
-jacoco {
-    toolVersion = "0.8.12"
-}
-
-tasks.register<JacocoReport>("jacocoTestReport") {
-    dependsOn("jvmTest")
-    reports {
-        xml.required.set(true)
-        html.required.set(true)
-        html.outputLocation.set(layout.buildDirectory.dir("reports/jacoco/html"))
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/jacoco.xml"))
-    }
-    val classesTree = fileTree("${layout.buildDirectory.get()}/classes/kotlin/jvm/main")
-    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/jvmCommonMain/kotlin", "src/jvmMain/kotlin"))
-    classDirectories.setFrom(files(classesTree))
-    executionData.setFrom(fileTree(layout.buildDirectory.get()).include("jacoco/jvmTest.exec", "outputs/unit_test_code_coverage/**/*.exec"))
-}
-
 // ScenePainterPixelTest renders offscreen ImageBitmaps, which on Android need Robolectric native graphics;
 // commonTest cannot carry @RunWith, so Android runs the same fixture via ScenePainterAndroidTest (androidUnitTest).
 tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
@@ -1352,31 +1200,4 @@ tasks.withType<Test>().matching { it.name == "jvmTest" }.configureEach {
 // committed references.
 tasks.withType<Test>().configureEach {
     systemProperty("roborazzi.record.filePathStrategy", "relativePathFromRoborazziContextOutputDirectory")
-}
-
-// Robolectric loads app classes through its own classloader; without these the JaCoCo agent
-// records nothing for them. Screens whose tests live in androidUnitTest are only measurable this way.
-tasks.withType<Test>().matching { it.name == "testDebugUnitTest" }.configureEach {
-    extensions.configure<JacocoTaskExtension> {
-        isIncludeNoLocationClasses = true
-        excludes = listOf("jdk.internal.*")
-    }
-}
-
-// Android unit-test coverage is a separate report: the android-compiled commonMain classes differ
-// from the JVM ones, so JaCoCo cannot bundle both.
-tasks.register<JacocoReport>("jacocoAndroidTestReport") {
-    dependsOn("testDebugUnitTest")
-    reports {
-        xml.required.set(true)
-        html.required.set(false)
-        xml.outputLocation.set(layout.buildDirectory.file("reports/jacoco/jacoco-android.xml"))
-    }
-    classDirectories.setFrom(
-        fileTree("${layout.buildDirectory.get()}/tmp/kotlin-classes/debug") {
-            exclude("**/R.class", "**/R$*.class", "**/BuildConfig.*")
-        }
-    )
-    sourceDirectories.setFrom(files("src/commonMain/kotlin", "src/androidMain/kotlin"))
-    executionData.setFrom(fileTree(layout.buildDirectory.get()).include("jacoco/testDebugUnitTest.exec"))
 }

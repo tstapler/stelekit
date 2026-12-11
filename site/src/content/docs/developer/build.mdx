@@ -7,65 +7,67 @@ description: Prerequisites, build commands, and module structure for SteleKit de
 
 | Tool | Version | Notes |
 |---|---|---|
-| JDK | 21 | Temurin recommended |
-| Android SDK | API 34+ | Required for Android targets |
-| Gradle | Wrapper | Use `./gradlew`, not a local install |
-
-Gradle downloads dependencies on first run. A warm build cache on a mid-range machine takes under 30 seconds for JVM tests.
+| [Bazelisk](https://github.com/bazelbuild/bazelisk) | any | Picks the Bazel version the repository pins and downloads the JDK |
+| Android SDK | API 34+ | Required for Android targets; set `ANDROID_HOME` |
+| JDK | 21+ | Only for building installers (`jpackage`) |
 
 ## Build commands
 
 ### Run the desktop app
 
 ```bash
-./gradlew run
+bazel run //kmp:desktop_app
 ```
+
+`./dev.sh` runs it against scratch data, and restarts it on every save if `ibazel` is installed.
 
 ### Run all tests
 
 ```bash
-./gradlew allTests
+bazel test //...
 ```
 
 ### Run JVM tests only
 
 ```bash
-./gradlew jvmTest
+bazel test //kmp:jvm_tests
 ```
 
-### Run a single test class
+The UI tests need an X11 display; `scripts/jvm-display-check.sh -- <command>` uses Xvfb when there is none.
+
+### Run business logic tests only
 
 ```bash
-./gradlew jvmTest --tests "dev.stapler.stelekit.SomeTest"
+bazel test //kmp:business_tests
 ```
 
 ### Run Android tests
 
 ```bash
-./gradlew testDebugUnitTest
+bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android
 ```
 
 ### Build and install on a connected Android device
 
 ```bash
-./gradlew installAndroid
+bazel mobile-install //kmp:android_app --config=android
 ```
 
-### Package a desktop distributable
+### Package a desktop installer
 
 ```bash
-./gradlew packageDistributionForCurrentOS
+bazel run //kmp:package_desktop -- --type deb --version 1.0.0 --out /absolute/dir
 ```
+
+`--type` is `deb`, `rpm`, `app-image`, `dmg` (macOS) or `msi` (Windows). `./scripts/install-dev.sh` installs a `stelekit-dev` build beside the release.
 
 ### Build the Wasm browser demo
 
-Requires `enableJs=true` in `gradle.properties`:
-
 ```bash
-./gradlew :kmp:wasmJsBrowserDistribution --build-cache -PenableJs=true
+bazel build //kmp:web_app
 ```
 
-Output lands in `kmp/build/dist/wasmJs/productionExecutable/`.
+Output is `bazel-bin/kmp/web_dist.tar.gz`.
 
 ## Module structure
 
@@ -77,7 +79,7 @@ All source code is in `kmp/src/`:
 | `jvmMain` | Desktop entry point, file watching, JVM logging |
 | `androidMain` | Android entry point, SQLDelight driver factory |
 | `iosMain` | iOS SQLDelight driver |
-| `wasmJsMain` | Web target (enabled via `gradle.properties` `enableJs=true`) |
+| `wasmJsMain` | Web target |
 | `jvmTest` | JVM UI and integration tests (Roborazzi screenshot tests) |
 | `commonTest` | Shared test utilities |
 | `businessTest` | Business logic tests without UI |
@@ -86,7 +88,8 @@ All source code is in `kmp/src/`:
 
 | File | Role |
 |---|---|
-| `kmp/build.gradle.kts` | All dependencies, targets, SQLDelight config |
+| `MODULE.bazel` | External dependencies |
+| `kmp/BUILD.bazel` | Targets |
 | `kmp/src/commonMain/.../ui/App.kt` | Root Compose composable, screen routing |
 | `kmp/src/commonMain/.../ui/AppState.kt` | Global app state model |
 | `kmp/src/commonMain/.../db/GraphManager.kt` | Multi-graph lifecycle |
@@ -96,9 +99,3 @@ All source code is in `kmp/src/`:
 | `kmp/src/commonMain/.../repository/RepositoryFactory.kt` | Backend abstraction |
 | `kmp/src/jvmMain/.../desktop/Main.kt` | Desktop entry point |
 | `kmp/src/commonMain/sqldelight/.../SteleDatabase.sq` | SQLDelight schema |
-
-## Gradle caching
-
-Gradle build cache is enabled by default. CI uses an encrypted remote cache via `gradle/actions/setup-gradle`. For local development, the local cache is in `~/.gradle/caches/`.
-
-Pass `--build-cache` to reuse cached task outputs across builds.

@@ -2,17 +2,12 @@
 //:test_compile and //:test_link, and the iOS simulator klibs as the kt_native_import targets
 listed in @kmp_ios_sim//:deps.bzl.
 
-Regenerate the lock after a dependency change: scripts/ci/check-klib-lock.sh
+wasmjs.deps.json and ios_simulator_arm64.deps.json list the direct dependencies. After changing
+one, regenerate the locks:
+scripts/ci/check-klib-lock.sh --write
 """
 
 load("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive", "http_file")
-
-# Mirror first: Central answers 429 to shared CI addresses.
-_REPOSITORIES = [
-    "https://maven-central.storage-download.googleapis.com/maven2",
-    "https://maven.google.com",
-    "https://repo1.maven.org/maven2",
-]
 
 def _repo_name(gav):
     return "kmp_klib_" + gav.replace(":", "_").replace(".", "_").replace("-", "_")
@@ -50,7 +45,7 @@ _native_hub = repository_rule(
     },
 )
 
-def _ios_klibs(module_ctx):
+def _ios_klibs(module_ctx, repositories):
     lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:ios_simulator_arm64.lock.json")))
     names = []
     klibs = []
@@ -58,7 +53,7 @@ def _ios_klibs(module_ctx):
         name = "ios_" + _repo_name(artifact["name"])
         http_file(
             name = name,
-            urls = [repository + "/" + artifact["path"] for repository in _REPOSITORIES],
+            urls = [repository + "/" + artifact["path"] for repository in repositories],
             sha256 = artifact["sha256"],
             downloaded_file_path = artifact["name"] + ".klib",
         )
@@ -72,15 +67,15 @@ def _ios_klibs(module_ctx):
     )
 
 def _kmp_klibs_impl(module_ctx):
-    _ios_klibs(module_ctx)
-
     lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.lock.json")))
+    repositories = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:wasmjs.deps.json")))["repositories"]
+    _ios_klibs(module_ctx, repositories)
     files = {}
     for artifact in lock["artifacts"]:
         name = _repo_name(artifact["gav"])
         http_file(
             name = name,
-            urls = [repository + "/" + artifact["path"] for repository in _REPOSITORIES],
+            urls = [repository + "/" + artifact["path"] for repository in repositories],
             sha256 = artifact["sha256"],
             downloaded_file_path = artifact["path"].split("/")[-1],
         )
@@ -88,17 +83,17 @@ def _kmp_klibs_impl(module_ctx):
     skiko = lock["skiko_runtime"]
     http_archive(
         name = "skiko_wasm_runtime",
-        urls = [repository + "/" + skiko["path"] for repository in _REPOSITORIES],
+        urls = [repository + "/" + skiko["path"] for repository in repositories],
         sha256 = skiko["sha256"],
         type = "zip",
         build_file_content = 'filegroup(name = "files", srcs = glob(["*.mjs", "*.wasm"]), visibility = ["//visibility:public"])',
     )
 
-    # webpack must bundle the npm packages Gradle would; the rest of package.json is the bundler itself.
+    # webpack must bundle the npm packages the klibs ask for; the rest of package.json is the bundler itself.
     declared = json.decode(module_ctx.read(Label("//third_party/web_bundler:package.json")))["dependencies"]
     app = {n: v for n, v in declared.items() if n not in ["mocha", "source-map-loader", "webpack", "webpack-cli"]}
     if app != lock["npm"]:
-        fail("third_party/web_bundler/package.json app packages %s differ from Gradle's %s" % (app, lock["npm"]))
+        fail("third_party/web_bundler/package.json app packages %s differ from wasmjs.lock.json's %s" % (app, lock["npm"]))
 
     _hub(
         name = "kmp_wasm",

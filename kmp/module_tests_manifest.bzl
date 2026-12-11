@@ -20,6 +20,8 @@ KMP_MODULE_TESTS = {
   "srcs": [
    "dev/stapler/stelekit/error/DomainErrorStorageErrorTest.kt",
    "dev/stapler/stelekit/parsing/BlockParserTest.kt",
+   "dev/stapler/stelekit/parsing/InlineEmphasisSpec.kt",
+   "dev/stapler/stelekit/parsing/InlineParseWithRangesSpec.kt",
    "dev/stapler/stelekit/parsing/ParsingPropertyTest.kt",
    "dev/stapler/stelekit/table/CellDraftTest.kt",
    "dev/stapler/stelekit/table/GridNavigatorTest.kt",
@@ -177,6 +179,10 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/parser/ReproduceIssueTest.kt",
    "dev/stapler/stelekit/parser/ReproductionTest.kt",
    "dev/stapler/stelekit/parser/TimestampParserTest.kt",
+   "dev/stapler/stelekit/parsing/BlockConstructsSpec.kt",
+   "dev/stapler/stelekit/parsing/BlockParserTest.kt",
+   "dev/stapler/stelekit/parsing/InlineLinksSpec.kt",
+   "dev/stapler/stelekit/parsing/OutlinerExtensionsSpec.kt",
    "dev/stapler/stelekit/parsing/OutlinerParserTest.kt",
    "dev/stapler/stelekit/parsing/TableBlockContentShapeTest.kt",
    "dev/stapler/stelekit/util/TestUtils.kt"

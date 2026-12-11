@@ -13,10 +13,10 @@ development, then use the profiling tools to diagnose root causes.
 | Frame time overlay (ms + JANK badge) | Android + Desktop | Debug Menu → Frame Overlay |
 | JankStats frame counter | Android | Debug Menu → JankStats |
 | gfxinfo session (p50/p95/p99 + jank %) | Android | `scripts/gfxinfo-session.sh` |
-| Skia FPS counter (native renderer) | Desktop | `./gradlew :kmp:run -PfpsOverlay` |
-| JFR + async-profiler (always-on) | Desktop | `./gradlew :kmp:run` (automatic) |
+| Skia FPS counter (native renderer) | Desktop | `./dev.sh --jvm_flag=-Dskiko.fps.enabled=true` |
+| JFR recording | Desktop | `./dev.sh --jvm_flag=-XX:StartFlightRecording=...` (§6) |
 | Compose recomposition report | Android + Desktop | `-PrecompositionReport` |
-| Phase TTI regression tests | All | `./gradlew :kmp:jvmTest` |
+| Phase TTI regression tests | All | `bazel test //kmp:jvm_tests` |
 | SLO violation alerts | All | Automatic (30s warm-up, 60s interval) |
 
 ---
@@ -85,14 +85,14 @@ The script:
 
 ---
 
-## 4. Desktop Skia FPS overlay (`-PfpsOverlay`)
+## 4. Desktop Skia FPS overlay
 
 The Skia renderer exposes a native FPS counter that measures throughput at the GPU
 pipeline level, below Compose's `withFrameNanos`. This catches rendering bottlenecks
 that the Compose-level overlay misses (e.g. GPU overdraw, texture upload stalls).
 
 ```bash
-./gradlew :kmp:run -PfpsOverlay
+./dev.sh --jvm_flag=-Dskiko.fps.enabled=true
 ```
 
 The overlay appears as a small FPS counter in the window chrome. There is no frame-time
@@ -106,6 +106,8 @@ breakdown — pair with the in-app Frame Overlay for per-frame timing detail.
 ---
 
 ## 5. Compose compiler recomposition report (`-PrecompositionReport`)
+
+Gradle only: there is no Bazel equivalent yet.
 
 The Compose compiler can emit a per-composable breakdown of whether each function is
 skippable, restartable, read-only, or inline. Non-skippable composables recompose on
@@ -142,35 +144,21 @@ builds.
 
 ---
 
-## 6. JFR profiling (always-on during `./gradlew :kmp:run`)
+## 6. JFR profiling
 
-Every desktop run automatically records a JFR session and an async-profiler wall-clock
-trace. These capture CPU hotspots, allocation pressure, and I/O/lock wait times at
-microsecond granularity — useful for diagnosing jank root causes found via the overlay.
+Record a JFR session from a desktop run to capture CPU hotspots, allocation pressure, and
+I/O/lock wait times — useful for diagnosing jank root causes found via the overlay.
 
 ```bash
-./gradlew :kmp:run          # records to kmp/build/profiles/run-<timestamp>.jfr
-./gradlew :kmp:run -PfpsOverlay  # + Skia FPS overlay in the window
+./dev.sh --jvm_flag=-XX:StartFlightRecording=settings=profile,filename=/tmp/stelekit.jfr
 
-# Convert the last JFR to flamegraphs (runs automatically on exit):
-./gradlew :kmp:convertLastProfile
-# Or run the full benchmark suite with flamegraph output:
+# Graph-load benchmark with flamegraph output:
 ./scripts/benchmark-local.sh
 ./scripts/benchmark-local.sh /path/to/your/graph
 ```
 
-**Outputs:**
-```
-kmp/build/profiles/
-  run-<timestamp>.jfr              — raw JFR recording
-  run-<timestamp>-cpu.collapsed    — wall-clock stacks (async-profiler)
-  run-<timestamp>-alloc.collapsed  — allocation stacks
-
-kmp/build/reports/                 — benchmark run outputs
-  flamegraph.html                  — interactive allocation flamegraph
-  flamegraph-alloc.png
-  flamegraph-cpu.png
-```
+**Outputs of the benchmark**, in `kmp/build/reports/`: `flamegraph.html` (interactive allocation
+flamegraph), `flamegraph-alloc.png`, `flamegraph-cpu.png`.
 
 **Correlation with jank:** if the frame overlay shows spikes at a specific action, open
 the JFR in IntelliJ/JDK Mission Control and filter to the timestamp of the spike. The
@@ -180,12 +168,12 @@ thread timeline shows exactly what the UI thread was doing during the slow frame
 
 ## 7. Phase TTI regression tests
 
-Automated tests that fail when startup load time regresses past the defined budgets. Run
-as part of `ciCheck` and `jvmTest`.
+Automated tests that fail when startup load time regresses past the defined budgets.
 
 ```bash
-./gradlew :kmp:jvmTest --tests "*.GraphLoadJankTest"
-./gradlew :kmp:connectedAndroidTest --tests "*.AndroidGraphBenchmark"
+bazel test //kmp/src/jvmTest/kotlin:jvm_tests --test_filter=GraphLoadJankTest
+bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device \
+  --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.benchmark.AndroidGraphBenchmark
 ```
 
 **Budgets:**
@@ -276,6 +264,6 @@ The merge core is pure and runs on every target from `commonTest`. Properties us
 
 Look at UI changes before calling them done. The full rules are in `CLAUDE.md` ("UI work: look at it on a phone and on the web"); the short version:
 
-1. **Phone-size render, headless.** Copy `kmp/src/androidUnitTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/PhoneMenuEntryTest.kt`. It needs `@GraphicsMode(GraphicsMode.Mode.NATIVE)` (otherwise Roborazzi writes a semantic-tree debug image) and a phone `@Config(qualifiers = "w360dp-h780dp-xxhdpi")`. Run `ANDROID_HOME=$HOME/Android/Sdk ./gradlew :kmp:testDebugUnitTest --tests "<class>" -Proborazzi.test.record=true` and open `kmp/build/outputs/roborazzi/*.png`. The same captures are compared with committed references under Bazel; update them with `scripts/screenshots.sh record`.
+1. **Phone-size render, headless.** Copy `kmp/src/androidUnitTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/PhoneMenuEntryTest.kt`. It needs `@GraphicsMode(GraphicsMode.Mode.NATIVE)` (otherwise Roborazzi writes a semantic-tree debug image) and a phone `@Config(qualifiers = "w360dp-h780dp-xxhdpi")`. Run `ANDROID_HOME=$HOME/Android/Sdk scripts/screenshots.sh record android` and open the changed PNGs under `kmp/src/androidUnitTest/snapshots/images/`. The same captures are compared with these references under Bazel.
 2. **Touch targets and gestures** cannot be judged from a render: use the `Pixel_Fold` emulator, and size targets with `ToolContext.pxPerDp`.
-3. **Web:** `./gradlew :kmp:wasmJsBrowserDevelopmentRun -PenableJs=true`, then check a phone-width and a desktop-width window.
+3. **Web:** `scripts/serve-web.sh`, then check a phone-width and a desktop-width window.

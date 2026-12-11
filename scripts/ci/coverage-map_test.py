@@ -43,7 +43,7 @@ class CoverageMapTest(unittest.TestCase):
     def run_map(self, xml, tiers, churn=None, extra=()):
         argv = ["--jacoco", self.write("jacoco.xml", xml), "--tiers", self.write("tiers.yml", tiers),
                 "--out", os.path.join(self.dir.name, "out"), "--churn-json", self.write("churn.json", json.dumps(churn or {})),
-                "--commit", "abc123", "--command", "./gradlew :kmp:jacocoTestReport", *extra]
+                "--commit", "abc123", "--command", "scripts/ci/coverage-run.sh", *extra]
         err = io.StringIO()
         with contextlib.redirect_stderr(err), contextlib.redirect_stdout(io.StringIO()):
             code = cm.main(argv)
@@ -62,12 +62,6 @@ class CoverageMapTest(unittest.TestCase):
         self.assertTrue(25081 <= rows["db"]["score"] <= 25084, rows["db"]["score"])
         self.assertLess(rows["ui"]["score"], rows["db"]["score"], "a T3 package with the same gap scores lower")
         self.assertEqual(rows["db"]["rank"], 1)
-
-    def test_coverageMap_should_RefuseToMerge_When_XmlComesFromBazelRunner(self):
-        code, err = self.run_map(jacoco(("db", sourcefile("A.kt", 1, 1))), "db: T1\n", extra=("--runner", "bazel"))
-        self.assertEqual(code, 1)
-        self.assertIn("not comparable", err)
-        self.assertFalse(os.path.exists(os.path.join(self.dir.name, "out", "coverage-map.json")))
 
     def test_coverageMap_should_FailListingPackage_When_PackageHasNoTier(self):
         xml = jacoco(("db", sourcefile("A.kt", 1, 1)), ("newpkg", sourcefile("B.kt", 1, 1)), ("other", sourcefile("C.kt", 1, 1)))
@@ -98,7 +92,7 @@ class CoverageMapTest(unittest.TestCase):
         self.assertEqual(code, 0, err)
         data = self.result()
         self.assertEqual(set(data), TOP_FIELDS)
-        self.assertEqual(data["runner"], "./gradlew :kmp:jacocoTestReport")
+        self.assertEqual(data["runner"], "scripts/ci/coverage-run.sh")
         self.assertEqual(data["commit"], "abc123")
         self.assertEqual(len(data["tiersFile"]), 64)
         rows = {p["sourceSet"]: p for p in data["packages"]}

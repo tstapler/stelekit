@@ -61,14 +61,14 @@ jobs:
             echo "kmp=true" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if git diff --name-only "$BEFORE" HEAD | grep -qE '^(kmp/|third_party/|tools/codegen/|scripts/ci/check-generated-sources\.sh|MODULE\.bazel|BUILD\.bazel|\.bazelrc|\.bazelversion|version\.txt|e2e/|\.github/workflows/pages\.yml)'; then
+          if git diff --name-only "$BEFORE" HEAD | grep -qE '^(kmp/|third_party/|tools/codegen/|scripts/ci/check-generated-sources\.sh|scripts/ci/check-klib-lock\.sh|MODULE\.bazel|BUILD\.bazel|\.bazelrc|\.bazelversion|version\.txt|e2e/|\.github/workflows/pages\.yml)'; then
             echo "kmp=true" >> "$GITHUB_OUTPUT"
           else
             echo "kmp=false" >> "$GITHUB_OUTPUT"
           fi
 
   # The Bazel web build compiles committed copies of generated sources and the wasm library lock; a
-  # stale one must not deploy. Gradle runs only if this exact lock has not passed before.
+  # stale one must not deploy.
   check-generated:
     runs-on: ubuntu-24.04
     needs: check-changes
@@ -87,9 +87,7 @@ jobs:
           external-cache: true
           cache-save: false
       - run: scripts/ci/check-generated-sources.sh
-      - uses: ./.github/actions/check-klib-lock
-        with:
-          gradle-cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
+      - run: scripts/ci/check-klib-lock.sh
 
   build-demo:
     # The image bazel-ci.yml's bazel-web job builds and tests the web app on.

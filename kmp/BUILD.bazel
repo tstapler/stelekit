@@ -158,6 +158,7 @@ test_suite(
     name = "jvm_tests",
     # Plus the jvmTest classes moved to per-module targets (scripts/kmp-module-tests-sync.py).
     tests = [
+        "//kmp/src/jvmTest/kotlin:jvm_scenario_tests",
         "//kmp/src/jvmTest/kotlin:jvm_screenshot_tests",
         "//kmp/src/jvmTest/kotlin:jvm_tests",
         "//kmp/src/jvmTest/kotlin:mermaid_jvm_tests",
