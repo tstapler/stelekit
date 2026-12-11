@@ -153,31 +153,35 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # ── SQLDelight generated sources staleness check ─────────────────────────
+  # ── Checked-in generated sources staleness check ─────────────────────────
+  # The Bazel builds compile committed copies: generated code (checked with Bazel) and the wasm
+  # library lock (resolved by Gradle).
   sqldelight-sync:
     name: Generated sources
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v6
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false  # bazel-ci.yml's main runs fill the shared caches
 
-      - uses: tstapler/gha-actions/gradle-ci-memory@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
-
-      - uses: gradle/actions/setup-gradle@v6
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      # SQLDelight, the wasm library lock, Compose resource accessors and DemoFileSystem.kt: the Bazel
-      # builds compile the committed copies.
       - name: Check committed generated sources
-        run: scripts/ci/check-generated-sources.sh --no-daemon --build-cache
+        run: scripts/ci/check-generated-sources.sh
+
+      - uses: ./.github/actions/check-klib-lock
+        if: ${{ !cancelled() }}
+        with:
+          gradle-cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
   # Detekt and the Android build, unit and emulator tests run in bazel-ci.yml.
 

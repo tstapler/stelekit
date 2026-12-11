@@ -1,10 +1,8 @@
 """
 Checked-in SQLDelight generated sources for TelemetryDatabase.
 
-Regeneration: run `./gradlew :kmp:generateCommonMainTelemetryDatabase` (or the
-  generateSqlDelightInterface task) then
-  rsync -a kmp/build/generated/sqldelight/code/TelemetryDatabase/commonMain/ kmp/src/generated/sqldelight-telemetry/
-after any change to kmp/src/commonMain/sqldelight/TelemetryDatabase.sq files.
+Regeneration: run scripts/ci/check-generated-sources.sh after any change to
+kmp/src/commonMain/sqldelightTelemetry/*.sq files.
 """
 
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_library")

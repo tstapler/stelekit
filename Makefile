@@ -1,4 +1,4 @@
-APK_SRC   := androidApp/build/outputs/apk/debug/androidApp-debug.apk
+APK_SRC   := bazel-bin/androidApp/android_app.apk
 GDRIVE_REMOTE ?= gdrive
 GDRIVE_FOLDER ?= SteleKit/APKs
 
@@ -8,7 +8,7 @@ APK_NAME  := stelekit-$(GIT_HASH)-debug.apk
 .PHONY: build-android upload-android ready private-string-guard install-private-string-hook
 
 build-android:
-	./gradlew :androidApp:assembleDebug
+	bazel build //androidApp:android_app --config=android
 
 upload-android: build-android
 	@if ! command -v rclone >/dev/null 2>&1; then \

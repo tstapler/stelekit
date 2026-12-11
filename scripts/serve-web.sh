@@ -5,9 +5,10 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 echo "Building wasmJs distribution..."
-./gradlew :kmp:wasmJsBrowserDistribution -PenableJs=true
+bazel build //kmp:web_app
 
-DIST="$ROOT/kmp/build/dist/wasmJs/productionExecutable"
+DIST=$(mktemp -d)
+tar -xzf bazel-bin/kmp/web_dist.tar.gz -C "$DIST"
 echo ""
 echo "Starting local server at http://localhost:8765"
 echo "Serving: $DIST"
