@@ -3,6 +3,7 @@
 # (one registered product, no files left from the old one, app launches).
 # usage: test-msi-upgrade.sh <released.msi> <candidate.msi> <candidate X.Y.Z>
 set -euo pipefail
+trap 'echo "::error::test-msi-upgrade.sh failed at line $LINENO"' ERR
 
 old=$(realpath "${1:?released msi}")
 new=$(realpath "${2:?candidate msi}")
@@ -16,7 +17,9 @@ products() { # "<product code> <version>" per installed SteleKit
   powershell -NoProfile -Command '
     $roots = "HKLM:\Software", "HKLM:\Software\WOW6432Node", "HKCU:\Software"
     Get-ItemProperty ($roots | ForEach-Object { "$_\Microsoft\Windows\CurrentVersion\Uninstall\*" }) -ErrorAction SilentlyContinue |
-      Where-Object { $_.DisplayName -eq "stelekit" } | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion)" }' | tr -d '\r'
+      Where-Object { $_.DisplayName -eq "stelekit" } | ForEach-Object { "$($_.PSChildName) $($_.DisplayVersion)" }
+    exit 0  # a missing registry key (suppressed above) would otherwise make powershell exit 1
+  ' | tr -d '\r'
 }
 msi() { # <msiexec action> <msi path or product code>
   local log; log=$(mktemp)
