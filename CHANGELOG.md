@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.13](https://github.com/tstapler/stelekit/compare/v0.127.12...v0.127.13) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ci:** make the Bazel coverage gate fail closed ([#828](https://github.com/tstapler/stelekit/issues/828)) ([02f83f4](https://github.com/tstapler/stelekit/commit/02f83f41aa919333a058de8ed2819d0e3ba0d019))
+
 ## [0.127.12](https://github.com/tstapler/stelekit/compare/v0.127.11...v0.127.12) (2026-12-11)
 
 
