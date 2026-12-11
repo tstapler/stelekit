@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.127.14](https://github.com/tstapler/stelekit/compare/v0.127.13...v0.127.14) (2026-12-11)
+
+
+### Bug Fixes
+
+* **build:** build unzip from source on Windows instead of using a host unzip ([#843](https://github.com/tstapler/stelekit/issues/843)) ([f33ee39](https://github.com/tstapler/stelekit/commit/f33ee39dc5b97d0ed572e7b6ee97cc39ea2c53b7))
+
 ## [0.127.13](https://github.com/tstapler/stelekit/compare/v0.127.12...v0.127.13) (2026-12-11)
 
 
