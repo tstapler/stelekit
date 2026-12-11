@@ -24,7 +24,7 @@ Measured-informed notes (observations, not new gates):
 
 ## Ratchet floors
 
-Each package's measured line value in `coverage-map.json` is its floor. No ratchet job is built here: the per-PR `diffCoverage` gate (80) and report-only PIT remain the only coverage gates, and Story 11.3 (nightly ratchet) is deliberately not implemented.
+Each package's measured line value in `coverage-map.json` is its floor. No ratchet job is built here: the per-PR changed-lines gate (80, `scripts/ci/bazel-diff-coverage.py`) and report-only PIT remain the only coverage gates, and Story 11.3 (nightly ratchet) is deliberately not implemented.
 
 ## Tier granularity
 

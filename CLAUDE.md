@@ -39,6 +39,9 @@ bazel test //kmp:jvm_tests
 # Lint (the CI gate) and the custom lint rules' own tests
 bazel test //kmp:detekt //buildSrc:detekt_rules_test
 
+# Coverage of the lines changed vs origin/main, the PR gate (80%; needs uv). --mutation runs report-only PIT instead.
+scripts/ci/bazel-diff-coverage.py --android
+
 # Run only business-logic tests (no UI, fastest)
 bazel test //kmp:business_tests
 

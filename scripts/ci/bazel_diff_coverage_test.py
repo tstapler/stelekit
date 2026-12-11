@@ -165,6 +165,42 @@ class MainTest(InTempDir):
         diff.assert_not_called()
 
 
+class SplitTest(InTempDir):
+    """CI's shape: one --tier run per job, then --gate over the XML files."""
+
+    def main(self, *args, test_rc=0):
+        self.write(SRC)
+        with mock.patch.object(cov, "changed_files", return_value=[SRC]), \
+                mock.patch.object(cov, "fetch_jacoco", return_value={}), \
+                mock.patch.object(cov, "measure", return_value=("r.xml", test_rc)) as measure, \
+                mock.patch.object(cov, "diff_cover", return_value=0) as diff, \
+                mock.patch("sys.argv", ["cov", "--out", "o", *args]):
+            return cov.main(), measure, diff
+
+    def test_a_tier_run_measures_only_its_tier_and_does_not_gate(self):
+        rc, measure, diff = self.main("--tier", "android")
+        self.assertEqual(0, rc)
+        self.assertEqual([True], [c.args[-1] for c in measure.call_args_list])
+        diff.assert_not_called()
+
+    def test_failing_tests_fail_the_tier_run(self):
+        self.assertNotEqual(0, self.main("--tier", "jvm", test_rc=3)[0])
+
+    def test_gate_fails_when_a_tier_report_is_missing(self):
+        self.write("o/jacoco-jvm.xml", LISTED)
+        rc, _, diff = self.main("--gate")
+        self.assertNotEqual(0, rc)
+        diff.assert_not_called()
+
+    def test_gate_hands_both_reports_to_diff_cover_without_running_tests(self):
+        self.write("o/jacoco-jvm.xml", LISTED)
+        self.write("o/jacoco-android.xml", LISTED)
+        rc, measure, diff = self.main("--gate")
+        self.assertEqual(0, rc)
+        measure.assert_not_called()
+        self.assertEqual(["o/jacoco-jvm.xml", "o/jacoco-android.xml"], diff.call_args.args[1])
+
+
 class RepoPathsTest(InTempDir):
     JVM = "kmp/src/jvmMain/kotlin/p/Foo.kt"
     ANDROID = "kmp/src/androidMain/kotlin/p/Foo.kt"

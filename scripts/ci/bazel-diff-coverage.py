@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Incremental coverage over the lines changed vs a base ref, with the tests run by Bazel.
 
-Bazel counterpart of Gradle's `:kmp:diffCoverage` (kmp/build.gradle.kts): picks the test targets that
-depend on the changed sources (bazel query rdeps), runs them with the JaCoCo agent attached, builds a
-JaCoCo XML report over the Bazel-built main jars, then gates the changed lines with the same
-diff-cover version and threshold. Fails closed: changed code no test reaches counts as 0%, and failing
+Picks the test targets that depend on the changed sources (bazel query rdeps), runs them with the JaCoCo
+agent attached, builds a JaCoCo XML report over the Bazel-built main jars, then gates the changed lines
+with diff-cover. CI runs the two test tiers (--tier) in parallel jobs and a third job gates their XML
+(--gate); a change to a core file selects nearly every test, too slow to run back to back. Fails closed: changed code no test reaches counts as 0%, and failing
 tests, a selected tier without execution data, or a changed file missing from the report fail the run.
 
 Why not `bazel coverage`: rules_kotlin instruments each library jar at compile time, and kotlinc cannot
@@ -13,7 +13,7 @@ PlatformLock.withLock inlined into //kmp/modules:persist). Attaching the agent l
 action, and its cache entry, untouched.
 
 Usage: scripts/ci/bazel-diff-coverage.py [--base origin/main] [--threshold 80] [--out DIR]
-                                         [--android] [--all-tests] [--mutation]
+                                         [--android] [--all-tests] [--tier jvm|android | --gate | --mutation]
 Env:   BAZEL (default `bazel`), BAZEL_FLAGS (extra flags), JACOCO_HOME (jar cache)
 """
 import argparse
@@ -29,7 +29,7 @@ import tempfile
 import urllib.request
 import xml.etree.ElementTree as ET
 
-JACOCO = "0.8.12"  # same as Gradle's jacoco toolVersion
+JACOCO = "0.8.12"  # same as Gradle's jacoco toolVersion (coverage-baseline.yml)
 JACOCO_JARS = {
     "agent": ("org.jacoco.agent", f"org.jacoco.agent-{JACOCO}-runtime.jar",
               "115e8e6e6593ca3a9892dfef695df4d487c706e59e71e64dc0ab95716ee02622"),
@@ -37,7 +37,7 @@ JACOCO_JARS = {
             "594c01125b84864a7fc5a9efab19b71b7de36b27346863f6d7cd0cd45400ceb0"),
 }
 PIT = "1.17.4"
-PIT_JARS = {  # jar name -> (maven path, sha256); the same set the Gradle `pitest` configuration resolves
+PIT_JARS = {  # jar name -> (maven path, sha256)
     f"pitest-{PIT}.jar": (f"org/pitest/pitest/{PIT}", "97082da0ae5283f564b3f51652c39f4f1d235eb3b019384d11eb5d4fc0e4219e"),
     f"pitest-entry-{PIT}.jar": (f"org/pitest/pitest-entry/{PIT}", "809c1cf0b83c14e5c5cdb8d70c2c231db24499243263e18474436e30c23657eb"),
     f"pitest-command-line-{PIT}.jar": (f"org/pitest/pitest-command-line/{PIT}", "a1785b9ec46daf34685b63b9702c1b94f052fa90d74cc1a84f20944894e34ccc"),
@@ -398,7 +398,10 @@ def main():
     ap.add_argument("--threshold", default="80")
     ap.add_argument("--out", default="bazel-diff-coverage")
     ap.add_argument("--android", action="store_true", help="also run the Robolectric tests (--config=android)")
-    ap.add_argument("--mutation", action="store_true", help="then run PIT on the changed classes (report-only)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--tier", choices=["jvm", "android"], help="only run this tier's tests and write its XML")
+    mode.add_argument("--gate", action="store_true", help="only gate the XML that both --tier runs left in --out")
+    mode.add_argument("--mutation", action="store_true", help="only run PIT on the changed classes (report-only)")
     ap.add_argument("--all-tests", action="store_true", help="skip selection, run the whole suites")
     a = ap.parse_args()
     bazel = os.environ.get("BAZEL", "bazel")
@@ -412,27 +415,44 @@ def main():
         print("nothing to gate (no changed main sources)")
         return 0
 
-    jac = fetch_jacoco(os.environ.get("JACOCO_HOME", os.path.expanduser("~/.cache/stelekit/jacoco")))
     src_files = [f for f in files if SRC_ANY.match(f)]
-    reports, test_rc = [], 0
-    for android in ([False, True] if a.android else [False]):
-        if not tier_applies(main_changed, android):
-            continue
-        xml, rc = measure(a, bazel, flags, jac, src_files, android)
-        test_rc |= rc
-        reports.append(xml)
-
-    missing = missing_from_reports(main_changed, reports)
-    for path in missing:
-        print(f"FAIL: {path} has code but is in no coverage report"
-              + ("" if a.android or "/androidMain/" not in path else " (pass --android)"), file=sys.stderr)
-    rc = diff_cover(a, reports) if reports else 0
     if a.mutation:
-        mrc = mutation(a, bazel, flags, files, test_targets(bazel, src_files, False))
+        targets = test_targets(bazel, src_files, False)
+        # PIT takes its classpath from the built test launchers.
+        if targets and run([bazel, "build", *flags, *targets]).returncode:
+            sys.exit("building the tests for PIT failed")
+        mrc = mutation(a, bazel, flags, files, targets)
         print(f"mutation: PIT exit {mrc} (report only, see {a.out}/pitest)", file=sys.stderr)
+        return 0
+
+    tiers = [a.tier] if a.tier else ["jvm", "android"] if a.android or a.gate else ["jvm"]
+    tiers = [t for t in tiers if tier_applies(main_changed, t == "android")]
+    reports, test_rc = [], 0
+    if a.gate:
+        reports = [os.path.join(a.out, f"jacoco-{t}.xml") for t in tiers]
+        absent = [r for r in reports if not os.path.isfile(r)]
+        if absent:
+            print(f"FAIL: missing coverage report(s): {', '.join(absent)}", file=sys.stderr)
+            return 1
+    elif tiers:
+        jac = fetch_jacoco(os.environ.get("JACOCO_HOME", os.path.expanduser("~/.cache/stelekit/jacoco")))
+        for tier in tiers:
+            xml, rc = measure(a, bazel, flags, jac, src_files, tier == "android")
+            test_rc |= rc
+            reports.append(xml)
+
+    rc = 0
+    if not a.tier:
+        missing = missing_from_reports(main_changed, reports)
+        for path in missing:
+            has_android = a.android or a.gate or "/androidMain/" not in path
+            print(f"FAIL: {path} has code but is in no coverage report"
+                  + ("" if has_android else " (pass --android)"), file=sys.stderr)
+        rc = diff_cover(a, reports) if reports else 0
+        rc = rc or int(bool(missing))
     if test_rc:
         print(f"FAIL: bazel test exited {test_rc}", file=sys.stderr)
-    return rc or int(bool(missing or test_rc))
+    return rc or int(bool(test_rc))
 
 
 if __name__ == "__main__":
