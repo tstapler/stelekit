@@ -1,5 +1,6 @@
 exports_files([
     "rules_kotlin_kmp.patch",
+    "rules_kotlin_native_test_srcs.patch",
     "rules_android_min_sdk.patch",
     "rules_android_unzip.patch",
     "rules_android_zip.patch",
