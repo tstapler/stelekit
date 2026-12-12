@@ -846,7 +846,7 @@ jobs:
           target: default
           arch: x86_64
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 3072
           disable-animations: true
           script: |
             bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
