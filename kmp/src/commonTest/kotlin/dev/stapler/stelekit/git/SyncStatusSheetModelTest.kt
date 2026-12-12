@@ -108,7 +108,7 @@ class SyncStatusSheetProblemTest {
     }
 
     @Test
-    fun `any other failure is shown, never silent`() {
+    fun `any other failure is shown never silent`() {
         val m = model(SyncState.Error(dev.stapler.stelekit.error.DomainError.GitError.FetchFailed("Merge failed: x")))
         assertTrue(m.problem!!.message.contains("Merge failed"), m.problem.toString())
     }

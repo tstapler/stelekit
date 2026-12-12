@@ -7,7 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.unit.dp
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -28,7 +29,7 @@ import kotlin.test.assertTrue
  * Real-device check that the annotator adds no second system-bar inset band above the calibration badge.
  * The window is edge-to-edge (as in the app) so the status bar inset is real.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.AnnotationEditorInsetsE2ETest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.AnnotationEditorInsetsE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 class AnnotationEditorInsetsE2ETest {
@@ -55,7 +56,8 @@ class AnnotationEditorInsetsE2ETest {
         assertTrue(statusBarDp > 0f, "precondition: the window must report a real status-bar inset")
 
         // Flush means the badge starts well inside one status-bar height of the top; a doubled inset puts it past it.
-        val badgeTop = rule.onNodeWithText("Scale set").getUnclippedBoundsInRoot().top
+        // The badge and the calibration pill both read "Scale set"; the badge comes first in the tree.
+        val badgeTop = rule.onAllNodesWithText("Scale set").onFirst().getUnclippedBoundsInRoot().top
         assertTrue(badgeTop < statusBarDp.dp, "badge starts at $badgeTop but the status bar is only ${statusBarDp}dp: an extra inset band remains")
     }
 }

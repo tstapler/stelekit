@@ -4,7 +4,6 @@
 package dev.stapler.stelekit.console
 
 import dev.stapler.stelekit.wiring.WiringInputs
-import java.io.File
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -18,8 +17,7 @@ import kotlin.test.assertTrue
 class CredentialColumnInventoryTest {
     private val schema: String by lazy {
         javaClass.classLoader.getResourceAsStream("SteleDatabase.sq")?.bufferedReader()?.readText()
-            ?: System.getProperty("stelekit.sq.file")?.let { File(it).readText() }
-            ?: error("SteleDatabase.sq not found as a classpath resource or via -Dstelekit.sq.file")
+            ?: error("SteleDatabase.sq not found as a classpath resource")
     }
 
     private val credentialShaped = Regex("(_key$|token|secret|password|passphrase|credential)", RegexOption.IGNORE_CASE)

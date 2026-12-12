@@ -31,8 +31,8 @@ import kotlin.test.assertTrue
  * Tests 13–15 use [DriverFactory] end-to-end to verify the full stack.
  *
  * Run on a connected device or emulator:
- *   ./gradlew connectedAndroidTest \
- *     -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.testing.SqliteCapabilityTest
+ *   bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device \
+ *     --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.testing.SqliteCapabilityTest
  */
 @RunWith(AndroidJUnit4::class)
 class SqliteCapabilityTest {

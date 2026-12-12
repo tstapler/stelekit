@@ -27,7 +27,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.1.3 (UX-04, UX-05, UX-06, UX-46, UX-92, UX-118): the strip and the adaptive shell. Robolectric, so no display is
- * needed. Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
+ * needed.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1280dp-h900dp-mdpi")

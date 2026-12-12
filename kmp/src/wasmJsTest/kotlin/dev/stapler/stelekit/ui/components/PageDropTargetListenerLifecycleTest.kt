@@ -17,7 +17,7 @@ import kotlin.test.assertTrue
  */
 class PageDropTargetListenerLifecycleTest {
 
-    // activeDropHandler is a module-level var shared across every test in this Karma page
+    // activeDropHandler is a module-level var shared across every test in this mocha page
     // context — reset it so one test's registered handler can't leak into the next.
     @AfterTest
     fun resetActiveDropHandler() {

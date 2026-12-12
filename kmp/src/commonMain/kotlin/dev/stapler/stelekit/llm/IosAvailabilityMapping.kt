@@ -20,9 +20,8 @@ package dev.stapler.stelekit.llm
  *   3 = modelNotReady
  *   4 = other
  *
- * Lives in `commonMain` (not `iosMain`) purely so `businessTest` (which runs on the JVM target,
- * per `kmp/build.gradle.kts`'s `businessTest.dependsOn(commonTest)` / `jvmTest.dependsOn
- * (businessTest)` wiring) can compile and execute it directly — mirrors the same pattern noted
+ * Lives in `commonMain` (not `iosMain`) purely so `businessTest` (which runs on the JVM target)
+ * can compile and execute it directly — mirrors the same pattern noted
  * for Android's `MlKitAvailabilityMappingTest` (Epic 4, Task 4.1d).
  */
 fun mapShimCodeToAvailability(code: Int, detail: String?): LlmProviderAvailability = when (code) {

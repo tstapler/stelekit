@@ -63,7 +63,7 @@ import kotlin.test.assertTrue
  * Library destination lands, plan B.3). Records go to [ProbeReporter]; `scripts/bench-budget-check.js`
  * decides pass or fail, so these tests assert only that the scenario really ran.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.performance.annotation.LibraryScrollSwitchResourceTest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.performance.annotation.LibraryScrollSwitchResourceTest
  * Mutations: add -Pandroid.testInstrumentationRunnerArguments.annotateMutation=<name>.
  */
 @RunWith(AndroidJUnit4::class)

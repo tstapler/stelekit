@@ -45,7 +45,6 @@ import kotlin.test.assertTrue
 /**
  * Story 3.5.7b (UX-110, UX-12): the Elements tab over a live document: layered groups, select, in-place rename with the
  * collision message, Esc to revert, Unlock and Show layer, and a virtualised list. Robolectric, no display needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp-xhdpi")

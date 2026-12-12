@@ -42,7 +42,7 @@ result.fold(
 
 ```bash
 # Run the production setup (loads your personal data)
-./gradlew :kmp:jvmRun
+bazel run //kmp:desktop_app
 
 # This will:
 # 1. Initialize SQLDelight database

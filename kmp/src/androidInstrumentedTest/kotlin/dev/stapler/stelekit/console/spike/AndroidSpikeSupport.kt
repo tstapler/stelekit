@@ -69,7 +69,7 @@ internal object AndroidSpikeSupport {
     private val lines = mutableListOf<String>()
 
     /**
-     * Gradle uninstalls the app after the run and the result XML carries no stdout, so each record re-publishes all lines
+     * The test runner uninstalls the app after the run and the result XML carries no stdout, so each record re-publishes all lines
      * of this process to Downloads/console-spike-<runId>.txt via MediaStore, where they survive the uninstall for `adb pull`.
      */
     @Synchronized

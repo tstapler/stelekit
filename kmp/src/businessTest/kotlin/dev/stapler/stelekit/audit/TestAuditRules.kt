@@ -8,7 +8,7 @@ import dev.stapler.stelekit.wiring.WiringAudit
  * ratcheted: pre-existing violations live in a baseline file and may only shrink.
  */
 object TestAuditRules {
-    /** Test source sets present under both Gradle (disk) and Bazel (bundled resources). */
+    /** Test source sets present on disk (IDE runs) and under Bazel (bundled resources). */
     val AUDITED_SETS = listOf("commonTest", "businessTest", "jvmTest", "androidUnitTest", "androidInstrumentedTest", "androidApp.test")
 
     fun audited(testSources: Map<String, String>): Map<String, String> =

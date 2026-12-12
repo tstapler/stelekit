@@ -49,7 +49,6 @@ import kotlin.test.assertNotNull
 /**
  * The engine's surfaces over the canvas: the label dialog (double click or "Edit label..."), the sheet-style row of the Style tab and
  * the sketch copy flow's graph picker. Robolectric, so no display is needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

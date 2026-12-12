@@ -51,7 +51,7 @@ class McpAdapterTest {
             "McpAdapter must depend on McpSuggestionSink, not LlmSuggestionInbox: $referencedTypes",
         )
 
-        // Source-level grep, when running with the repo checkout available (Gradle; not Bazel runfiles).
+        // Source-level grep, when running with the repo checkout available (IDE runs; not Bazel runfiles).
         val source = File("src/jvmMain/kotlin/dev/stapler/stelekit/mcp/McpAdapter.kt")
         if (source.exists()) {
             assertFalse("LlmSuggestionInbox" in source.readText(), "McpAdapter.kt must not mention LlmSuggestionInbox")

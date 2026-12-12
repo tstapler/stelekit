@@ -12,7 +12,7 @@ import android.os.IBinder
  * registration requirement and the compilation dependency without containing BLE logic.
  *
  * To activate:
- *   1. Add Kable dependency to build.gradle.kts.
+ *   1. Add the Kable dependency to MODULE.bazel and kmp/src/androidMain/kotlin/BUILD.bazel.
  *   2. Inject [KableBleScanner] and the active [ExternalMeasurementDevice] into this service.
  *   3. Show a persistent notification with "Measuring…" text when a device is CONNECTED.
  *   4. Call [stopForeground] and [stopSelf] when the last device disconnects.

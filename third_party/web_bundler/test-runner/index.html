@@ -4,7 +4,7 @@
 <div id="mocha"></div>
 <script src="mocha.js"></script>
 <script>
-  // What Karma provided for Gradle's wasmJsBrowserTest. 60 s as in kmp/karma.config.d/mocha-timeout.js.
+  // Mocha setup for the browser run (e2e/tests/wasm-unit.spec.ts); 60 s per test.
   mocha.setup({ ui: "bdd", timeout: 60000, reporter: "html" });
   const grep = new URLSearchParams(location.search).get("grep");
   if (grep) mocha.grep(new RegExp(grep));

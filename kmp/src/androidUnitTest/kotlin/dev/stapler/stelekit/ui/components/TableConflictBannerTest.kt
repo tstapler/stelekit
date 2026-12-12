@@ -18,7 +18,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 
-/** The three choices and the Resolve chip fire their own callback and nothing else (S14). Gradle-only (Compose host). */
+/** The three choices and the Resolve chip fire their own callback and nothing else (S14). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp-xhdpi")

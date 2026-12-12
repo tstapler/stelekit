@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.1.4, Task 3.1.4d (UX-80, UX-119, UX-127): the top bar tiers and the Selection menu at every window of the chrome
- * table. Robolectric; Gradle-only like the other Compose host tests.
+ * table. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1920dp-h1080dp-mdpi")

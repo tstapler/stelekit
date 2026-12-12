@@ -35,7 +35,7 @@ What it took:
 ### Not covered
 
 - Nothing runs: the app is never launched. A green job means the code compiles and links.
-- No Bazel test target for iOS: `kmp/src/iosTest` and `commonTest` are neither compiled nor run for it.
+- `kmp/src/iosTest` and `commonTest` build as `//kmp/ios:kmp_tests` (`kt_native_test`, one module with the main sources because the ruleset has no friend option). `bazel test` cannot run the `.kexe`, so the `ios-tests` job in `ci-ios.yml` builds it with `--config=ios-x64` and runs it with `scripts/ci/run-ios-tests.sh` (`xcrun simctl spawn`). `kotlin.test` ships in the Kotlin/Native stdlib; the other test klibs are the `test_artifacts` of the iOS locks. Only the Intel simulator runs; the status of the first runs is in the PR that added it (#845).
 - Only debug-less `fastbuild` is built. `-c dbg` (Kotlin debug info, assertions) and `-c opt` (`Release`, archiving) are untried.
 - The framework is static, and was not compared with a Gradle build.
 - Compose resource files are copied into the app bundle by `iosApp/build-kmp.sh`, not carried by the framework. Nothing has read them at run time.

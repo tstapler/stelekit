@@ -203,8 +203,7 @@ maven.install(
     # com.jcraft:jsch is abandoned (unmaintained, no ED25519/ECDSA/OpenSSH key support) —
     # org.eclipse.jgit.ssh.jsch pulls it in transitively, but com.github.mwiede:jsch (a
     # maintained, drop-in-compatible fork, same com.jcraft.jsch package) is the intended
-    # sole jsch implementation on the classpath. Mirrors kmp/build.gradle.kts's
-    # `exclude(group = "com.jcraft", module = "jsch")` on the Gradle side.
+    # sole jsch implementation on the classpath. Excludes com.jcraft:jsch from the JGit dependency.
     # This hub is Android's (desktop uses maven_desktop). Root POMs and KMP metadata would otherwise
     # pull desktop builds, whose classes shadow the Android ones in the APK.
     excluded_artifacts = [
@@ -276,7 +275,7 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2",
         "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
         "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.10.2",
-        # The compat build, as Gradle resolves it: Kable's dependencies still use kotlinx.datetime.Clock.
+        # The compat build: Kable's dependencies still use kotlinx.datetime.Clock.
         "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1-0.6.x-compat",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.10.0",
 
@@ -284,7 +283,7 @@ maven.install(
         "org.jetbrains:markdown-jvm:0.7.3",
 
         # ── Kotest (KMP — use -jvm classifier) — property-based testing, matches
-        # kmp/build.gradle.kts's commonTest dependency ─────────────────────────
+        # the commonTest dependency ─────────────────────────────────────────
         "io.kotest:kotest-property-jvm:6.2.4",
 
         # ── SQLDelight 2.3.2 ──────────────────────────────────────────────────
@@ -298,13 +297,13 @@ maven.install(
         # ── Jetpack lifecycle (KMP — no -jvm suffix; correct IDs verified on Maven Central) ───
         # Compose 1.10.3 (org.jetbrains.compose.ui:ui) requires lifecycle 2.9.6.
         # lifecycle-runtime-compose:2.8.4 has a hard constraint [lifecycle-runtime:2.8.4]
-        # which conflicts. Gradle silently upgrades to 2.9.6; we must match that.
+        # which conflicts, so pin 2.9.6.
         "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.6",
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.6",
 
         # ── Coil 3 ───────────────────────────────────────────────────────────
         "io.coil-kt.coil3:coil-compose-android:3.2.0",
-        # Gradle's version; nothing else holds it up.
+        # Nothing else holds it up.
         "androidx.compose.material:material-ripple-android:1.9.3",
         "io.coil-kt.coil3:coil-network-ktor3-android:3.2.0",
 
@@ -348,7 +347,7 @@ maven.install(
         "com.google.zxing:core:3.5.4",
 
         # ── jkeymaster — desktop-only global hotkey for quick-capture (Story 1.4.2, JVM only) ──
-        # Matches kmp/build.gradle.kts's com.github.tulskiy:jkeymaster dependency; resolved via
+        # Resolved via
         # the jitpack.io repository configured below.
         "com.github.tulskiy:jkeymaster:1.3",
 
@@ -361,8 +360,7 @@ maven.install(
         # AndroidGitRepository.kt imports org.eclipse.jgit.transport.ssh.jsch.* (the
         # 6.x+ package layout); the 5.13.x artifact previously pinned here ships the
         # pre-6.x layout (org.eclipse.jgit.transport.JschConfigSessionFactory, no
-        # `.ssh.jsch` subpackage) and fails to compile. Matches kmp/build.gradle.kts's
-        # Gradle dependency exactly, including the com.jcraft:jsch exclusion below.
+        # `.ssh.jsch` subpackage) and fails to compile. Keep the com.jcraft:jsch exclusion below.
         "org.eclipse.jgit:org.eclipse.jgit.ssh.jsch:7.3.0.202506031305-r",
         "com.github.mwiede:jsch:0.2.21",
 
@@ -371,12 +369,11 @@ maven.install(
         # (built against AndroidX Compose 1.10.5) and AndroidX Compose
         # (used directly on Android). Coursier fails on the hard-range conflicts
         # these two stacks generate. Strategy: pin all common AndroidX transitives
-        # at the highest version Gradle resolves, so Coursier's "pinned wins"
+        # at the highest version the app resolves, so Coursier's "pinned wins"
         # policy overrides the hard ranges from older transitive POMs.
-        # Versions are taken from: ./gradlew :kmp:dependencies
-        # --configuration debugRuntimeClasspath (Android resolved versions, highest wins).
+        # MODULE.bazel is the source of truth for these pins; raise one by hand (highest wins).
 
-        # Compose runtime — Gradle's version (JetBrains Compose 1.10.3 asks for 1.10.5)
+        # Compose runtime (JetBrains Compose 1.10.3 asks for 1.10.5)
         "androidx.compose.runtime:runtime:1.10.6",
         "androidx.compose.material:material-ripple:1.9.3",
         "androidx.collection:collection-ktx:1.5.0",
@@ -386,7 +383,7 @@ maven.install(
         "org.jetbrains.kotlinx:kotlinx-coroutines-reactive:1.10.2",
         "androidx.compose.runtime:runtime-annotation:1.10.6",
 
-        # collection — Glance 1.1.1 constrains [1.4.2]; pin at 1.5.0 (Gradle resolves 1.5.0)
+        # collection — Glance 1.1.1 constrains [1.4.2]; pin at 1.5.0
         "androidx.collection:collection:1.5.0",
         "androidx.collection:collection-jvm:1.5.0",
 
@@ -466,7 +463,7 @@ maven.install(
         "androidx.car.app:app-testing:1.7.0",
 
         # ── Jetpack Compose (Android) ─────────────────────────────────────────
-        # Gradle's resolved Android version.
+        # The Android versions.
         "androidx.compose.ui:ui:1.10.6",
         "androidx.compose.ui:ui-graphics:1.10.6",
         "androidx.compose.material3:material3:1.4.0",
@@ -522,7 +519,7 @@ maven.install(
         "androidx.test:core:1.6.1",
         "androidx.test.ext:junit:1.2.1",
 
-        # ── Screenshot tests (versions match kmp/build.gradle.kts) ────────────
+        # ── Screenshot tests ────────────────────────────────────────────
         "io.github.takahirom.roborazzi:roborazzi:1.59.0",
         "io.github.takahirom.roborazzi:roborazzi-compose:1.59.0",
         "io.github.takahirom.roborazzi:roborazzi-compose-desktop:1.59.0",
@@ -599,7 +596,7 @@ maven.install(
         "androidx.tracing:tracing-android",
     ],
     artifacts = [
-        # Pinned to what Gradle's desktop runtime resolves.
+        # Pinned to what the desktop runtime resolves.
         "io.ktor:ktor-serialization-kotlinx-jvm:3.5.1",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm:1.11.0",
         "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.11.0",
@@ -729,7 +726,7 @@ use_repo(maven, "android_ide_common_30_1_3", "bazel_worker_maven", "rules_androi
 
 # Detekt plugin deps for //kmp:detekt (ADR-008). A separate hub so detekt's old Kotlin
 # compiler cannot move any version on the app classpath. detekt-api matches the runtime in rules_detekt
-# (the Gradle build is on 1.23.7); the Compose rules version matches kmp/build.gradle.kts.
+# (1.23.7 was the last Gradle-era version).
 # Repin: REPIN=1 bazel run @detekt_maven//:pin
 maven.install(
     name = "detekt_maven",
@@ -750,7 +747,7 @@ maven.install(
 use_repo(maven, "detekt_maven")
 
 # Generators behind //tools/codegen: the SQLDelight and Compose resource code the Gradle plugins run.
-# Keep versions equal to settings.gradle.kts. Repin: REPIN=1 bazel run @codegen_maven//:pin
+# Keep versions equal to the SQLDelight and Compose runtimes (scripts/ci/check-generated-sources.sh checks). Repin: REPIN=1 bazel run @codegen_maven//:pin
 maven.install(
     name = "codegen_maven",
     artifacts = [

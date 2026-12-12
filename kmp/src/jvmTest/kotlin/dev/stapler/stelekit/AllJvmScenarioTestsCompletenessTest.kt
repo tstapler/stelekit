@@ -14,7 +14,7 @@ class AllJvmScenarioTestsCompletenessTest {
 
     @Test
     fun `every scenario test class is registered in AllJvmScenarioTests`() {
-        // Gradle runs every class in an unpacked directory shared with the rest of jvmTest.
+        // An IDE run uses an unpacked directory shared with the rest of jvmTest; only the Bazel jar is comparable.
         Assume.assumeTrue(location.isFile)
         val testClasses = JarFile(location).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
             .filter { it.endsWith(".class") && '$' !in it }

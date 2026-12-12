@@ -25,7 +25,7 @@ internal object SpikeSupport {
 
     fun url(file: File) = "jdbc:sqlite:${file.absolutePath}"
 
-    // sqlite-jdbc is only a runtime dependency of the test classpath (Gradle and Bazel), so `org.sqlite.SQLiteConfig`
+    // sqlite-jdbc is only a runtime dependency of the test classpath (Bazel and IDE runs), so `org.sqlite.SQLiteConfig`
     // is reached by reflection. `setReadOnly(true)` is the exact API the plan specifies for the console handle.
     private fun configuredConnection(file: File, readOnly: Boolean): Connection {
         val cfg = Class.forName("org.sqlite.SQLiteConfig").getDeclaredConstructor().newInstance()

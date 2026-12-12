@@ -78,7 +78,7 @@ class StalenessChipStateTest {
     }
 
     @Test
-    fun `chip state is the specified function of age, behind, interval, outcomes and reason for any input`() = runTest {
+    fun `chip state is the specified function of age behind interval outcomes and reason for any input`() = runTest {
         val outcome = Arb.element(BackgroundOutcomeKind.entries).map { BackgroundOutcome(now, it, 0) }
         checkAll(
             Arb.long(0L..2_000L).orNull(),

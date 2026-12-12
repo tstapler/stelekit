@@ -21,7 +21,6 @@ import kotlin.test.assertTrue
 
 /**
  * Story 1.4.4 (UX-72): leaving a sheet with unsaved or failed changes asks first. Robolectric, so no display is needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

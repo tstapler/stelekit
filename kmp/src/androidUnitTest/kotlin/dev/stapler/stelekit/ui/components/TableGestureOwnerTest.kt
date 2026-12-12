@@ -35,7 +35,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Story 4.2: one gesture owner decides tap, link tap and long-press for an inline table. Gradle-only (Compose host). */
+/** Story 4.2: one gesture owner decides tap, link tap and long-press for an inline table. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp-xhdpi")

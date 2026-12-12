@@ -18,13 +18,8 @@ import kotlin.coroutines.resume
  * instead of `async`/`await`, and this is the Kotlin-side re-wrap back into a `suspend fun`.
  *
  * ============================================================================================
- * COULD NOT BE COMPILED OR RUN IN THIS ENVIRONMENT (Linux sandbox, no Xcode/macOS/iOS SDK, no
- * cinterop toolchain — `./gradlew :kmp:compileKotlinIosSimulatorArm64` and the underlying
- * `cinteropFoundationModelsShimIosSimulatorArm64` task are both SKIPPED on this host: Gradle
- * logs "cross compilation to target 'iosSimulatorArm64' has been disabled because it contains
- * cinterops: 'FoundationModelsShim' which cannot be processed on host 'linux_x64'"). This means
- * the `shim.foundationmodels.FoundationModelsShim` import below, and every call against it, is
- * UNVERIFIED — the generated Kotlin binding's actual method name/signature was never produced.
+ * COMPILED BUT NEVER RUN: ci-ios.yml builds it on macOS (`bazel build //kmp/ios:kmp_klib`), but no device
+ * has run the `shim.foundationmodels.FoundationModelsShim` calls below, so their behavior is UNVERIFIED.
  * ============================================================================================
  *
  * Known uncertainty a developer with Xcode MUST verify (see iosApp/README.md's "Known

@@ -49,7 +49,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `bullet list - star bullet is NOT recognized as bullet (known bug)`() {
+    fun `bullet list - star bullet is NOT recognized as bullet known bug`() {
         // KNOWN BUG: The lexer only emits BULLET tokens for '-' bullets.
         // Star '*' is not tokenised as BULLET, so '* text' is parsed as a
         // ParagraphBlockNode containing literal "* text", not a BulletBlockNode.
@@ -62,7 +62,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `bullet list - plus bullet is NOT recognized as bullet (known bug)`() {
+    fun `bullet list - plus bullet is NOT recognized as bullet known bug`() {
         // KNOWN BUG: The lexer only emits BULLET tokens for '-' bullets.
         // Plus '+' is not tokenised as BULLET, so '+ text' produces a ParagraphBlockNode.
         // Fix: extend the Lexer to recognise '+' at the start of a line as BULLET.
@@ -94,7 +94,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `bullet list - four space indent creates grandchild (three levels deep)`() {
+    fun `bullet list - four space indent creates grandchild three levels deep`() {
         val doc = parse("- root\n  - child\n    - grandchild")
         assertEquals(1, doc.children.size)
         val root = doc.children[0] as BulletBlockNode
@@ -106,7 +106,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `bullet list - six space indent creates great-grandchild (four levels deep)`() {
+    fun `bullet list - six space indent creates great-grandchild four levels deep`() {
         val doc = parse("- a\n  - b\n    - c\n      - d")
         val a = doc.children[0] as BulletBlockNode
         val b = a.children[0] as BulletBlockNode
@@ -180,7 +180,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `indentation - three space indent is level 1 not level 2 (known calculateLevel bug)`() {
+    fun `indentation - three space indent is level 1 not level 2 known calculateLevel bug`() {
         // KNOWN BUG: calculateLevel uses (spaces + 1) / 2 (integer division).
         // For 3 spaces: (3 + 1) / 2 = 2, which incorrectly assigns level 2.
         // The correct result should be level 1 (round-down semantics).
@@ -656,7 +656,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `bulleted fenced code block hands a non-property, non-bullet indented line to its children (tryConsumeIndentedProperty fallback)`() {
+    fun `bulleted fenced code block hands a non-property non-bullet indented line to its children tryConsumeIndentedProperty fallback`() {
         // Regression test for the shared tryConsumeIndentedProperty() speculative-parse
         // helper: "  just some text" is indented past the code fence's level but is
         // neither a "key:: value" property nor a bullet. tryConsumeIndentedProperty must
@@ -830,7 +830,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `multi-line raw HTML block is a single node, not split into siblings`() {
+    fun `multi-line raw HTML block is a single node not split into siblings`() {
         // CommonMark §4.6 type-6 raw HTML blocks continue consuming lines until a
         // blank line or EOF. A parser that only reads the opening tag's line would
         // split "some content" and "</div>" off into their own sibling blocks.
@@ -906,7 +906,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `inline-only span tag is NOT classified as raw HTML (falls back to paragraph)`() {
+    fun `inline-only span tag is NOT classified as raw HTML falls back to paragraph`() {
         // <span> is an inline HTML element, not one of the CommonMark §4.6 type-6
         // block-level tags, so it must not be picked up by the BLOCK_HTML_TAGS check.
         val doc = parse("<span>inline html</span>")
@@ -914,7 +914,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `DOCTYPE declaration is NOT classified as raw HTML (falls back to paragraph)`() {
+    fun `DOCTYPE declaration is NOT classified as raw HTML falls back to paragraph`() {
         // <!DOCTYPE html> is a type-7 HTML construct in CommonMark, not one of the
         // recognized block tag names or an HTML comment, so BLOCK_HTML_TAGS must not
         // match it.
@@ -923,7 +923,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `unrecognized angle-bracket text is NOT classified as raw HTML (falls back to paragraph)`() {
+    fun `unrecognized angle-bracket text is NOT classified as raw HTML falls back to paragraph`() {
         // Boundary case: "<3 not html" starts with '<' but the following token is not a
         // recognized block-level tag name (nor an HTML comment), so it must fall through
         // to plain paragraph parsing rather than being misclassified as RawHtmlBlockNode.
@@ -960,7 +960,7 @@ class BlockConstructsSpec {
     }
 
     @Test
-    fun `raw HTML block continuation consumes lines indented deeper than the opening tag, not just equal`() {
+    fun `raw HTML block continuation consumes lines indented deeper than the opening tag not just equal`() {
         // Regression: tryParseRawHtmlConstruct's continuation loop previously required
         // peekIndentLevel() == level exactly, so any continuation line indented *deeper*
         // than the construct's own level (e.g. naturally-indented nested markup, or a

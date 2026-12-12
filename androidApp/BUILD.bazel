@@ -5,8 +5,8 @@ Produces a debug APK with Java 8 core library desugaring. Multidex is handled
 natively and automatically by android_binary for minSdkVersion >= 21 (this
 app's minSdk is 26 — see BazelAndroidManifest.xml) — rules_android 0.7.2+
 removed the `multidex` attribute entirely since it's no longer a meaningful
-choice at this API level. The `plugin.properties` exclusion from Gradle
-packaging is handled by the android_binary rule's default resource exclusion
+choice at this API level. The `plugin.properties` exclusion
+is handled by the android_binary rule's default resource exclusion
 behavior.
 
 Developer command: bazel build //androidApp:android_app
@@ -22,14 +22,14 @@ exports_files([
     "src/main/AndroidManifest.xml",
 ])
 
-# Gradle's resValue("string", "git_commit_hash", ...); --define=git_commit=<sha> in release builds (.bazelrc: "dev").
+# The git_commit_hash string resource; --define=git_commit=<sha> in release builds (.bazelrc: "dev").
 genrule(
     name = "build_info_res",
     outs = ["generated_res/values/build_info.xml"],
     cmd = "printf '<resources><string name=\"git_commit_hash\" translatable=\"false\">%s</string></resources>\n' '$(git_commit)' > $@",
 )
 
-# Gradle namespace (R package) is dev.stapler.stelekit.app, applicationId dev.stapler.stelekit; Bazel needs package= in the manifest.
+# The namespace (R package) is dev.stapler.stelekit.app, applicationId dev.stapler.stelekit; Bazel needs package= in the manifest.
 genrule(
     name = "library_manifest",
     srcs = ["src/main/AndroidManifest.xml"],
@@ -38,7 +38,7 @@ genrule(
 )
 
 # --define=app_version=X.Y.Z overrides version.txt (release builds from a tag or workflow_dispatch input).
-# versionCode = major*1_000_000 + minor*1_000 + patch, at least 2 (androidApp/build.gradle.kts).
+# versionCode = major*1_000_000 + minor*1_000 + patch, at least 2; computed in the genrule below.
 genrule(
     name = "app_manifest",
     srcs = [
@@ -163,7 +163,7 @@ android_local_test(
 # dropped the native one, so android_instrumented_test installs both APKs with adb and runs
 # `am instrument`. Run: bazel test //androidApp:android_app_instrumented_tests --config=android-device
 # on a machine with one connected device (tags: manual, local, exclusive).
-# ComponentActivity (createComposeRule) comes from ui-test-manifest; Gradle adds it to debug builds only.
+# ComponentActivity (createComposeRule) comes from ui-test-manifest.
 android_binary(
     name = "android_app_for_test",
     testonly = True,

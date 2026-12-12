@@ -47,7 +47,7 @@ class BranchRepairServiceTest {
     private val proposal = BranchRepairProposal("g", from = "main", to = "master", available = listOf("master"))
 
     @Test
-    fun `apply writes the branch, reads it back and marks the first-sync review pending`() = runTest {
+    fun `apply writes the branch reads it back and marks the first-sync review pending`() = runTest {
         val repo = FakeConfigRepository(config("main"))
         val firstSync = FirstSyncConfirmation(MapSettings())
 

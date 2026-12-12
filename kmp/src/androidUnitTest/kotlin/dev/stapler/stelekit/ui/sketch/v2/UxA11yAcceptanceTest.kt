@@ -60,7 +60,7 @@ import kotlin.test.assertTrue
  * Stories 3.6.6 and 3.6.2 (UX-45, UX-46, UX-47, UX-74, UX-87, UX-88, UX-89): the accessibility audit of the composed shell. It walks the
  * composed semantics tree and the theme tokens, samples rendered pixels for the focus ring, and fails naming the node or token
  * that is below its bar. Fixes belong to the owning story of each surface; this test only audits. Robolectric native graphics,
- * so the pixel samples are real renders; Gradle-only like the other Compose host tests (see BUILD.bazel). It does not claim
+ * so the pixel samples are real renders. It does not claim
  * what NVDA, JAWS, TalkBack or VoiceOver speak: only the semantics they would be handed.
  */
 @OptIn(ExperimentalTestApi::class)

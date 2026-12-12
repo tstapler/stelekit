@@ -52,7 +52,7 @@ import kotlin.test.assertTrue
 
 /**
  * Tasks 4.2.7b and 4.2.7d (UX-99, UX-115): the label editor, its read-only and failure states, and the suggestion chip.
- * Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel). The runner works on an unconfined context so a
+ * Robolectric. The runner works on an unconfined context so a
  * commit finishes inside the click that started it.
  */
 @OptIn(ExperimentalTestApi::class)

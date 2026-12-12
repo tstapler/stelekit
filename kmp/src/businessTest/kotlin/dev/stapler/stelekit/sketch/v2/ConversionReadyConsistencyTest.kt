@@ -13,8 +13,8 @@ import kotlin.test.assertTrue
 /**
  * `V2Build.CONVERSION_READY` cannot lie (review R6): while it is true, every test class of Stories 1.1.1, 1.1.3, 1.1.4,
  * 1.1.5, 1.4.1 and 1.4.5 named below is registered in `AllBusinessTests` (which registers the commonTest classes too) and
- * loads by name on the test classpath. Reflection on the suite annotation reads the same list as its source, under Gradle
- * and under Bazel alike (no BUILD file is readable in the Bazel sandbox).
+ * loads by name on the test classpath. Reflection on the suite annotation reads the same list as its source, in an IDE
+ * run and under Bazel alike (no BUILD file is readable in the Bazel sandbox).
  */
 class ConversionReadyConsistencyTest {
     private val required = listOf(

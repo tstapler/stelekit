@@ -19,8 +19,8 @@ java_library(
 )
 
 # Bundles SteleDatabase.sq as a classpath resource ("SteleDatabase.sq") so
-# MigrationRunnerSchemaSyncTest can read it under Bazel without the Gradle-only
-# -Dstelekit.sq.file system property.
+# MigrationRunnerSchemaSyncTest can read it under Bazel, where the
+# -Dstelekit.sq.file system property is not set.
 java_library(
     name = "sqldatabase_schema_as_resource",
     resources = ["//kmp:sqldelight_schema_source"],

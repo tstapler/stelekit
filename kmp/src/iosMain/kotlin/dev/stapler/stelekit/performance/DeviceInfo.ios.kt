@@ -21,7 +21,7 @@ actual fun getDeviceInfo(): DeviceInfo = DeviceInfo(
     deviceModel = "unknown",
     availableRamMb = 0L,
     appVersion = NSBundle.mainBundle.objectForInfoDictionaryKey("CFBundleShortVersionString") as? String ?: "unknown",
-    // No Xcode build-time hook wires the git commit into Info.plist yet (unlike the Gradle
-    // targets) — out of scope for this change.
+    // No Xcode build-time hook wires the git commit into Info.plist yet (as the Android
+    // build does) — out of scope for this change.
     gitCommit = "unknown"
 )

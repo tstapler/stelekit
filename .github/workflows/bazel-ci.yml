@@ -850,7 +850,7 @@ jobs:
           disable-animations: true
           script: |
             bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
-            bazel test --config=android-device --config=remote-cache --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.testing.SqliteCapabilityTest //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+            bazel test --config=android-device --config=remote-cache //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
 
       # Real copies: the report action does not follow the bazel-testlogs symlink.
       - name: Collect test results

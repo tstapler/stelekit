@@ -9,7 +9,7 @@ import java.util.jar.JarFile
  * example `commonMain/dev/stapler/stelekit/ui/StelekitAppDependencies.kt`; the Android app's
  * sources are `androidApp.main/...` and `androidApp.test/...`.
  *
- * Two paths, mirroring [DocRepoLocator]: under Gradle the real source tree is walked; under Bazel
+ * Two paths, mirroring [DocRepoLocator]: when the real source tree is reachable (IDE run) it is walked; under Bazel
  * the sources are classpath resources bundled by `wiring_*_as_resources` in this package's
  * BUILD.bazel (one `java_library` per `resource_strip_prefix`) and are listed out of the jars on
  * `java.class.path`. Neither path ever returns an empty set silently: callers fail on a missing root.
@@ -32,7 +32,7 @@ object WiringInputs {
     }
 
     /** Which loader produced [all]; asserted by the Bazel negative test. */
-    val mode: String by lazy { if (repoRootOrNull() != null) "gradle-disk" else "classpath" }
+    val mode: String by lazy { if (repoRootOrNull() != null) "disk" else "classpath" }
 
     private val all: Map<String, String> by lazy {
         val root = repoRootOrNull()

@@ -8,7 +8,7 @@ import kotlin.test.assertIs
 import kotlin.test.assertTrue
 import kotlinx.coroutines.test.runTest
 
-/** REQ-1 (wasmJs) — exercises the real `mermaid` npm package in-browser via `wasmJsBrowserTest`. */
+/** REQ-1 (wasmJs) — exercises the real `mermaid` npm package in-browser via `//kmp:web_test_bundle`. */
 class MermaidRendererWasmJsTest {
 
     @Test

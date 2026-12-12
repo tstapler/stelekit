@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
 /**
  * Story 2.1.3, Task 2.1.3c: the painter's pixel fixture under Robolectric native graphics. ADR-004 (Spike 0.1.3e) found
  * shapes exact against the JVM, so the fixture's colour samples are asserted with the same tolerance as on the JVM and
- * wasmJs. Real-device parity stays an owner check (Story 6.2.4c). Gradle-only: needs commonTest fixtures.
+ * wasmJs. Real-device parity stays an owner check (Story 6.2.4c).
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)

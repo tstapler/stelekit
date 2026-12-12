@@ -38,8 +38,8 @@ import kotlin.test.assertTrue
  * Spike 0.1.1 (background-task-scheduling): how `PeriodicWorkRequest` flex, initial delay and the
  * `UPDATE` policy behave on androidx.work 2.9.1. Kept as a regression test.
  *
- * Every observed outcome is printed as a `SPIKE|` line (read them from the Gradle test report's
- * system-out) and recorded in ADR-002. Where an API or behaviour is unavailable the test records
+ * Every observed outcome is printed as a `SPIKE|` line (read them from the test's
+ * system-out in `bazel-testlogs`) and recorded in ADR-002. Where an API or behaviour is unavailable the test records
  * that fact instead of failing; only invariants the plan depends on (enqueue works, read-back of the
  * fields ADR-002 names) are asserted.
  *

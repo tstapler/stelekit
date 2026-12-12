@@ -68,7 +68,7 @@ class InlineParseWithRangesSpec {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `parseWithRanges - two separate blank slots (tab then space) merge cleanly into HardBreakNode with no remainder`() {
+    fun `parseWithRanges - two separate blank slots tab then space merge cleanly into HardBreakNode with no remainder`() {
         val text = "foo\t \nbar"
         val result = ranges(text)
 

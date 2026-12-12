@@ -35,8 +35,7 @@ import kotlin.test.assertTrue
 /**
  * Task 6.2.4a, ux.md section 20 (UX-01 to UX-04): authoring effort measured under the ONE counting convention (one click, tap or
  * key chord, a menu choice, or one typed string with its confirming key), by scripts that go through the real tools and commands,
- * plus the tool-lock state on the real strip. Robolectric, so no display is needed. Gradle-only (composes @Composable lambdas and
- * needs the commonTest scenario fixtures, see BUILD.bazel).
+ * plus the tool-lock state on the real strip. Robolectric, so no display is needed.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1280dp-h900dp-mdpi")

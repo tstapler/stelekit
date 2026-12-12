@@ -715,9 +715,9 @@ class MainActivity : ComponentActivity() {
         /** Authority for AOSP ExternalStorageProvider — the only provider supported in v1. */
         const val EXTERNAL_STORAGE_AUTHORITY = "com.android.externalstorage.documents"
         /**
-         * Optional Intent extra that overrides the default graph path. Used by the
-         * :macrobenchmark module to point the app at a pre-seeded synthetic graph
-         * in /data/local/tmp/ without requiring SAF folder picker interaction.
+         * Optional Intent extra that overrides the default graph path. Lets a test or
+         * script point the app at a pre-seeded synthetic graph in /data/local/tmp/ without
+         * the SAF folder picker.
          */
         const val EXTRA_BENCHMARK_GRAPH_PATH = "benchmark_graph_path"
     }

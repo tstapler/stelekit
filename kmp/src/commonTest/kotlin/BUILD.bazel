@@ -742,7 +742,14 @@ filegroup(
     visibility = ["//kmp:__pkg__"],
 )
 
-# FixtureGraphSeeds.kt, compiled into the instrumented test APK (Gradle adds this directory to androidInstrumentedTest).
+# Every common test, for the Kotlin/Native test binary (//kmp/ios:kmp_tests).
+filegroup(
+    name = "ios_test_srcs",
+    srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp/ios:__pkg__"],
+)
+
+# FixtureGraphSeeds.kt, compiled into the instrumented test APK (also listed in the instrumented lib's srcs).
 filegroup(
     name = "fixture_graph_seeds",
     srcs = ["dev/stapler/stelekit/fixtures/FixtureGraphSeeds.kt"],

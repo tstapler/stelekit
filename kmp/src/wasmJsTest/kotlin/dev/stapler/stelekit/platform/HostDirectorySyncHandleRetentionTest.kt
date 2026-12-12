@@ -64,7 +64,7 @@ private fun restoreIndexedDb(original: JsAny?): Unit = js(
  * Epic 2.1 (Story 2.1.1): coverage for [HostDirectorySync.attachFreshHandle]/`persistHostHandle`
  * per `project_plans/web-local-folder-livesync/implementation/validation.md`'s three
  * `HostDirectorySyncHandleRetentionTest.kt` rows. Runs in the real (headless Chrome,
- * `wasmJsBrowserTest`) browser test environment this codebase uses for `wasmJsTest`
+ * `//kmp:web_test_bundle`) browser test environment this codebase uses for `wasmJsTest`
  * (`WebLockTest.kt`/`HostDirectoryInteropTest.kt` precedent).
  *
  * `hostDirHandle`/`hostGraphOpfsPath` are `internal` (not `private`) on [HostDirectorySync]

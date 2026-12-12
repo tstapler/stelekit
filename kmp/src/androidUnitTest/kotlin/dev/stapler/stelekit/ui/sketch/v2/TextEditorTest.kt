@@ -31,7 +31,6 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.4.1 (UX-20 to UX-22, UX-23, UX-124): the in-place text overlay. Robolectric, so no display is needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  * Soft-keyboard lift (IME inset) is not observable under Robolectric and is an owner device check.
  */
 @RunWith(RobolectricTestRunner::class)

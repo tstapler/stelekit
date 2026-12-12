@@ -58,7 +58,7 @@ class BannerPrecedenceTest {
     }
 
     @Test
-    fun `review leads to the first-sync review when one is owed, otherwise to the status surface`() {
+    fun `review leads to the first-sync review when one is owed otherwise to the status surface`() {
         assertEquals(NotificationDestination.FirstSyncReview("g"), reviewDestinationFor(true, "g"))
         assertEquals(NotificationDestination.SyncStatusSheet("g"), reviewDestinationFor(false, "g"))
     }
