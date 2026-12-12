@@ -54,7 +54,7 @@ class PageSelectionTest {
     }
 
     @Test
-    fun `journals only gets a floor date, pages only excludes journals`() {
+    fun `journals only gets a floor date pages only excludes journals`() {
         val journalsOnly = CopyFilters(showPages = false).toSelectionFilter()
         assertTrue(journalsOnly.journals)
         assertEquals(LocalDate(1, 1, 1), journalsOnly.dateFrom)

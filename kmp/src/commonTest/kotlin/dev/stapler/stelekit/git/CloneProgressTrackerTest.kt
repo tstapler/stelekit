@@ -14,7 +14,7 @@ import kotlin.test.assertEquals
 class CloneProgressTrackerTest {
 
     @Test
-    fun `update() before any beginTask() call reports CloneProgress with totalWork=0 (indeterminate) rather than throwing`() {
+    fun `update before any beginTask call reports CloneProgress with totalWork=0 indeterminate rather than throwing`() {
         val tracker = CloneProgressTracker()
 
         val progress = tracker.onUpdate(5)

@@ -24,7 +24,7 @@ class InFlightCloneTrackerTest {
     }
 
     @Test
-    fun `cancel targets the clone's own graphId while in flight, not any other graph`() = runTest {
+    fun `cancel targets the clone's own graphId while in flight not any other graph`() = runTest {
         val tracker = InFlightCloneTracker()
         val launcher = RecordingLauncher()
         tracker.track("clone-graph") {

@@ -19,7 +19,7 @@ import kotlin.test.assertTrue
 class GraphScopedSessionCancellationTest {
 
     @Test
-    fun `switchTo cancels the old session's scope, so gated work never mutates state after the switch`() = runTest {
+    fun `switchTo cancels the old session's scope so gated work never mutates state after the switch`() = runTest {
         val gate = CompletableDeferred<Unit>()
         var mutated: String? = null
         var caught: Throwable? = null
