@@ -1,6 +1,24 @@
 --- a/kotlin_native/internal/native.bzl
 +++ b/kotlin_native/internal/native.bzl
-@@ -549,9 +549,35 @@
+@@ -188,6 +188,7 @@
+     extra_compiler_flags = [],
+     extra_inputs = [],
+     use_header_klibs = True,
++    purge_user_libs = True,
+ ):
+     args = _common_args(ctx, output_type)
+ 
+@@ -212,7 +213,8 @@
+ 
+     deps_from_toolchain = ctx.toolchains[NATIVE_STDLIB_TOOLCHAIN_TYPE].files
+     args.add_all(ctx.toolchains[NATIVE_STDLIB_TOOLCHAIN_TYPE].paths, before_each = "-library")
+-    args.add("-Xpurge-user-libs")
++    if purge_user_libs:
++        args.add("-Xpurge-user-libs")
+ 
+     common_files = []
+     srcjars = []
+@@ -549,9 +551,37 @@
      return binary
  
  def _kt_native_test_impl(ctx):
@@ -36,6 +54,8 @@
 +        extra_compiler_flags = ["-generate-test-runner"] + linker_args + ctx.attr.kotlinc_opts,
 +        extra_inputs = libs,
 +        use_header_klibs = False,
++        # With it the generated test runner registers no tests.
++        purge_user_libs = False,
      )
  
      return DefaultInfo(
