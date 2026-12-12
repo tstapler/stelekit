@@ -19,4 +19,10 @@ echo "simulator $udid"
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b >/dev/null
 # The binary runs on the host's kernel with the simulator's runtime and its own HOME.
-xcrun simctl spawn "$udid" "$(cd "$(dirname "$kexe")" && pwd)/$(basename "$kexe")" "$@"
+log=$(mktemp)
+xcrun simctl spawn "$udid" "$(cd "$(dirname "$kexe")" && pwd)/$(basename "$kexe")" "$@" 2>&1 | tee "$log"
+# A runner that found no tests exits 0; that is a failure here.
+if grep -q '^\[==========\] 0 tests' "$log"; then
+  echo "no tests ran" >&2
+  exit 1
+fi
