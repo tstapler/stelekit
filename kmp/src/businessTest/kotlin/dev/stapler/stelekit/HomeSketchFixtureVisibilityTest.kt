@@ -4,7 +4,7 @@ import kotlin.test.Test
 import kotlin.test.assertTrue
 
 /**
- * Proves the `home_sketch_data_as_resources` bundle (BUILD.bazel) exposes the fixture
+ * Proves the `home_sketch_data_as_resources` bundle (BUILD.bazel) / Gradle resources expose the fixture
  * directory on the test classpath. Fails under Bazel until the filegroup and java_library exist.
  */
 class HomeSketchFixtureVisibilityTest {
