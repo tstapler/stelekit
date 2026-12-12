@@ -20,7 +20,7 @@ class AllJvmScreenshotTestsCompletenessTest {
 
     @Test
     fun `every compiled screenshot test class is in the suite`() {
-        // Gradle compiles all of jvmTest into one directory and discovers classes itself.
+        // An IDE run compiles all of jvmTest into one directory and discovers classes itself.
         Assume.assumeTrue(location.isFile)
         val compiled = JarFile(location).use { jar -> jar.entries().asSequence().map { it.name }.toList() }
             .filter { it.endsWith(".class") && '$' !in it }

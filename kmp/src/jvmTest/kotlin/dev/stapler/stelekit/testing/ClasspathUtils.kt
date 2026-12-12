@@ -5,10 +5,10 @@ import java.net.JarURLConnection
 import java.net.URL
 
 /**
- * Resolves a classpath resource as a real File, handling both filesystem (Gradle)
+ * Resolves a classpath resource as a real File, handling both filesystem (IDE runs)
  * and JAR-packed (Bazel) resource layouts.
  *
- * In Gradle, resources are real directories on disk. In Bazel, they are packed into
+ * In an IDE run, resources are real directories on disk. In Bazel, they are packed into
  * JARs. When the resource is inside a JAR, this function extracts it to a temp
  * directory so tests can access it via the normal File API.
  */

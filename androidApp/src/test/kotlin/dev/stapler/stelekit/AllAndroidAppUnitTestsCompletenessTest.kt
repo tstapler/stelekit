@@ -28,7 +28,7 @@ class AllAndroidAppUnitTestsCompletenessTest {
 
     @Test
     fun `every androidApp test class is registered in AllAndroidAppUnitTests`() {
-        // Gradle's class directory is not a jar; the check only applies to the Bazel deploy jar.
+        // An IDE run's class directory is not a jar; the check only applies to the Bazel deploy jar.
         // Bazel sets TEST_TARGET; there the classpath must be a jar, or this check would pass by skipping.
         if (System.getenv("TEST_TARGET") != null) assertTrue(location.isFile, "expected a jar, got $location")
         Assume.assumeTrue(location.isFile)

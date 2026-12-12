@@ -28,7 +28,7 @@ import kotlin.test.assertTrue
  * Real-device check that the annotator adds no second system-bar inset band above the calibration badge.
  * The window is edge-to-edge (as in the app) so the status bar inset is real.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.AnnotationEditorInsetsE2ETest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.AnnotationEditorInsetsE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 class AnnotationEditorInsetsE2ETest {

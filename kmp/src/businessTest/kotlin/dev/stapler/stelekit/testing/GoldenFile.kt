@@ -7,8 +7,8 @@ import kotlin.test.fail
 /**
  * Golden-file assertions over `kmp/src/businessTest/resources/home-sketch/closet/<name>`.
  *
- * Reads the stored golden from the test classpath (works under Gradle and Bazel). Updating is a local,
- * Gradle-only act: `-Dgolden.update=true` rewrites the file on disk, and is refused when env `CI` is
+ * Reads the stored golden from the test classpath (works under Bazel and in an IDE run). Updating is a local,
+ * IDE-run act: `-Dgolden.update=true` rewrites the file on disk, and is refused when env `CI` is
  * set so a pipeline can never silently bless a changed output.
  */
 class GoldenFile(

@@ -22,7 +22,7 @@ private fun generate(args: Array<String>) {
     val out = File(args[1]).absoluteFile
     val commonMain = repo.resolve("kmp/src/commonMain")
 
-    // Database names, packages and source dirs mirror the sqldelight {} block in kmp/build.gradle.kts.
+    // Database names, packages and source dirs are fixed here (SteleDatabase in commonMain/sqldelight).
     generateSqlDelight(
         "SteleDatabase", commonMain.resolve("sqldelight"), out.resolve("kmp/src/generated/sqldelight"),
     )

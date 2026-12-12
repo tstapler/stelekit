@@ -547,7 +547,7 @@ profiling, SLO alerts). Test source sets:
 - `jvmTest` — JVM UI + integration tests (uses Roborazzi for screenshot tests; also runs
   everything in `businessTest`)
 - `androidUnitTest` — Android local unit tests (Robolectric)
-- `iosTest` — iOS-target tests; not compiled or run under Bazel (no Kotlin/Native test rule, see `docs/adr/ADR-021-ios-bazel-feasibility.md`)
+- `iosTest` — iOS-target tests; with `commonTest` they are one Kotlin/Native binary, `//kmp/ios:kmp_tests` (macOS only). `bazel test` cannot run it; CI (`ci-ios.yml`, job `ios-tests`) builds it with `--config=ios-x64` and runs it on a simulator via `scripts/ci/run-ios-tests.sh`. See `docs/adr/ADR-021-ios-bazel-feasibility.md`
 - `wasmJsTest` — Web (WASM/JS) tests, only compiled when `-PenableJs=true`
 
 ### Wiring and test-hygiene gates (businessTest, run under Bazel)

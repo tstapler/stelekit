@@ -82,14 +82,25 @@ def build_lock(deps, repository):
 
 
 def build_ios_lock(deps, ios, repository, target):
-    """One iOS target's compile classpath; it takes the shared dependencies and repositories from `deps`."""
+    """One iOS target's compile classpath; it takes the shared dependencies and repositories from `deps`.
+
+    With `ios_test` it also lists `test_artifacts`: the closure of the main roots plus the test roots,
+    in compile order. Its versions are the ones the test binary links, so it replaces `artifacts` there.
+    """
     roots = [coordinate(c) for c in deps["api"] + deps["common"] + ios["ios"]]
-    graph = Graph(repository, "kotlin-api", roots, deps["excludes"], target=target)
-    artifacts = {
-        path: {"name": path.rsplit("/", 1)[1].removesuffix(".klib"), "path": path, "sha256": sha}
-        for _, path, sha, _ in graph.resolve().klibs()
-    }
-    return {"artifacts": [artifacts[path] for path in sorted(artifacts)]}
+
+    def artifacts_of(roots):
+        graph = Graph(repository, "kotlin-api", roots, deps["excludes"], target=target)
+        found = {
+            path: {"name": path.rsplit("/", 1)[1].removesuffix(".klib"), "path": path, "sha256": sha}
+            for _, path, sha, _ in graph.resolve().klibs()
+        }
+        return [found[path] for path in sorted(found)]
+
+    lock = {"artifacts": artifacts_of(roots)}
+    if ios.get("ios_test"):
+        lock["test_artifacts"] = artifacts_of(roots + [coordinate(c) for c in ios["ios_test"]])
+    return lock
 
 
 def render(lock):
@@ -145,7 +156,7 @@ def main(argv=None):
 
     deps = json.loads(args.deps.read_text())
     ios = json.loads(args.ios_deps.read_text())
-    drift = module_bazel_drift(deps, args.module_bazel.read_text(), ios["ios"])
+    drift = module_bazel_drift(deps, args.module_bazel.read_text(), ios["ios"] + ios.get("ios_test", []))
     if drift:
         print("Versions differ between the .deps.json files and MODULE.bazel:\n  " + "\n  ".join(drift))
         print("Align them, or record a deliberate difference in differs_from_module_bazel.")

@@ -1,10 +1,17 @@
 {
-    "_comment": "Direct dependencies of the iOS target beyond the api and common lists in wasmjs.deps.json, which it shares along with the repositories and excludes. After editing, run scripts/ci/check-klib-lock.sh --write.",
+    "_comment": "Direct dependencies of the iOS target beyond the api and common lists in wasmjs.deps.json, which it shares along with the repositories and excludes. ios_test adds the test dependencies of the kt_native_test target (//kmp/ios:kmp_tests), locked as test_artifacts (kotlin.test itself is in the Kotlin/Native stdlib). After editing, run scripts/ci/check-klib-lock.sh --write.",
     "ios": [
         "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2",
         "app.cash.sqldelight:native-driver:2.3.2",
         "io.ktor:ktor-client-darwin:3.1.3",
         "com.juul.kable:core:0.32.0",
         "com.akuleshov7:ktoml-core:0.7.1"
+    ],
+    "ios_test": [
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2",
+        "com.squareup.okio:okio-fakefilesystem:3.17.0",
+        "io.kotest:kotest-assertions-core:6.2.4",
+        "io.kotest:kotest-property:6.2.4",
+        "io.ktor:ktor-client-mock:3.1.3"
     ]
 }

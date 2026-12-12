@@ -46,7 +46,7 @@ class GraphManagerDatabaseLifecycleTest {
     // not initialise" until someone manually finds and deletes it outside the repo — which is
     // exactly what happened investigating this. `stelekit.devDataDir` is the same escape hatch
     // `PlatformSettings`'s JVM actual already documents for the identical reason (dev/test
-    // launches must not share `./gradlew run`'s real app-data directory); this test class was
+    // launches must not share `bazel run //kmp:desktop_app`'s real app-data directory); this test class was
     // simply never wired to set it.
     private var originalDevDataDir: String? = null
     private lateinit var tempDataDir: java.io.File

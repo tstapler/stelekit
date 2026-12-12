@@ -34,7 +34,10 @@ def _native_hub_impl(ctx):
     for name, klib in zip(ctx.attr.names, ctx.attr.klibs):
         lines.append('kt_native_import(name = "%s", klib = "%s", tags = ["manual"])' % (name, klib))
     ctx.file("BUILD.bazel", "\n".join(lines) + "\n")
-    ctx.file("deps.bzl", "KLIBS = [%s]\n" % ", ".join(['Label("//:%s")' % n for n in ctx.attr.names]))
+    ctx.file("deps.bzl", "KLIBS = [%s]\nTEST_KLIBS = [%s]\n" % (
+        ", ".join(['Label("//:%s")' % n for n in ctx.attr.klib_names]),
+        ", ".join(['Label("//:%s")' % n for n in ctx.attr.test_klib_names]),
+    ))
 
 _native_hub = repository_rule(
     implementation = _native_hub_impl,
@@ -42,14 +45,23 @@ _native_hub = repository_rule(
         "defs": attr.string(mandatory = True),
         "names": attr.string_list(),
         "klibs": attr.label_list(),
+        "klib_names": attr.string_list(),
+        "test_klib_names": attr.string_list(),
     },
 )
 
 def _ios_klibs(module_ctx, repositories, hub, target):
     lock = json.decode(module_ctx.read(Label("//third_party/kmp_klibs:%s.lock.json" % target)))
+    main = [a["name"] for a in lock["artifacts"]]
+
+    # The test closure may resolve a different version of a main klib, so it is a list of its own.
+    test = [a["name"] for a in lock.get("test_artifacts", lock["artifacts"])]
     names = []
     klibs = []
-    for artifact in lock["artifacts"]:
+    for artifact in lock["artifacts"] + lock.get("test_artifacts", []):
+        if artifact["name"] in names:
+            continue
+
         # Artifact names carry the target, so the three hubs cannot collide.
         name = "ios_" + _repo_name(artifact["name"])
         http_file(
@@ -65,6 +77,8 @@ def _ios_klibs(module_ctx, repositories, hub, target):
         defs = str(Label("@rules_kotlin_native//kotlin_native:kt_native_import.bzl")),
         names = names,
         klibs = klibs,
+        klib_names = main,
+        test_klib_names = test,
     )
 
 def _kmp_klibs_impl(module_ctx):

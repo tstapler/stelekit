@@ -77,7 +77,7 @@ class PatLeakageAuditTest {
 
     /**
      * Locates `kmp/src/wasmJsMain/kotlin/dev/stapler/stelekit/git/` by walking up from the JVM
-     * process's working directory. Gradle's `Test` task working directory defaults to the module
+     * process's working directory. An IDE run's working directory is typically the module
      * directory (`kmp/`), but this walk tolerates being invoked from the repo root too.
      */
     private fun findWasmGitSourceDir(): File {

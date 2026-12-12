@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 
 /**
  * Real (headless-browser) wasmJs regression coverage for [ImageEncoder]'s Canvas-2D JPEG encoder.
- * Runs in Karma against a real Canvas 2D implementation — `./gradlew :kmp:wasmJsBrowserTest
+ * Runs in mocha against a real Canvas 2D implementation — `bazel build //kmp:web_test_bundle plus e2e/tests/wasm-unit.spec.ts
  * -PenableJs=true` — unlike `jvmTest`, which cannot exercise this platform's actual code path.
  *
  * Fails against the pre-fix stub (`ByteArray(0)` unconditionally) and passes against the real

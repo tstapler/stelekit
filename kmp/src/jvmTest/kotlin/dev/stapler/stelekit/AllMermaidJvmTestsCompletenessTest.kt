@@ -15,7 +15,7 @@ class AllMermaidJvmTestsCompletenessTest {
 
     private val location = File(AllMermaidJvmTests::class.java.protectionDomain.codeSource.location.toURI())
 
-    // Gradle runs every class in an unpacked directory shared with the rest of jvmTest, so only the Bazel jar is comparable.
+    // An IDE run uses every class in an unpacked directory shared with the rest of jvmTest, so only the Bazel jar is comparable.
     private fun assumeBazelJar() = Assume.assumeTrue(location.isFile)
 
     private val testClasses: Set<String> by lazy {

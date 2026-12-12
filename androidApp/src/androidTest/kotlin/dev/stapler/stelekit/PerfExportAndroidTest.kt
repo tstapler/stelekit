@@ -36,7 +36,7 @@ import java.util.zip.GZIPOutputStream
  *   TC-PERFEXPORT-003  openOutputStream returns non-null for *&#47;* MIME-type document
  *
  * Runs on API 29+ (MediaStore.Downloads requires Q). Instrumented tests on the emulator
- * via ./gradlew connectedAndroidTest cover the SAF path that unit tests cannot reach.
+ * via `bazel test //androidApp/...` instrumented runs cover the SAF path that unit tests cannot reach.
  */
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.Q)

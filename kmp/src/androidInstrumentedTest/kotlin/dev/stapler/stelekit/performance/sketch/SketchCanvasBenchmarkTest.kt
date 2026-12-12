@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
  * asserts the ratio then exceeds [RATIO_BUDGET], proving the probe can fail. The same slow path
  * runs for the whole scenario when `annotateMutation=perDrawMeasure`, giving a red CI run.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.performance.sketch.SketchCanvasBenchmarkTest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.performance.sketch.SketchCanvasBenchmarkTest
  */
 @RunWith(AndroidJUnit4::class)
 class SketchCanvasBenchmarkTest {

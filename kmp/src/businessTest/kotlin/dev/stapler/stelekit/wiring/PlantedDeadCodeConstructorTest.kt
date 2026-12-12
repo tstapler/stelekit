@@ -10,7 +10,7 @@ import kotlin.test.assertTrue
  * Task 1.1e: proves the second ADR-002 layer. A seam implementation constructed only inside a
  * never-called function of a test-only root copy passes the text-match gate (its stated limit) but
  * its effect never happens through the real root factory, so the catalog's `ObservableEffect`
- * assertion fails. Runs under Gradle and `bazel test //kmp:business_tests`.
+ * assertion fails. Runs in an IDE and under `bazel test //kmp:business_tests`.
  */
 class PlantedDeadCodeConstructorTest {
     /** Mirror of the planted seam implementation: counts constructions at runtime. */

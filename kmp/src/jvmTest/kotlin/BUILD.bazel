@@ -103,8 +103,8 @@ kt_jvm_test(
     ],
     jvm_flags = [
         # Bound the test JVM: without -Xmx a JVM may claim 25% of host RAM, and on a dev box that
-        # starves the desktop (kernel OOM-killer took plasmashell/kwin). Gradle's test JVM is
-        # 512 MB by default, so 4 GB is generous. Exit fast instead of thrashing in GC.
+        # starves the desktop (kernel OOM-killer took plasmashell/kwin). The old Gradle test JVM was
+        # 512 MB, so 4 GB is generous. Exit fast instead of thrashing in GC.
         "-Xmx4g",
         "-XX:+ExitOnOutOfMemoryError",
         # Required for JVM attach (BlockHound, async-profiler)
@@ -231,7 +231,7 @@ kt_jvm_test(
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     data = ["//benchmarks:budgets"],
     jvm_flags = [
-        # Gradle's test worker defaults: the budgets were set against them.
+        # 512 MB heap, the old Gradle test worker default: the budgets were set against it.
         "-Xmx512m",
         "-ea",
         "-XX:+ExitOnOutOfMemoryError",
@@ -343,8 +343,8 @@ kt_jvm_test(
     ],
     jvm_flags = [
         # Bound the test JVM: without -Xmx a JVM may claim 25% of host RAM, and on a dev box that
-        # starves the desktop (kernel OOM-killer took plasmashell/kwin). Gradle's test JVM is
-        # 512 MB by default, so 4 GB is generous. Exit fast instead of thrashing in GC.
+        # starves the desktop (kernel OOM-killer took plasmashell/kwin). The old Gradle test JVM was
+        # 512 MB, so 4 GB is generous. Exit fast instead of thrashing in GC.
         "-Xmx4g",
         "-XX:+ExitOnOutOfMemoryError",
         # Required for JVM attach (BlockHound, async-profiler)

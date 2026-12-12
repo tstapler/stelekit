@@ -38,7 +38,7 @@ import org.junit.runner.RunWith
  * (Requery factory + MigrationRunner), which the JVM tests cannot exercise. The paged query uses
  * REPLACE/RTRIM/LIKE ... ESCAPE, so this is also the two-driver check of ADR-008's search predicate.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.LibraryE2ETest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.LibraryE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 class LibraryE2ETest {

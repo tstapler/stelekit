@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
  * (0.5, 0.5); pressing a known offset from that corner means the quadrant boundaries must appear
  * at a known offset (touch delta x loupe zoom) from the loupe centre.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.LoupeAlignmentE2ETest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.LoupeAlignmentE2ETest
  */
 @RunWith(AndroidJUnit4::class)
 class LoupeAlignmentE2ETest {

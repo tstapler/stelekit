@@ -55,7 +55,7 @@ class AirGapGuardTest {
 
     /**
      * Locates `kmp/src/commonMain/kotlin/dev/stapler/stelekit/transfer/` by walking up from the
-     * JVM process's working directory. Gradle's `Test` task working directory defaults to the
+     * JVM process's working directory. An IDE run's working directory is typically the
      * module directory (`kmp/`), but this walk tolerates being invoked from the repo root too.
      */
     private fun findTransferSourceDir(): File {

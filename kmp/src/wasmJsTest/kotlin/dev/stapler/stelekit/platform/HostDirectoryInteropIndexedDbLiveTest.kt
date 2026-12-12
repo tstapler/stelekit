@@ -22,7 +22,7 @@ private fun jsStoredAtMillis(v: JsAny): Double = js("v.storedAtMillis")
  * Epic 1.5 (Story 1.5.1): real-browser IndexedDB round-trip integration test for
  * `idbPutHandle`/`idbGetHandle`, distinct from `HostDirectoryInteropTest.kt`'s smoke-level
  * open/put/get coverage. Runs against the real `indexedDB` global in headless Chrome
- * (`wasmJsBrowserTest`), following `WasmGitWriteServiceLiveTest.kt`'s "Live" naming convention for
+ * (`//kmp:web_test_bundle`), following `WasmGitWriteServiceLiveTest.kt`'s "Live" naming convention for
  * tests that exercise a real browser API end-to-end rather than a fake/stub — see
  * `WebLockTest.kt` for the sibling "Live" precedent for the Web Locks API.
  *

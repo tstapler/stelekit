@@ -70,7 +70,7 @@ class AccuracyStudyVerdictTest {
 
     @Test
     fun accuracyStudyDoc_should_EndWithExactlyOneOfTheTwoVerdictsAndListAtLeast5RealPhotosWith6DistancesEach() {
-        // Bazel bundles the doc as a classpath resource (repoRoot cannot resolve there); Gradle reads the real file.
+        // Bazel bundles the doc as a classpath resource (repoRoot cannot resolve there); an IDE run reads the real file.
         val text = DocRepoLocator::class.java.classLoader.getResourceAsStream("accuracy-study.md")?.bufferedReader()?.readText()
             ?: DocRepoLocator.repoRoot
                 .resolve("project_plans/sync-lock-and-image-annotator/implementation/accuracy-study.md")

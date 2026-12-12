@@ -1,0 +1,6 @@
+# Compiled into //kmp/ios:kmp_tests (macOS only).
+filegroup(
+    name = "ios_test_srcs",
+    srcs = glob(["**/*.kt"], allow_empty = False),
+    visibility = ["//kmp/ios:__pkg__"],
+)

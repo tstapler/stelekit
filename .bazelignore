@@ -5,8 +5,5 @@ scripts/sketch-goldens/node_modules
 # Agent worktrees are full checkouts (with their own vendor/ trees).
 .claude/worktrees
 
-# Build output (dev.sh writes kmp/build): it can hold copied BUILD files, which Bazel would load as packages.
-build
-androidApp/build
-buildSrc/build
+# dev.sh writes kmp/build: it can hold copied BUILD files, which Bazel would load as packages.
 kmp/build

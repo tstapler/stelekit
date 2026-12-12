@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
  * observe this; it is the actual mechanism Task 1.7.1a added.
  *
  * NOTE: at the time these tests were authored, this sandboxed dev environment had no headless
- * Chrome / puppeteer cache available, so `./gradlew :kmp:wasmJsBrowserTest` could not actually be
+ * Chrome / puppeteer cache available, so `bazel build //kmp:web_test_bundle plus e2e/tests/wasm-unit.spec.ts` could not actually be
  * executed here. See `PlatformFileSystemDirtyTrackingIntegrationTest.kt`'s doc comment for the same
  * caveat — verify with a real browser run before relying on these as a regression gate.
  */

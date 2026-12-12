@@ -78,8 +78,8 @@ the same Swift sources.
 
 ### Not available under Bazel yet
 
-- **iOS tests.** `kmp/src/iosTest` (and `commonTest` on iOS) is neither compiled nor run: no rule runs a test binary on the simulator and the klib
-  lock has no `kotlin-test` (see `docs/adr/ADR-021-ios-bazel-feasibility.md`).
+- **iOS tests on a device.** `kmp/src/iosTest` and `commonTest` are built as `//kmp/ios:kmp_tests` and run on an Intel simulator in CI
+  (`scripts/ci/run-ios-tests.sh`); `bazel test` cannot run the binary, and arm64 simulators and devices are not exercised.
 - **Kotlin debug info.** `Debug` builds with `-c fastbuild`, so there are no Kotlin breakpoints or
   assertions. `KMP_BAZEL_FLAGS=-c dbg` adds them; it has never been tried.
 - **`Release`.** The `-c opt` path and archiving have never been built.
