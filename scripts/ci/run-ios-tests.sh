@@ -6,17 +6,15 @@ set -euo pipefail
 kexe=${1:?usage: run-ios-tests.sh <kmp_tests.kexe> [test runner args]}
 shift
 
-runtime=$(xcrun simctl list runtimes available -j | python3 -c '
+# The runner image ships ready-made simulators; creating one by hand picks incompatible type/runtime pairs
+# ("Incompatible device"). Take the newest available iPhone.
+udid=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys
-runtimes = [r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].split(".")[-1].startswith("iOS")]
-print(runtimes[-1]["identifier"])')
-devicetype=$(xcrun simctl list devicetypes -j | python3 -c '
-import json, sys
-types = [t for t in json.load(sys.stdin)["devicetypes"] if "iPhone" in t["name"]]
-print(types[-1]["identifier"])')
-udid=$(xcrun simctl create stelekit-tests "$devicetype" "$runtime")
-trap 'xcrun simctl shutdown "$udid" || true; xcrun simctl delete "$udid" || true' EXIT
-echo "simulator $udid: $devicetype on $runtime"
+found = [(runtime, d["udid"]) for runtime, ds in json.load(sys.stdin)["devices"].items()
+         if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+print(sorted(found)[-1][1])')
+trap 'xcrun simctl shutdown "$udid" || true' EXIT
+echo "simulator $udid"
 
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b >/dev/null

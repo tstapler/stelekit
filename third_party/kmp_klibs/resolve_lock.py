@@ -85,7 +85,7 @@ def build_ios_lock(deps, ios, repository, target):
     """One iOS target's compile classpath; it takes the shared dependencies and repositories from `deps`.
 
     With `ios_test` it also lists `test_artifacts`: the closure of the main roots plus the test roots,
-    in compile order. Its versions are the ones the test binary links, so it replaces `artifacts` there.
+    Its versions are the ones the test binary links, so it replaces `artifacts` there.
     """
     roots = [coordinate(c) for c in deps["api"] + deps["common"] + ios["ios"]]
 
