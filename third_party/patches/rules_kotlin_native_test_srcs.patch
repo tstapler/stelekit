@@ -18,7 +18,7 @@
  
      common_files = []
      srcjars = []
-@@ -549,9 +551,37 @@
+@@ -549,9 +551,42 @@
      return binary
  
  def _kt_native_test_impl(ctx):
@@ -40,6 +40,11 @@
 +                "-linker-option",
 +                "-l" + paths.basename(library.static_library.path).removeprefix("lib").removesuffix(".a"),
 +            ])
++
++    # Swift objects link in the compatibility libraries from the Xcode toolchain (--define=swift_lib_dir=...).
++    swift_lib_dir = ctx.var.get("swift_lib_dir")
++    if swift_lib_dir:
++        linker_args.extend(["-linker-option", "-L" + swift_lib_dir])
 +
 +    binary = ctx.actions.declare_file(ctx.label.name + ".kexe")
 +

@@ -982,7 +982,7 @@ bazel_dep(name = "rules_kotlin_native", version = "0.1.0")
 archive_override(
     module_name = "rules_kotlin_native",
     integrity = "sha256-DFtfsiI4SH6YAyVl197Nd0uEAPLCKXnq120rTKwcKe8=",
-    # kt_native_test compiles its sources into the program and keeps user libs, so the test runner finds the tests.
+    # kt_native_test compiles its sources into the program and keeps user libs, so the test runner finds the tests (and takes --define=swift_lib_dir for the Swift shims).
     patches = ["//third_party/patches:rules_kotlin_native_test_srcs.patch"],
     patch_strip = 1,
     strip_prefix = "rules_kotlin_native-b2557c451d2807a24622788f4ec585f02e7a1b25",

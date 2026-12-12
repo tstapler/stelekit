@@ -190,7 +190,10 @@ jobs:
       - name: Build the test binary
         run: |
           echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
-          bazel build --config=ci --config=ios-x64 -c fastbuild //kmp/ios:kmp_tests
+          # The Swift shims auto-link compatibility libraries that only the Xcode toolchain has.
+          swift_lib_dir="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator"
+          ls "$swift_lib_dir"/libswiftCompatibility56.a
+          bazel build --config=ci --config=ios-x64 -c fastbuild --define=swift_lib_dir="$swift_lib_dir" //kmp/ios:kmp_tests
 
       # Named separately so a failure here is a QrCodec problem, not one of the 600 common tests.
       - name: Run iosTest (QrCodec)
