@@ -28,6 +28,7 @@ import kotlin.test.assertTrue
 /** In-memory stand-in; the Bazel android unit-test target has no access to commonTest fakes. */
 private class MemoryFileSystem : FileSystem {
     val files = mutableMapOf<String, ByteArray>()
+    val gateReached = CountDownLatch(1)
     /** When set, existence checks for [blockedPath] wait on it, holding that lookup pending. */
     @Volatile var blockedPath: String? = null
     @Volatile var gate: CountDownLatch? = null
@@ -40,7 +41,10 @@ private class MemoryFileSystem : FileSystem {
     override fun listFiles(path: String) = emptyList<String>()
     override fun listDirectories(path: String) = emptyList<String>()
     override fun fileExists(path: String): Boolean {
-        if (path == blockedPath) gate?.await(10, TimeUnit.SECONDS)
+        if (path == blockedPath) {
+            gateReached.countDown()
+            gate?.await()
+        }
         return path in files
     }
     override fun directoryExists(path: String) = path in dirs
@@ -108,9 +112,13 @@ class TieredImageModelTest {
         fs.gate = gate
         fs.blockedPath = ImageDerivativePaths.pathFor(graph, "/graph/assets/thumb.png", ImageTier.THUMBNAIL)
         val state = modelFor("../assets/thumb.png", ImageTier.THUMBNAIL)
-        rule.waitForIdle()
-        assertNull(state.value.model, "original must not be handed to Coil while the thumbnail is pending")
-        gate.countDown()
+        try {
+            rule.waitForIdle()
+            assertTrue(fs.gateReached.await(10, TimeUnit.SECONDS), "lookup never reached the gated path")
+            assertNull(state.value.model, "original must not be handed to Coil while the thumbnail is pending")
+        } finally {
+            gate.countDown()
+        }
 
         rule.waitUntil(timeoutMillis = 10_000) { state.value.model != null }
         assertTrue(assertNotNull(state.value.model).endsWith(".thumb.jpg"), state.value.toString())
@@ -142,10 +150,14 @@ class TieredImageModelTest {
 
         val gate = CountDownLatch(1)
         fs.gate = gate
-        fs.blockedPath = "/graph/assets/second.png"
+        fs.blockedPath = ImageDerivativePaths.pathFor(graph, "/graph/assets/second.png", ImageTier.THUMBNAIL)
         reference.value = "../assets/second.png"
-        rule.waitForIdle()
-        assertNull(state.value.model, "first image must not linger on the second slot: ${state.value}")
-        gate.countDown()
+        try {
+            rule.waitForIdle()
+            assertTrue(fs.gateReached.await(10, TimeUnit.SECONDS), "lookup never reached the gated path")
+            assertNull(state.value.model, "first image must not linger on the second slot: ${state.value}")
+        } finally {
+            gate.countDown()
+        }
     }
 }
