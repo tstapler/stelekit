@@ -177,6 +177,13 @@ jobs:
       - name: Check committed generated sources
         run: scripts/ci/check-generated-sources.sh
 
+      - name: Cache klib lock downloads
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/stelekit-klib-lock
+          key: klib-lock-${{ hashFiles('third_party/kmp_klibs/*.deps.json', 'third_party/kmp_klibs/*.lock.json') }}
+          restore-keys: klib-lock-
+
       - name: Check the wasm library lock
         if: ${{ !cancelled() }}
         run: scripts/ci/check-klib-lock.sh

@@ -3,8 +3,10 @@
 import contextlib
 import hashlib
 import io
+import http.server
 import json
 import pathlib
+import threading
 import sys
 import tempfile
 import unittest
@@ -525,6 +527,101 @@ class LockTest(ResolverTest):
         self.assertEqual(self.run_tool("--check")[0], 1)
         self.module_bazel = '"g:app:1.0"'
         self.assertIn("no longer differs", self.run_tool("--check")[1])
+
+
+class FlakyServer:
+    """Serves each queued (status, headers) once per path, then 200 with b"ok"; 200 when the queue is empty."""
+
+    def __init__(self, script):
+        self.script, self.hits = list(script), 0
+        outer = self
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            def do_GET(self):
+                outer.hits += 1
+                status, headers = outer.script.pop(0) if outer.script else (200, {})
+                self.send_response(status)
+                for key, value in headers.items():
+                    self.send_header(key, value)
+                body = b"ok" if status == 200 else b""
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        self.server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        self.url = f"http://127.0.0.1:{self.server.server_port}"
+        threading.Thread(target=self.server.serve_forever, daemon=True).start()
+
+    def close(self):
+        self.server.shutdown()
+        self.server.server_close()
+
+
+class DownloadRetryTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.servers = []
+        self.sleeps = []
+
+    def server(self, script):
+        s = FlakyServer(script)
+        self.servers.append(s)
+        self.addCleanup(s.close)
+        return s
+
+    def repository(self, *servers, **kwargs):
+        return Repository([s.url for s in servers], self.dir.name, sleep=self.sleeps.append, **kwargs)
+
+    def test_429_with_retry_after_waits_then_succeeds(self):
+        s = self.server([(429, {"Retry-After": "7"})])
+        self.assertEqual(self.repository(s).fetch("a/b"), b"ok")
+        self.assertEqual(s.hits, 2)
+        self.assertEqual(self.sleeps, [7.0])
+
+    def test_server_errors_back_off_exponentially_with_jitter(self):
+        s = self.server([(503, {}), (500, {}), (429, {})])
+        self.assertEqual(self.repository(s, base_delay=2.0).fetch("a/b"), b"ok")
+        self.assertEqual(len(self.sleeps), 3)
+        for attempt, slept in enumerate(self.sleeps):
+            self.assertTrue(2.0 * 2**attempt * 0.5 <= slept <= 2.0 * 2**attempt, self.sleeps)
+
+    def test_404_moves_to_the_next_repository_without_waiting(self):
+        gone, there = self.server([(404, {})]), self.server([])
+        self.assertEqual(self.repository(gone, there).fetch("a/b"), b"ok")
+        self.assertEqual(self.sleeps, [])
+
+    def test_404_repository_is_not_asked_again_while_another_is_rate_limited(self):
+        gone, limited = self.server([(404, {})] * 5), self.server([(429, {})])
+        self.assertEqual(self.repository(gone, limited).fetch("a/b"), b"ok")
+        self.assertEqual(gone.hits, 1)
+        self.assertEqual(limited.hits, 2)
+
+    def test_all_repositories_exhausted_is_a_clear_error(self):
+        a, b = self.server([(404, {})]), self.server([(429, {})] * 10)
+        with self.assertRaisesRegex(ResolveError, "cannot download a/b") as caught:
+            self.repository(a, b, attempts=3).fetch("a/b")
+        self.assertIn("429", str(caught.exception))
+        self.assertEqual(b.hits, 3)
+        self.assertEqual(len(self.sleeps), 2)
+
+    def test_404_everywhere_is_not_found_without_retrying(self):
+        a, b = self.server([(404, {})]), self.server([(404, {})])
+        with self.assertRaisesRegex(ResolveError, "none of the repositories"):
+            self.repository(a, b).fetch("a/b")
+        self.assertEqual(self.sleeps, [])
+
+    def test_unreachable_repository_is_retried_then_reported(self):
+        dead = FlakyServer([])
+        url = dead.url
+        dead.close()
+        repository = Repository([url], self.dir.name, attempts=2, sleep=self.sleeps.append)
+        with self.assertRaisesRegex(ResolveError, "cannot download"):
+            repository.fetch("a/b")
+        self.assertEqual(len(self.sleeps), 1)
 
 
 if __name__ == "__main__":

@@ -5,8 +5,10 @@ import hashlib
 import http.client
 import os
 import pathlib
+import random
 import re
 import time
+import email.utils
 import urllib.error
 import urllib.request
 from xml.etree import ElementTree
@@ -23,8 +25,11 @@ class NotFound(ResolveError):
 class Repository:
     """Maven repositories tried in order, with an on-disk cache of what they returned."""
 
-    def __init__(self, urls, cache):
+    def __init__(self, urls, cache, attempts=6, base_delay=2.0, max_delay=60.0, sleep=time.sleep, rng=None):
         self.urls = urls
+        self.attempts, self.base_delay, self.max_delay = attempts, base_delay, max_delay
+        self.sleep = sleep
+        self.random = rng or random.Random()
         self.cache = pathlib.Path(cache)
         self.memory = {}
 
@@ -45,19 +50,33 @@ class Repository:
         return data
 
     def _download(self, path):
-        for attempt in range(3):
-            errors, missing = [], 0
-            for url in self.urls:
+        """Tries each repository in order; only a 404 (or other permanent 4xx) retires one for this path.
+
+        Network errors, 408/429 and 5xx back off exponentially with jitter, or for as long as Retry-After asks.
+        """
+        pending, errors, missing = list(self.urls), {}, set()
+        for attempt in range(self.attempts):
+            wait = 0.0
+            for url in list(pending):
                 try:
                     with urllib.request.urlopen(f"{url}/{path}", timeout=60) as response:
                         return response.read()
                 except (OSError, http.client.HTTPException) as e:  # the latter: a truncated body
-                    errors.append(f"{url}: {e}")
-                    missing += _is_missing(e)
-            if missing == len(self.urls):
-                raise NotFound(f"{path} is in none of the repositories")
-            time.sleep(5 * (attempt + 1))
-        raise ResolveError(f"cannot download {path}:\n  " + "\n  ".join(errors))
+                    errors[url] = f"{url}: {e}"
+                    if _is_permanent(e):
+                        pending.remove(url)
+                        if _is_missing(e):
+                            missing.add(url)
+                    else:
+                        wait = max(wait, _retry_after(e))
+            if not pending:
+                break
+            if attempt + 1 < self.attempts:
+                backoff = min(self.max_delay, self.base_delay * 2**attempt) * self.random.uniform(0.5, 1.0)
+                self.sleep(min(self.max_delay, max(wait, backoff)))
+        if len(missing) == len(self.urls):
+            raise NotFound(f"{path} is in none of the repositories")
+        raise ResolveError(f"cannot download {path}:\n  " + "\n  ".join(errors.values()))
 
 
 def _is_missing(error):
@@ -65,6 +84,25 @@ def _is_missing(error):
     if isinstance(error, urllib.error.HTTPError):
         return error.code == 404
     return isinstance(getattr(error, "reason", None), FileNotFoundError)
+
+
+def _is_permanent(error):
+    """A 404 or other client error that retrying will not fix (not 408/429)."""
+    if isinstance(error, urllib.error.HTTPError):
+        return 400 <= error.code < 500 and error.code not in (408, 429)
+    return _is_missing(error)
+
+
+def _retry_after(error):
+    """Seconds a Retry-After header asks for (delta or HTTP date), else 0."""
+    value = error.headers.get("Retry-After") if isinstance(error, urllib.error.HTTPError) and error.headers else None
+    if not value:
+        return 0.0
+    try:
+        return max(0.0, float(value))
+    except ValueError:
+        when = email.utils.parsedate_to_datetime(value)
+        return max(0.0, when.timestamp() - time.time()) if when else 0.0
 
 
 def sha256_of(data):
