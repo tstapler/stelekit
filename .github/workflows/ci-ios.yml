@@ -200,8 +200,12 @@ jobs:
         run: scripts/ci/run-ios-tests.sh bazel-bin/kmp/ios/kmp_tests.kexe --ktest_filter='dev.stapler.stelekit.transfer.qrcode.QrCodecIos*'
 
       # Six wall-clock-bound tests (JVM-sized time bars, runTest's 1 min) fail on the unoptimized Intel
-      # simulator build, named exactly so no other test is dropped. Restore them once the bars are per platform.
+      # simulator build, named exactly so no other test is dropped. Restore them once the bars are per platform (#847).
       - name: Run commonTest and iosTest
+        env:
+          # 90% of the 5460 tests run 49069290874 reported with the six exclusions below. Raise it when the
+          # count grows (read "Running N tests" in this step's log); lower it only for a deliberate deletion.
+          IOS_MIN_TESTS: 4900
         run: |
           scripts/ci/run-ios-tests.sh bazel-bin/kmp/ios/kmp_tests.kexe \
             --ktest_filter='*-dev.stapler.stelekit.sketch.constraints.SolverCorpusTest.dogLeg_should_ClearTheDampedPlateauThatLevenbergMarquardtCrawlsThrough:dev.stapler.stelekit.sketch.constraints.SolverCorpusTest.defaultSolver_should_SolveEverySeedOfTheCorpus_WithinTheTimeBar:dev.stapler.stelekit.sketch.v2.SolveRunnerTest.hundredConstraintSketch_should_SolveWithinTheHardBar:dev.stapler.stelekit.sketch.v2.BindingInvariantPropertyTest.bindingInvariant_should_Hold_When_AnyCommandSequence:dev.stapler.stelekit.sketch.excalidraw.JsonSpanScannerTest.scanner_should_NeverDecodeMoreThanOneSpan_When_TheFileIsTwentyMegabytes:dev.stapler.stelekit.parsing.ParsingPropertyTest.inlineParserShouldNotBlowUpOnManyUnclosedBracketsFollowedByParens'

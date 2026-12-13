@@ -18,7 +18,7 @@
  
      common_files = []
      srcjars = []
-@@ -549,9 +551,42 @@
+@@ -549,9 +551,43 @@
      return binary
  
  def _kt_native_test_impl(ctx):
@@ -43,8 +43,9 @@
 +
 +    # Swift objects link in the compatibility libraries from the Xcode toolchain (--define=swift_lib_dir=...).
 +    swift_lib_dir = ctx.var.get("swift_lib_dir")
-+    if swift_lib_dir:
-+        linker_args.extend(["-linker-option", "-L" + swift_lib_dir])
++    if not swift_lib_dir:
++        fail("pass --define=swift_lib_dir=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator: the Swift shims link Xcode's compatibility libraries")
++    linker_args.extend(["-linker-option", "-L" + swift_lib_dir])
 +
 +    binary = ctx.actions.declare_file(ctx.label.name + ".kexe")
 +

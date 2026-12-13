@@ -27,7 +27,9 @@ import dev.stapler.stelekit.ui.annotate.AnnotationEditorScreen
 import dev.stapler.stelekit.ui.annotate.AnnotationEditorViewModel
 import dev.stapler.stelekit.ui.annotate.AnnotationTool
 import dev.stapler.stelekit.ui.annotate.LOUPE_OVERLAY_TAG
-import org.junit.Assume
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -110,7 +112,13 @@ class LoupeAlignmentE2ETest {
         val vm = AnnotationEditorViewModel(measurementRepository = InMemoryMeasurementAnnotationRepository())
             .also { it.initialize(img) }
         vm.selectTool(AnnotationTool.DISTANCE)
-        rule.setContent { AnnotationEditorScreen(viewModel = vm, imageAnnotation = img) }
+        // The loupe is 120dp and the scan reaches 100px from its centre: the CI emulator is mdpi (120px), so raise the density.
+        rule.setContent {
+            val base = LocalDensity.current
+            CompositionLocalProvider(LocalDensity provides Density(maxOf(base.density, 2.5f), base.fontScale)) {
+                AnnotationEditorScreen(viewModel = vm, imageAnnotation = img)
+            }
+        }
 
         val canvas = rule.onNodeWithContentDescription("Annotation canvas — tap to place points")
         rule.waitUntil(timeoutMillis = 20_000) {
@@ -138,8 +146,7 @@ class LoupeAlignmentE2ETest {
         }
         rule.waitForIdle()
         val l = captureLoupe()
-        // The scan below samples up to 100 px from the centre; a 120 px loupe (the CI emulator's density) cannot hold that.
-        Assume.assumeTrue("loupe is ${l.w}x${l.h}px, the scan needs more than 200", l.w > 200 && l.h > 200)
+        assertTrue(l.w > 200 && l.h > 200, "loupe is ${l.w}x${l.h}px, the scan needs more than 200")
         val cx = l.w / 2
         val cy = l.h / 2
         // Top half rows (above the boundary): horizontal green->red flip. Left columns: green->blue flip.

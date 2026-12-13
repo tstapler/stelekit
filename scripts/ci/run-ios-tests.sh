@@ -2,6 +2,7 @@
 # Runs the Kotlin/Native test binary (//kmp/ios:kmp_tests, built with --config=ios-x64 or ios-sim) on a
 # fresh iOS simulator. macOS only. Extra arguments go to the test runner, e.g. --ktest_filter=Foo*.
 #   scripts/ci/run-ios-tests.sh bazel-bin/kmp/ios/kmp_tests.kexe --ktest_filter='dev.stapler.stelekit.transfer.*'
+# IOS_MIN_TESTS=<n> fails the run when the runner reports fewer than n tests (a silently shrunk suite).
 set -euo pipefail
 kexe=${1:?usage: run-ios-tests.sh <kmp_tests.kexe> [test runner args]}
 shift
@@ -25,4 +26,11 @@ xcrun simctl spawn "$udid" "$(cd "$(dirname "$kexe")" && pwd)/$(basename "$kexe"
 if grep -q '^\[==========\] 0 tests' "$log"; then
   echo "no tests ran" >&2
   exit 1
+fi
+if [ -n "${IOS_MIN_TESTS:-}" ]; then
+  ran=$(sed -n 's/^\[==========\] Running \([0-9][0-9]*\) tests.*/\1/p' "$log" | head -1)
+  if [ -z "$ran" ] || [ "$ran" -lt "$IOS_MIN_TESTS" ]; then
+    echo "runner reported '${ran:-no count}' tests, below the floor of $IOS_MIN_TESTS" >&2
+    exit 1
+  fi
 fi
