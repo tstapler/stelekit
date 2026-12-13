@@ -177,8 +177,9 @@ jobs:
       - name: Check committed generated sources
         run: scripts/ci/check-generated-sources.sh
 
-      - name: Cache klib lock downloads
-        uses: actions/cache@v6
+      - name: Restore klib lock downloads
+        id: klib-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/stelekit-klib-lock
           key: klib-lock-${{ hashFiles('third_party/kmp_klibs/*.deps.json', 'third_party/kmp_klibs/*.lock.json') }}
@@ -187,6 +188,12 @@ jobs:
       - name: Check the wasm library lock
         if: ${{ !cancelled() }}
         run: scripts/ci/check-klib-lock.sh
+      - name: Save klib lock downloads
+        if: ${{ always() && steps.klib-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/stelekit-klib-lock
+          key: klib-lock-${{ hashFiles('third_party/kmp_klibs/*.deps.json', 'third_party/kmp_klibs/*.lock.json') }}
 
   # Detekt, diff coverage, and the Android build, unit and emulator tests run in bazel-ci.yml.
 

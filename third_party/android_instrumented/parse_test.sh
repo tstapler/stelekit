@@ -37,6 +37,7 @@ case "$1" in
       "getprop dalvik.vm.heapsize") [ "$FAKE" = heap_unset ] && [ ! -e "$ADBLOG.healed" ] && exit 0
         [ "$FAKE" = heap_stuck ] && exit 0
         echo 512m; exit 0 ;;
+      "id -u") echo 0; exit 0 ;;
       "pm path") echo package:/system/framework/framework-res.apk; exit 0 ;;
       "setprop dalvik.vm.heapsize") echo "setprop $4" >> "$ADBLOG"; touch "$ADBLOG.healed"; exit 0 ;;
       "stop "|"start ") echo "$2" >> "$ADBLOG"; exit 0 ;;

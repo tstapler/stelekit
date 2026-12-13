@@ -152,6 +152,13 @@ def ensure_app_heap():
     print("dalvik.vm.heapsize is too small; restarting the framework with %s" % HEALED_HEAP, flush=True)
     adb("root", check=False)
     adb("wait-for-device")
+    for _ in range(10):  # adbd restarts as root a moment after `adb root` returns
+        if adb("shell", "id", "-u", check=False).stdout.strip() == "0":
+            break
+        time.sleep(1)
+    else:
+        print("warning: no root on this device; leaving its heap as is", flush=True)
+        return
     adb("shell", "setprop", "dalvik.vm.heapsize", HEALED_HEAP)
     adb("shell", "stop")
     adb("shell", "start")
@@ -161,6 +168,8 @@ def ensure_app_heap():
         time.sleep(3)
         if adb("shell", "pm", "path", "android", check=False).stdout.startswith("package:"):
             break
+    else:
+        sys.exit("the framework did not come back within 180 s of the restart")
     if device_heap_mb() < MIN_HEAP_MB:
         sys.exit("app heap is still below %d MB after restarting the framework" % MIN_HEAP_MB)
 

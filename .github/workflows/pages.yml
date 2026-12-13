@@ -87,14 +87,21 @@ jobs:
           external-cache: true
           cache-save: false
       - run: scripts/ci/check-generated-sources.sh
-      - name: Cache klib lock downloads
-        uses: actions/cache@v6
+      - name: Restore klib lock downloads
+        id: klib-cache
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/stelekit-klib-lock
           key: klib-lock-${{ hashFiles('third_party/kmp_klibs/*.deps.json', 'third_party/kmp_klibs/*.lock.json') }}
           restore-keys: klib-lock-
 
       - run: scripts/ci/check-klib-lock.sh
+      - name: Save klib lock downloads
+        if: ${{ always() && steps.klib-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/stelekit-klib-lock
+          key: klib-lock-${{ hashFiles('third_party/kmp_klibs/*.deps.json', 'third_party/kmp_klibs/*.lock.json') }}
 
   build-demo:
     # The image bazel-ci.yml's bazel-web job builds and tests the web app on.
