@@ -42,7 +42,7 @@ import kotlin.time.Clock
  *   emits [BlockUpdateEvent.BlockContentPatched] via [blocksPushed]. [BlockStateManager] applies
  *   the patch directly to [_blocks] with zero [getBlocksForPage] calls from either side.
  *
- * This test runs in CI via `./gradlew :kmp:jvmTest`.
+ * This test runs in CI via `bazel test //kmp:jvm_tests`.
  */
 @OptIn(ExperimentalCoroutinesApi::class, DirectRepositoryWrite::class)
 class JournalViewFanoutBenchmarkTest {

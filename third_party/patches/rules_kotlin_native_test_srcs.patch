@@ -1,0 +1,67 @@
+--- a/kotlin_native/internal/native.bzl
++++ b/kotlin_native/internal/native.bzl
+@@ -188,6 +188,7 @@
+     extra_compiler_flags = [],
+     extra_inputs = [],
+     use_header_klibs = True,
++    purge_user_libs = True,
+ ):
+     args = _common_args(ctx, output_type)
+ 
+@@ -212,7 +213,8 @@
+ 
+     deps_from_toolchain = ctx.toolchains[NATIVE_STDLIB_TOOLCHAIN_TYPE].files
+     args.add_all(ctx.toolchains[NATIVE_STDLIB_TOOLCHAIN_TYPE].paths, before_each = "-library")
+-    args.add("-Xpurge-user-libs")
++    if purge_user_libs:
++        args.add("-Xpurge-user-libs")
+ 
+     common_files = []
+     srcjars = []
+@@ -549,9 +551,43 @@
+     return binary
+ 
+ def _kt_native_test_impl(ctx):
+-    binary = _build_binary(
+-        ctx,
+-        extra_compiler_flags = ["-generate-test-runner"],
++    # One compile of the sources into the program: -generate-test-runner only finds tests in the
++    # sources of the compilation that produces the binary, not in an -Xinclude'd klib.
++    cc_info = cc_common.merge_cc_infos(cc_infos = [dep[KotlinNativeProvider].transitive_cc_info for dep in ctx.attr.deps])
++
++    libs = []
++    linker_args = []
++    for linker_input in cc_info.linking_context.linker_inputs.to_list():
++        for library in linker_input.libraries:
++            libs.append(library.static_library)
++            linker_args.extend([
++                "-linker-option",
++                "-L" + paths.dirname(library.static_library.path),
++                "-linker-option",
++                "-l" + paths.basename(library.static_library.path).removeprefix("lib").removesuffix(".a"),
++            ])
++
++    # Swift objects link in the compatibility libraries from the Xcode toolchain (--define=swift_lib_dir=...).
++    swift_lib_dir = ctx.var.get("swift_lib_dir")
++    if not swift_lib_dir:
++        fail("pass --define=swift_lib_dir=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/iphonesimulator: the Swift shims link Xcode's compatibility libraries")
++    linker_args.extend(["-linker-option", "-L" + swift_lib_dir])
++
++    binary = ctx.actions.declare_file(ctx.label.name + ".kexe")
++
++    _compile(
++        ctx = ctx,
++        output = binary,
++        output_type = "program",
++        srcs = ctx.files.srcs,
++        platform_srcs = ctx.files.platform_srcs,
++        deps = ctx.attr.deps,
++        plugins = ctx.attr.plugins,
++        extra_compiler_flags = ["-generate-test-runner"] + linker_args + ctx.attr.kotlinc_opts,
++        extra_inputs = libs,
++        use_header_klibs = False,
++        # With it the generated test runner registers no tests.
++        purge_user_libs = False,
+     )
+ 
+     return DefaultInfo(

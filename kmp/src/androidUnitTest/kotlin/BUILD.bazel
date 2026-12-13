@@ -56,7 +56,7 @@ kt_android_library(
     ],
 )
 
-# robolectric.properties on the classpath, so unconfigured tests use the same SDK as under Gradle.
+# robolectric.properties on the classpath, so unconfigured tests use the same SDK as in an IDE run.
 java_library(
     name = "robolectric_config",
     resources = ["//kmp/src/androidUnitTest/resources:robolectric_config"],
@@ -97,7 +97,7 @@ android_local_test(
     visibility = ["//visibility:public"],
 )
 
-# commonTest on Android (Gradle's testDebugUnitTest ran it too). `manual`: only coverage-baseline.yml runs it.
+# commonTest on Android (it ran in the Gradle era's unit-test task too). `manual`: only coverage-baseline.yml runs it.
 android_local_test(
     name = "common_tests",
     manifest = "//androidApp:BazelAndroidManifest.xml",

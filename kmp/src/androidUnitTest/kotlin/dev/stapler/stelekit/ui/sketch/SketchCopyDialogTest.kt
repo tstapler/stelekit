@@ -33,7 +33,6 @@ import kotlin.test.assertTrue
 /**
  * Task 6.1.2c (UX-63): the copy result dialog names the destination and offers Open; a name collision offers Rename and
  * copy and Cancel and commits nothing by itself; a failure offers Retry and Cancel. Robolectric, so no display is needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

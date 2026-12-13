@@ -25,7 +25,7 @@ The module targets four platforms from a single shared codebase:
 
 ```
 kmp/
-├── build.gradle.kts
+├── BUILD.bazel
 └── src/
     ├── commonMain/
     │   └── kotlin/dev/stapler/stelekit/

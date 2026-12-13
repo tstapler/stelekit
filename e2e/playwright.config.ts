@@ -1,7 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 // No default: an unpacked //kmp:web_app bundle (see README.md). server.mjs refuses to start without it,
-// rather than quietly testing an old Gradle build.
+// rather than quietly testing an old build.
 const DEMO_DIST = process.env.DEMO_DIST ?? '';
 
 export default defineConfig({

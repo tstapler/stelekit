@@ -3,11 +3,10 @@ jvmMain — Desktop entry point library and runnable binary.
 
 jvm_main_lib compiles commonMain + jvmCommonMain + jvmMain sources in a single
 compilation unit, which is required for Kotlin Multiplatform expect/actual
-resolution under Bazel. Gradle does the same by combining all three source sets
-into one kotlinc invocation when targeting JVM.
+resolution under Bazel.
 """
 
-load("@rules_java//java:defs.bzl", "java_binary", "java_plugin")
+load("@rules_java//java:defs.bzl", "java_binary", "java_library", "java_plugin")
 load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_library")
 load("//kmp:modules.bzl", "KMP_JVM_EXTERNAL_DEPS", "kmp_module_labels", "kmp_umbrella_library")
 
@@ -92,6 +91,12 @@ _HOST_SKIKO = select({
     "//conditions:default": [],
 })
 
+# version.txt on the classpath, so a bare `bazel run //kmp:desktop_app` reports the version, not "dev".
+java_library(
+    name = "desktop_version",
+    resources = ["//:version.txt"],
+)
+
 kt_jvm_binary(
     name = "desktop_app",
     jvm_flags = [
@@ -102,7 +107,7 @@ kt_jvm_binary(
     ],
     main_class = "dev.stapler.stelekit.desktop.MainKt",
     visibility = ["//visibility:public"],
-    runtime_deps = [":jvm_main_lib"] + _HOST_SKIKO,
+    runtime_deps = [":desktop_version", ":jvm_main_lib"] + _HOST_SKIKO,
 )
 
 # Same entry point as desktop_app, as a java_binary so `desktop_app_fat_deploy.jar` (the single fat jar jpackage

@@ -16,8 +16,8 @@ import kotlin.test.fail
  * point, which is why this exists).
  *
  * Source text is read the same way [dev.stapler.stelekit.git.GitShadowWorktreeNoCoroutineScopeTest] reads
- * `GitShadowWorktree.kt`: a classpath resource under Bazel, the real file under Gradle. The web write service
- * is checked only when its file is reachable (Gradle); there `createBlob` cannot be called without a
+ * `GitShadowWorktree.kt`: a classpath resource under Bazel, the real file in an IDE run. The web write service
+ * is checked only when its file is reachable (IDE runs); there `createBlob` cannot be called without a
  * `WasmLfsBlobGate` argument, which the compiler already enforces.
  */
 class LfsStagingCallSitesStructuralTest {

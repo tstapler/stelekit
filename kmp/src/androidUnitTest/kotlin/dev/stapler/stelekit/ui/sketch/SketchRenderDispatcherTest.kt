@@ -27,7 +27,7 @@ import kotlin.test.assertEquals
 
 /**
  * Story 6.1.1 (UX-61, UX-135, UX-60): every embed state renders, offers what it can and never crashes. Robolectric, so no
- * display is needed. Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
+ * display is needed.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

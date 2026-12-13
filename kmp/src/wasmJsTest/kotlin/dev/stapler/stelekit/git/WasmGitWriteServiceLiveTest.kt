@@ -52,7 +52,7 @@ import kotlinx.serialization.Serializable
  * ### This test NEVER runs automatically
  * Every `@Test` here checks [liveGitTestEnvFlagEnabled] first and returns immediately (never
  * fails, never hangs, never counts against the CI gate) unless `STELEKIT_LIVE_GIT_TEST=1` is set.
- * `bazel test //...` / `./gradlew ciCheck` always see this file as a no-op.
+ * `bazel test //...` always see this file as a no-op.
  *
  * ### Target repos
  * - GitHub: `tstapler/steno-wiki-livetest`, branch `livetest` (see [GITHUB_OWNER]/[GITHUB_REPO]/
@@ -83,12 +83,12 @@ import kotlinx.serialization.Serializable
  * ### Run command
  * ```
  * STELEKIT_LIVE_GIT_TEST=1 STELEKIT_LIVE_GIT_TEST_PAT=*** \
- *   ./gradlew :kmp:wasmJsBrowserTest --tests "*WasmGitWriteServiceLiveTest*"
+ *   bazel build //kmp:web_test_bundle, then e2e/tests/wasm-unit.spec.ts with WASM_UNIT_GREP=WasmGitWriteServiceLiveTest
  * ```
  *
  * ### Known platform gap (read before your first real run)
- * `kmp/build.gradle.kts` configures the wasmJs test target as `wasmJs { browser() }` — tests run
- * inside a headless browser (karma), which has no Node `process.env` unless the project's
+ * The wasmJs tests (`//kmp:web_test_bundle`) run
+ * inside a headless browser (mocha), which has no Node `process.env` unless the project's
  * webpack/karma config explicitly injects one (this repo does not, as of this file). This means
  * the shell env vars in the run command above will NOT automatically reach [liveGitTestEnvFlagEnabled]/
  * [liveGitTestPatOrNull] without additional `DefinePlugin`/`EnvironmentPlugin`-style webpack
@@ -431,7 +431,7 @@ class WasmGitWriteServiceLiveTest {
  * `process.env` via JS interop — see this file's KDoc "Known platform gap" section: a pure
  * browser test run (this project's current `wasmJs { browser() }` setup) has no `process` at all,
  * so this safely defaults to `false` there, which is exactly the always-skip behavior every
- * `@Test` in this file needs when run via a normal `bazel test //...` / `./gradlew ciCheck`.
+ * `@Test` in this file needs when run via a normal `bazel test //...`.
  */
 private fun liveGitTestEnvFlagEnabled(): Boolean = js(
     "(typeof process !== 'undefined' && process.env && process.env['STELEKIT_LIVE_GIT_TEST'] === '1')",

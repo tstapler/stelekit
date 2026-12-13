@@ -28,7 +28,7 @@ class AllAndroidUnitTestsCompletenessTest {
 
     @Test
     fun `every androidUnitTest class is registered in AllAndroidUnitTests`() {
-        // Gradle's class directory also holds commonTest, which Bazel runs in other targets.
+        // An IDE run's class directory also holds commonTest, which Bazel runs in other targets.
         Assume.assumeTrue(location.isFile)
         val compiled = compiledClassNames().filter(::isConcreteTestClass).toSet()
         val registered = AllAndroidUnitTests::class.java.getAnnotation(Suite.SuiteClasses::class.java)!!

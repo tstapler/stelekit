@@ -23,7 +23,7 @@ private class ThrowingCloseSession(override val scope: CoroutineScope) : Session
 class GraphScopedSessionTeardownIsolationTest {
 
     @Test
-    fun `old session's close() throwing does not block the new session from opening`() = runTest {
+    fun `old session's close throwing does not block the new session from opening`() = runTest {
         val session = GraphScopedSession<GraphId, ThrowingCloseSession>()
         session.switchTo(GraphId("journal-a")) { scope -> ThrowingCloseSession(scope) }
 
@@ -35,7 +35,7 @@ class GraphScopedSessionTeardownIsolationTest {
     }
 
     @Test
-    fun `a factory failure rethrows, leaves the previous session untouched, and does not wedge later switches`() = runTest {
+    fun `a factory failure rethrows leaves the previous session untouched and does not wedge later switches`() = runTest {
         val session = GraphScopedSession<GraphId, FakeSession>()
         val original = session.switchTo(GraphId("journal-a")) { scope -> FakeSession(scope) }
 

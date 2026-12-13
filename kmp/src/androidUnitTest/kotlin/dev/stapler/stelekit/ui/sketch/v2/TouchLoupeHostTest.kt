@@ -42,7 +42,7 @@ import kotlin.test.assertTrue
 /**
  * The touch loupe on a phone: a finger dragging one of two close shapes shows the magnifier, a tap does not, the bubble flips at
  * the top and side edges, and the setting turns it off. Renders land in `build/outputs/roborazzi/loupe-*.png`. Robolectric;
- * Gradle-only like the other host tests (the layout and gating are checked here, finger and device feel need the emulator).
+ * The layout and gating are checked here; finger and device feel need the emulator.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

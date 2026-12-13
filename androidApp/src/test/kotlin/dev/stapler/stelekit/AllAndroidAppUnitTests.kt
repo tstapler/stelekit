@@ -4,7 +4,7 @@ import org.junit.runner.RunWith
 import org.junit.runners.Suite
 
 /**
- * Bazel runs only the classes listed here; Gradle discovers them itself.
+ * Bazel runs only the classes listed here; an IDE discovers them itself.
  * [AllAndroidAppUnitTestsCompletenessTest] fails when one is missing.
  */
 @RunWith(Suite::class)

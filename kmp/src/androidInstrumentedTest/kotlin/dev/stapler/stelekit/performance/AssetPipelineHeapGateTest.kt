@@ -69,7 +69,7 @@ import java.util.concurrent.locks.LockSupport
  * plugin keys set (the configuration U9 ships). The preconditions fail the test rather than let a
  * smaller database or a larger heap pass it, because that would not falsify the 512 MB assumption.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.performance.AssetPipelineHeapGateTest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.performance.AssetPipelineHeapGateTest
  * Results are published as SPIKE-RESULT lines to Downloads (see [AndroidSpikeSupport.record]).
  */
 @RunWith(AndroidJUnit4::class)

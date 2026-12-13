@@ -7,7 +7,7 @@ import kotlin.test.assertTrue
 
 class WebsiteDocsCoverageTest {
 
-    // Gradle: the demo-graph resource lives inside the repo tree. Bazel: it is in a jar, but the
+    // IDE run: the demo-graph resource lives inside the repo tree. Bazel: it is in a jar, but the
     // runfiles root (the working directory) holds the staged kmp/ and site/ directories.
     private val repoRoot: File by lazy {
         val resource = javaClass.classLoader.getResource("demo-graph/pages")

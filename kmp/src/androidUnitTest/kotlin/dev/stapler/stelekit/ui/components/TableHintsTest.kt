@@ -37,7 +37,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Story 4.5d: one-time tip H1, the first-run note, "Show tips again"; non-modal, no focus change. Gradle-only (Compose host). */
+/** Story 4.5d: one-time tip H1, the first-run note, "Show tips again"; non-modal, no focus change. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -43,7 +43,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Story 4.4: range selection, copy, outline. Gradle-only (Compose host). */
+/** Story 4.4: range selection, copy, outline. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

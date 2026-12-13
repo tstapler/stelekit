@@ -40,8 +40,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.1.4, Task 3.1.4b (UX-119, UX-126, UX-88): the adaptive host at every window of the chrome table, with every banner
- * candidate in the real notice queue. Every figure is read from the parsed table. Robolectric (1 px = 1 dp); Gradle-only like
- * the other Compose host tests.
+ * candidate in the real notice queue. Every figure is read from the parsed table. Robolectric (1 px = 1 dp)
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1920dp-h1080dp-mdpi")

@@ -17,7 +17,7 @@ import kotlin.time.Clock
  * is additive. It produces a machine-readable output file for baseline comparison.
  *
  * Output location: ${benchmark.output.dir}/unified-benchmark-jvm.json
- *   Override via: -Dbenchmark.output.dir=/path/to/dir (Gradle: -Pbenchmark.output.dir=...)
+ *   Override via: -Dbenchmark.output.dir=/path/to/dir
  */
 class UnifiedBenchmarkRunner {
 

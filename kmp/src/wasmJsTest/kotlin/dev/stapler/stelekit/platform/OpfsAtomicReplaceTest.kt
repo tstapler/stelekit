@@ -19,7 +19,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Task 1.4.7e: the OPFS replace primitives and the startup probe, in headless Chromium (`wasmJsBrowserTest`).
+ * Task 1.4.7e: the OPFS replace primitives and the startup probe, in headless Chromium (`//kmp:web_test_bundle`).
  * Replaces the throwaway spike harness of Task 0.1.8a; the Chrome row it recorded is in `research/opfs-spike.md`.
  */
 class OpfsAtomicReplaceTest {

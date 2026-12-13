@@ -20,7 +20,7 @@ class GitWriteLockNamingTest {
     // ── TC-2.3.1-A ────────────────────────────────────────────────────────────
 
     @Test
-    fun `TC-2_3_1-A lockNameFor sanitizes a remote URL into a Locks-API-safe, deterministic name`() {
+    fun `TC-2_3_1-A lockNameFor sanitizes a remote URL into a Locks-API-safe deterministic name`() {
         val name = GitWriteLockNaming.lockNameFor("https://github.com/tstapler/steno-wiki.git")
 
         assertEquals("stele-write-github.com-tstapler-steno-wiki", name)

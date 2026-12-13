@@ -19,7 +19,7 @@ class AllJvmTestsCompletenessTest {
 
     private val location = File(AllJvmTests::class.java.protectionDomain.codeSource.location.toURI())
 
-    // Gradle runs every class in an unpacked directory that also holds sources Bazel excludes, so only the Bazel jar is comparable.
+    // An IDE run uses every class in an unpacked directory that also holds sources Bazel excludes, so only the Bazel jar is comparable.
     private fun assumeBazelJar() = Assume.assumeTrue(location.isFile)
 
     private fun compiledClassNames(): List<String> {

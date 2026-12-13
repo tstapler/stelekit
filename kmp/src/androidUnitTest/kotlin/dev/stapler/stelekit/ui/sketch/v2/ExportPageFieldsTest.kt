@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 
 /**
  * E7: the field dialogs of the export page section (custom paper, custom ratio, title block). Legacy Robolectric graphics, like the
- * Go to element test: with native graphics a focused text field kept the window re-measuring. Gradle-only (see BUILD.bazel).
+ * Go to element test: with native graphics a focused text field kept the window re-measuring.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w800dp-h800dp-mdpi")

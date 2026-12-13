@@ -39,7 +39,7 @@ import kotlin.test.assertTrue
 /**
  * Task 3.6.8e (UX-97, ux.md section 22): the three-step coach walkthrough: indicator and controls, focus and announcement
  * order, Tab that never traps, Esc from anywhere, a popover that never covers its anchor, and a tour that changes nothing in
- * the sketch. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * the sketch. Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

@@ -42,7 +42,7 @@ class ScheduledSyncStatusTest {
     }
 
     @Test
-    fun `line should say checked, never synced, when only fetches have run`() {
+    fun `line should say checked never synced when only fetches have run`() {
         val now = 10_000_000L
         val fetched = now - 4 * minute
         val onlyFetched = ScheduledSyncStatus(running = true, lastFetchedAtMs = fetched, nextAtMs = fetched + 15 * minute)

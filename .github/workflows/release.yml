@@ -107,21 +107,8 @@ jobs:
   # under Xvfb from CPU contention with the concurrently-running Robolectric
   # suite on a single 2-core runner.
   #
-  # test-kmp-jvm runs via Bazel (`bazel test //kmp:jvm_tests`), not Gradle's
-  # `jvmTest` — mirroring bazel-ci.yml's `bazel-jvm` job exactly, down to the
-  # xvfb-run flags. Two live releases in a row broke when this ran through
-  # Gradle instead: first an OutOfMemoryError (release 0.85.0 — the combined
-  # job's default heap wasn't enough once split off the Android suite it used
-  # to share a runner with), then — after capping the Gradle daemon heap with
-  # `gradle-ci-memory` to fix that — a silent ~6-hour hang with zero test
-  # output until GitHub's job timeout killed it (release 0.85.1). That
-  # composite action's heap values are validated for ci.yml's `android` job
-  # (Robolectric's JetifyTransform, per its own doc) — a materially lighter
-  # workload than `jvmTest`, which also runs a GraalVM/Truffle polyglot
-  # engine (Mermaid rendering) and Compose Desktop UI tests, and applying the
-  # same cap to it was unfounded. bazel-jvm runs the identical jvm_tests
-  # target on every commit without either failure mode, so route through it
-  # instead of re-tuning Gradle-daemon memory a third time.
+  # test-kmp-jvm runs via Bazel (`bazel test //kmp:jvm_tests`), mirroring bazel-ci.yml's `bazel-jvm` job
+  # down to the xvfb-run flags.
   test-kmp-jvm:
     name: Test KMP (safety gate) / JVM
     runs-on: ubuntu-latest

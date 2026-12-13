@@ -29,7 +29,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Story 5.1d: the notice host's queue, time limits (WCAG 2.2.1) and recovered-draft slot on a test clock. Gradle-only (Compose host). */
+/** Story 5.1d: the notice host's queue, time limits (WCAG 2.2.1) and recovered-draft slot on a test clock. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

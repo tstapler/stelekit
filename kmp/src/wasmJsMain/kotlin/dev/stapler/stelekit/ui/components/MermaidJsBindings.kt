@@ -6,8 +6,8 @@ package dev.stapler.stelekit.ui.components
 import kotlin.js.Promise
 
 /**
- * The `mermaid` npm package (bundled via `implementation(npm("mermaid", "12.0.0"))`,
- * `kmp/build.gradle.kts`). The package is an ES module whose API is its **default** export; the module
+ * The `mermaid` npm package (bundled by //kmp:web_dist from
+ * third_party/web_bundler/package.json). The package is an ES module whose API is its **default** export; the module
  * object itself has no `initialize` or `render`.
  */
 @JsModule("mermaid")

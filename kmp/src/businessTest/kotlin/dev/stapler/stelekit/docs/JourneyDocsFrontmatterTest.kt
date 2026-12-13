@@ -21,8 +21,8 @@ import kotlin.test.assertTrue
  *     `File(url.toURI())` throws `IllegalArgumentException: URI is not hierarchical` on that,
  *     and even if it didn't, walking "up" from a path inside Bazel's sandboxed runfiles tree
  *     would never reach the real repo root.
- *  2. **Gradle** (fallback): walk up from a known classpath resource (`demo-graph/pages`, an
- *     unpacked directory under Gradle) until a directory containing the expected repo-root
+ *  2. **IDE run** (fallback): walk up from a known classpath resource (`demo-graph/pages`, an
+ *     unpacked directory in an IDE run) until a directory containing the expected repo-root
  *     siblings (`kmp/`, `docs/`, `project_plans/`) is found, then read the real on-disk file.
  */
 object DocRepoLocator {
@@ -44,7 +44,7 @@ object DocRepoLocator {
     }
 
     /** [resourceName] is the Bazel-bundled classpath resource name; [repoRelativePath] is the
-     * real path from [repoRoot], used only as the Gradle fallback. */
+     * real path from [repoRoot], used only as the IDE-run fallback. */
     private fun readRepoFile(resourceName: String, repoRelativePath: String): String =
         DocRepoLocator::class.java.classLoader.getResourceAsStream(resourceName)
             ?.bufferedReader()?.readText()
@@ -76,7 +76,7 @@ object DocRepoLocator {
 
     /** Enumerates journeys/ .md resource names from the Bazel-bundled jar (mirrors
      * DemoFileSystemSyncTest's file:// vs jar:// handling for demo-graph/pages). Returns null
-     * when there's no "journeys" classpath resource at all — the Gradle path, which has no such
+     * when there's no "journeys" classpath resource at all — the IDE-run path, which has no such
      * resource since journey_docs_as_resources is Bazel-only. */
     private fun bazelJourneyDocNames(): List<String>? {
         val url = DocRepoLocator::class.java.classLoader.getResource("journeys") ?: return null

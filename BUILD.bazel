@@ -13,7 +13,7 @@ load("@bazel_rules_detekt//detekt:toolchain.bzl", "detekt_toolchain")
 # KMP source sets (commonMain + jvmCommonMain + jvmMain) are compiled together
 # in one kt_jvm_library.  This requires:
 #   -Xmulti-platform   → allows expect/actual declarations in the compilation
-#   -opt-in            → matches Gradle's freeCompilerArgs in kmp/build.gradle.kts
+#   -opt-in            → the opt-ins the sources need
 kt_kotlinc_options(
     name = "kmp_jvm_kotlinc_opts",
     jvm_target = "21",
@@ -77,7 +77,7 @@ kt_compiler_plugin(
 
 # ── kotlinx.serialization compiler plugin ─────────────────────────────────────
 # Required for @Serializable code generation (UndoManager, JsonExporter, etc.).
-# Matches the kotlin("plugin.serialization") applied globally in build.gradle.kts.
+# Applied to every module that uses @Serializable.
 kt_compiler_plugin(
     name = "serialization_compiler_plugin",
     id = "org.jetbrains.kotlinx.serialization",
@@ -113,7 +113,7 @@ toolchain(
 # GapBacklogSchemaTest, GapBacklogTraceabilityTest, JourneyStepCountRubricTest,
 # JourneyDocsFrontmatterTest) can bundle them as classpath resources — see
 # kmp/src/businessTest/kotlin/BUILD.bazel and DocRepoLocator's class doc for why
-# (Bazel's jarred runfiles classpath vs. Gradle's unpacked one).
+# (Bazel's runfiles classpath is jarred, so tests cannot read repo files directly).
 filegroup(
     name = "rich_editing_backlog_docs",
     srcs = [
@@ -137,7 +137,7 @@ filegroup(
 )
 exports_files(["MODULE.bazel"], visibility = ["//visibility:public"])
 
-# Docs `stelekit sketch skill|format|schema|grid-script` prints, at the same resource paths as the Gradle build.
+# Docs `stelekit sketch skill|format|schema|grid-script` prints, at the same resource paths as before.
 java_library(
     name = "sketch_cli_docs",
     resources = [
@@ -161,4 +161,4 @@ toolchain(
     toolchain_type = "@bazel_rules_detekt//detekt:toolchain_type",
 )
 
-exports_files(["version.txt"], visibility = ["//kmp:__pkg__", "//androidApp:__pkg__"])
+exports_files(["version.txt"], visibility = ["//kmp:__pkg__", "//kmp/src/jvmMain/kotlin:__pkg__", "//androidApp:__pkg__"])

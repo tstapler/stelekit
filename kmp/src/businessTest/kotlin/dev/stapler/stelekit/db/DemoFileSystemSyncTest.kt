@@ -21,7 +21,7 @@ class DemoFileSystemSyncTest {
 
     /**
      * Lists the names of all .md files in demo-graph/pages/ from the classpath.
-     * Handles both file:// (Gradle) and jar:// (Bazel) resource URLs.
+     * Handles both file:// and jar:// resource URLs.
      */
     private fun listMdFileNames(): List<String> {
         val url = javaClass.classLoader.getResource("demo-graph/pages")
@@ -51,27 +51,7 @@ class DemoFileSystemSyncTest {
         javaClass.classLoader.getResourceAsStream("DemoFileSystem.kt")
             ?.bufferedReader()
             ?.readText()
-            ?: run {
-                // Gradle fallback: walk up from the classpath resource directory.
-                val url = javaClass.classLoader.getResource("demo-graph/pages")
-                    ?: fail("demo-graph/pages not found on classpath")
-                check(url.protocol == "file") {
-                    "Cannot locate DemoFileSystem.kt: resource is in a JAR but not exposed as a classpath resource. " +
-                    "Ensure DemoFileSystem.kt is bundled via the BUILD file."
-                }
-                var dir = File(url.toURI())
-                while (dir != dir.parentFile) {
-                    val candidate = dir.resolve(
-                        "src/commonMain/kotlin/dev/stapler/stelekit/platform/DemoFileSystem.kt"
-                    )
-                    if (candidate.exists()) return@run candidate.readText()
-                    dir = dir.parentFile
-                }
-                fail(
-                    "Generated DemoFileSystem.kt not found — run scripts/ci/check-generated-sources.sh.\n" +
-                    "Search started from: $dir"
-                )
-            }
+            ?: fail("DemoFileSystem.kt is not a classpath resource; bundle it in the BUILD file.")
     }
 
     @Test

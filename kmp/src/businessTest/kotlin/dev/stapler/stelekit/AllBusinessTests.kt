@@ -1,33 +1,10 @@
 package dev.stapler.stelekit
 
-// `bazel test //kmp:business_tests` only runs classes listed below — a plain `srcs` glob
-// (see kmp/src/businessTest/kotlin/BUILD.bazel) compiles every *Test.kt file in this source
-// set, but JUnit's `@Suite.SuiteClasses` runner only executes what's named here, so a new
-// test file that isn't added to this list silently never runs under Bazel. This list was
-// found to cover only 25 of 101 businessTest files as of 2026-09-10; the other 76 compiled
-// but never executed via this target. Bazel CI (bazel-ci.yml) only runs `//kmp:jvm_tests`,
-// which does not depend on this target at all, so Bazel-side CI never exercised most of
-// businessTest's tests. They do run via `./gradlew jvmTest` (Gradle's default JUnit
-// auto-discovery, no suite list) — currently invoked only in the release gate
-// (release.yml), not on every PR.
-//
-// 7 of those 76 needed real fixes rather than just adding an import: MigrationRunnerSchemaSyncTest,
-// BacklogTriageRuleTest, GapBacklogSchemaTest, GapBacklogTraceabilityTest, JourneyDocsFrontmatterTest,
-// JourneyStepCountRubricTest, and GitShadowWorktreeNoCoroutineScopeTest all read real repo files
-// (SteleDatabase.sq, docs/journeys/*.md, project_plans/.../gap-backlog.md+plan.md,
-// GitShadowWorktree.kt) or a Gradle-injected system property, none of which Bazel's jarred
-// runfiles classpath provides the way Gradle's unpacked one does. Fixed by bundling each real
-// file as a classpath resource (see BUILD.bazel's *_as_resource(s) targets in this package, and
-// the root/kmp/androidMain BUILD.bazel filegroups they consume) and updating each test (and
-// DocRepoLocator, shared by 4 of them) to try that resource first, falling back to the original
-// Gradle-only resolution — the same Bazel-resource/Gradle-fallback idiom DemoFileSystemSyncTest
-// already applies to DemoFileSystem.kt.
-//
-// This regressed a second time on 2026-09-14 (PR #327): 15 of 16 new relocation/storage-move
-// test classes were added without a suite entry. AllBusinessTestsCompletenessTest now scans the
-// runtime classpath for every dev.stapler.stelekit `*Test` class carrying a JUnit `@Test` method
-// and fails if it isn't registered here, so a missing entry is caught by this suite itself
-// instead of relying on someone noticing.
+// `bazel test //kmp:business_tests` runs only the classes listed below: the `srcs` glob compiles every
+// *Test.kt, but JUnit's `@Suite.SuiteClasses` runs what is named here, so a test missing from the list
+// silently never runs. AllBusinessTestsCompletenessTest fails when a `@Test` class is unregistered
+// (the gap hid 76 of 101 classes once, and 15 more in PR #327). Tests that read repo files get them as
+// classpath resources (BUILD.bazel's *_as_resource(s) targets); DocRepoLocator resolves them.
 import dev.stapler.stelekit.llm.ProjectAnalysisGoldenPromptTest
 import dev.stapler.stelekit.projectbridge.ProjectAnalysisStepTest
 import dev.stapler.stelekit.projectbridge.OutboundPreviewTest

@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.1.4, Task 3.1.4c (UX-126, UX-128): the action chip row and the toast lane. Toast strings come from the parsed chrome
- * table. Robolectric; Gradle-only like the other Compose host tests.
+ * table. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1920dp-h1080dp-mdpi")

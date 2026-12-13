@@ -61,7 +61,7 @@ private fun restoreStoragePersist(original: JsAny?): Unit = js("navigator.storag
 
 /**
  * Epic 1.5: unit-mocked coverage for `HostDirectoryInterop.kt`'s browser interop primitives.
- * Runs in the real (headless Chrome, `wasmJsBrowserTest`) browser test environment this codebase
+ * Runs in the real (headless Chrome, `//kmp:web_test_bundle`) browser test environment this codebase
  * uses for `wasmJsTest` (see `WebLockTest.kt`/`PlatformFileSystemDirtyTrackingIntegrationTest.kt`
  * for precedent), but keeps each test fast/isolated by exercising fake/stub browser objects
  * (fake permission-result handles, a temporarily-removed `FileSystemObserver` global, a

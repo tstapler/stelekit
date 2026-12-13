@@ -20,7 +20,7 @@ import kotlin.test.assertNull
  * UX-114: success is confirmed by a toast that names what happened, and only on success. This task covers the export toasts
  * (`ExportSaved`, `ExportSavedWeb`), checked against the parsed chrome table, and the `Restored` notice that already exists.
  * The library add and insert toasts belong to Story 3.5.6 (the library surface), which has not landed; its rows of this test
- * land with it. Robolectric. Gradle-only: composes @Composable lambdas (see BUILD.bazel).
+ * land with it. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w1920dp-h1080dp-mdpi")

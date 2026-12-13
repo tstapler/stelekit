@@ -26,7 +26,7 @@ import sys
 PRODUCTION_DIR_RE = re.compile(r"^(kmp/src/[A-Za-z0-9]+Main/|androidApp/src/main/)")
 EXCLUDED_PATH_PARTS = ("/generated/", "/build/", "/.claude/", "/node_modules/")
 SOURCE_SUFFIXES = (".kt", ".java")
-RESOURCE_SUFFIXES = (".xml", ".pro", ".txt", ".json", ".kts", ".gradle")  # name references outside code
+RESOURCE_SUFFIXES = (".xml", ".pro", ".txt", ".json")  # name references outside code
 
 TOKEN_RE = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 SERIALIZABLE_RE = re.compile(r"@(?:kotlinx\.serialization\.)?Serializable\b")

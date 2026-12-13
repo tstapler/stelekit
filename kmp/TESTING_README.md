@@ -236,7 +236,7 @@ To measure rendered frame timing on a real device (the Android equivalent of JFR
 `FrameTimingMetric`.
 
 A macrobenchmark module requires:
-- A separate Gradle module with `com.android.test` plugin
+- A separate Android test module (`com.android.test`)
 - `targetProjectPath = ":androidApp"`
 - `testInstrumentationRunner = "androidx.benchmark.junit4.AndroidBenchmarkRunner"`
 - Tests using `MacrobenchmarkRule { startActivityAndWait(); ... }` with `FrameTimingMetric`

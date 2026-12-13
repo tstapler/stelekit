@@ -16,7 +16,7 @@ import kotlin.test.assertTrue
  * (see that function's doc comment) specifically so this contract is unit-testable without a
  * Compose UI test harness, which this project's `wasmJsTest` source set does not have wired up
  * (no `ui-test`-equivalent dependency for the web target — `ui-test-junit4`/`ui-test-manifest` are
- * `jvmTest`/`androidUnitTest`-only in `kmp/build.gradle.kts`).
+ * `jvmTest`/`androidUnitTest`-only).
  *
  * Lives under `platform/` (not `ui/components/`) per
  * `project_plans/web-local-folder-livesync/implementation/plan.md`'s Task 2.5.3a file path,

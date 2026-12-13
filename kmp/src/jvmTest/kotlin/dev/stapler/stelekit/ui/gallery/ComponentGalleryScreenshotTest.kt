@@ -29,8 +29,7 @@ import java.util.TimeZone
  * desktop (EXPANDED) width, so a UI change can be reviewed across all components at once.
  *
  * Bazel compares them with `kmp/src/jvmTest/snapshots/images/gallery/`; after an intended change,
- * `scripts/screenshots.sh record desktop`. A Gradle run writes nothing unless a mode flag is set:
- *   ./gradlew :kmp:jvmTest --tests '*ComponentGalleryScreenshotTest' -Proborazzi.test.record=true
+ * `scripts/screenshots.sh record desktop`. To review them without recording, run with a Roborazzi mode flag.
  * Those images (host fonts, not references) land in `kmp/build/outputs/roborazzi/gallery/` with
  * `index.html` as a contact sheet.
  */
@@ -66,7 +65,7 @@ class ComponentGalleryScreenshotTest(
     companion object {
         private const val OUTPUT_DIR = "gallery"
 
-        /** `--test_arg=--jvm_flag=-Dgallery.filter=dialogs-` (Gradle: `GALLERY_FILTER=dialogs-`) renders only stories whose id starts with it (faster iteration). */
+        /** `--test_arg=--jvm_flag=-Dgallery.filter=dialogs-` renders only stories whose id starts with it (faster iteration). */
         private val storyFilter: String? = System.getProperty("gallery.filter")?.takeIf { it.isNotBlank() }
 
         private val THEMES = listOf(StelekitThemeMode.LIGHT, StelekitThemeMode.DARK)

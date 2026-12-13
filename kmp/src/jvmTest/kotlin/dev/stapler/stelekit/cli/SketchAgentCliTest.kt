@@ -346,7 +346,7 @@ class SketchAgentCliTest {
     @Test
     fun `json schema and validator agree on the element types and keys`() {
         val schemaFile = listOf("docs/reference/sketch-scene-v2.schema.json", "../docs/reference/sketch-scene-v2.schema.json").map(::File).firstOrNull { it.isFile }
-            ?: return // Bazel's sandbox does not carry docs/; the Gradle run is the check.
+            ?: return // Bazel's sandbox does not carry docs/; an IDE run is the check.
         val defs = ((Json.parseToJsonElement(schemaFile.readText()) as JsonObject)["\$defs"] as JsonObject)
         val oneOf = ((defs["element"] as JsonObject)["oneOf"] as JsonArray).map { ((it as JsonObject)["\$ref"] as JsonPrimitive).content.substringAfterLast('/') }
         val keys = SketchValidate.elementKeys()

@@ -109,7 +109,7 @@ private fun countingRootDir(children: JsAny, tickCounter: JsAny): JsAny = js(
  *
  * **Measured numbers (Task 5.5.1d) — PLACEHOLDER, needs real-browser confirmation**, for the same
  * reason `HostDirectorySyncReconciliationBenchmarkTest`'s class doc comment records: real-browser
- * execution (`CHROME_BIN=/usr/bin/google-chrome-stable ./gradlew :kmp:wasmJsBrowserTest`) requires
+ * execution (``bazel build //kmp:web_test_bundle` and e2e/tests/wasm-unit.spec.ts`) requires
  * `compileTestKotlinWasmJs` to succeed for the *entire* `kmp` module's test sources, and that
  * compilation fails on two pre-existing, unrelated files — `commonTest/.../transfer/
  * FrameTransportSignatureTest.kt` (JVM-only `kotlin.reflect` usage) and `commonTest/.../transfer/
@@ -172,7 +172,7 @@ class HostDirectoryPollerBenchmarkTest {
     private fun newSync(cache: FakeCacheAccess, scope: CoroutineScope): Pair<HostDirectorySync, String> {
         // Root cause (Group 2 investigation, continued): the poll lock name is derived from this
         // instance's own graphId (FolderSyncLockNaming.pollLockNameFor) and the real, page-scoped
-        // navigator.locks API doesn't reset between @Test functions in the same Karma page — a
+        // navigator.locks API doesn't reset between @Test functions in the same mocha page — a
         // fixed literal here means all runCumulativeTickCountCase invocations below fight over
         // the exact same real browser lock. If one test's drain loop ever leaves that lock
         // genuinely held past the end of the test (e.g. its release leg hadn't been given a real
@@ -292,7 +292,7 @@ class HostDirectoryPollerBenchmarkTest {
      * polling loop is one sequential coroutine and its next `delay()` call schedules from whatever
      * virtual "now" the outer loop has already advanced to if the current tick's real-Promise
      * chain (acquire → walk → release) hasn't fully settled yet — or, pumped generously enough to
-     * avoid that, produces enough synchronous real-dispatcher churn per step that Karma's
+     * avoid that, produces enough synchronous real-dispatcher churn per step that mocha's
      * browser-runner heartbeat starves and the whole suite disconnects
      * ("Disconnected (0 times), because no message in 30000 ms"). [pumpUntilLockState] replaces
      * the fixed count with a barrier on the real `navigator.locks` state (via [isLockHeld]): each
@@ -300,7 +300,7 @@ class HostDirectoryPollerBenchmarkTest {
      * the poll lock. `stepMs` is pinned to `effectivePollIntervalMs()` so every outer-loop
      * iteration corresponds to exactly one expected tick. Verified: all three cases land exactly
      * on [EXPECTED_WIDENED_TICKS] (60/60/60), and the full class completes in ~37s server-side
-     * with no Karma disconnect.
+     * with no mocha disconnect.
      */
     private suspend fun runCumulativeTickCountCase(isTabHidden: Boolean, observerConfirmedActive: Boolean): Int {
         val dispatcher = StandardTestDispatcher()
@@ -325,7 +325,7 @@ class HostDirectoryPollerBenchmarkTest {
         // progress, and a *fixed* number of real-dispatcher pumps per step (the previous
         // approach) either under-drains a tick (losing it to scheduling drift, since the next
         // delay() schedules from whatever virtual "now" the outer loop has already advanced to)
-        // or, pumped too generously, starves Karma's browser-runner heartbeat and disconnects the
+        // or, pumped too generously, starves mocha's browser-runner heartbeat and disconnects the
         // whole suite. pumpUntilLockState polls the real `navigator.locks` state instead, so each
         // step advances only as many real turns as that tick actually needs. stepMs is pinned to
         // effectivePollIntervalMs() (not a smaller arbitrary value) so every outer-loop iteration

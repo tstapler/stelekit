@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.6.7, Task 3.6.7b (WCAG 1.4.13, UX-90): the text of a hover tooltip also reaches touch and keyboard users as a
- * popup that stays until dismissed. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * popup that stays until dismissed. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-mdpi")

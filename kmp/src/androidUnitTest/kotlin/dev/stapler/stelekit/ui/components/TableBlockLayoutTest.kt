@@ -34,7 +34,7 @@ import kotlin.math.abs
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Table layout on a 360dp phone: shared columns, wrapping, GFM alignment, inline markdown, settings. Gradle-only (Compose host). */
+/** Table layout on a 360dp phone: shared columns, wrapping, GFM alignment, inline markdown, settings. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp-xhdpi")

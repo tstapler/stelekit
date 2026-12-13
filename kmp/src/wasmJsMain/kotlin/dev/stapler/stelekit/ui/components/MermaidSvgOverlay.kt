@@ -24,8 +24,7 @@ import androidx.compose.ui.layout.onGloballyPositioned
 /**
  * Positions a rendered [svg] as a DOM overlay synced to this composable's on-screen bounds.
  *
- * This build's Compose-for-Web renders onto a single `<canvas>` (`jscanvas` mode,
- * `kmp/gradle.properties:13`), so the SVG cannot become a native composable node — it's a real
+ * This build's Compose-for-Web renders onto a single `<canvas>` (`jscanvas` mode), so the SVG cannot become a native composable node — it's a real
  * DOM element, a sibling of the canvas appended to `document.body`, kept positioned via
  * [onGloballyPositioned]. The composable itself draws a [BlendMode.Clear] rect over its own
  * bounds so no canvas-layer paint (e.g. the `CodeFenceBlock` fallback content this replaces)

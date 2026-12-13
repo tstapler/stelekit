@@ -1,4 +1,4 @@
-# Not built by Bazel (wasmJs compiles via Gradle); this package only stages sources for
+# The wasmJs sources compile in //kmp:web_klib; this package only stages sources for
 # jvmTest's PatLeakageAuditTest, which scans them as plain files.
 filegroup(
     name = "git_sources",

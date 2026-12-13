@@ -15,15 +15,15 @@ import kotlin.test.assertTrue
  * Integration tests exercising the *real* wasmJs `PlatformFileSystem` actual — real OPFS
  * (`navigator.storage.getDirectory()`), real dirty-set-marker scheduler — as opposed to
  * `DirtyTrackingAlgorithmsTest` (commonTest)'s pure-Kotlin double. Runs in headless Chrome via
- * the `wasmJsBrowserTest` Karma/webpack runner (see `WasmBenchmarkTest`'s doc comment for
+ * the `//kmp:web_test_bundle` mocha runner (see `WasmBenchmarkTest`'s doc comment for
  * precedent in this repo). Each test uses a fresh, randomly-suffixed graphId so tests don't
  * clobber each other's persisted OPFS state.
  *
  * NOTE: at the time these tests were authored, this sandboxed dev environment had no headless
  * Chrome / puppeteer cache available (`~/.cache/puppeteer` empty, no `chromium`/`google-chrome`
- * binary on PATH), so `./gradlew :kmp:wasmJsBrowserTest` could not actually be executed here.
+ * binary on PATH), so `bazel build //kmp:web_test_bundle plus e2e/tests/wasm-unit.spec.ts` could not actually be executed here.
  * These tests compile against the real `PlatformFileSystem` API but have only been verified by
- * inspection, not by a real browser run — run `./gradlew :kmp:wasmJsBrowserTest` in an
+ * inspection, not by a real browser run — run `bazel build //kmp:web_test_bundle plus e2e/tests/wasm-unit.spec.ts` in an
  * environment with a browser available before relying on them as a regression gate.
  */
 class PlatformFileSystemDirtyTrackingIntegrationTest {

@@ -42,7 +42,7 @@ internal fun disconnectedSync(
 // (OpfsInterop.kt/HostDirectoryInterop.kt) — a minimal test double for the real browser API,
 // following PlatformFileSystemDirtyTrackingIntegrationTest.kt/HostDirectorySyncHandleRetentionTest.kt's
 // precedent of testing against the real wasmJs interop surface (headless Chrome,
-// `wasmJsBrowserTest`) rather than injecting a mock traversal function.
+// `//kmp:web_test_bundle`) rather than injecting a mock traversal function.
 //
 // Extracted here (Task 3.4.3a, mirroring Task 5.5.1a's not-yet-implemented fixture-generator
 // intent) so HostDirectorySyncReconciliationTest.kt (Epic 3.1-3.3) and

@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
  * and makes every waitForIdle() time out. Direct composable testing sidesteps this completely
  * and produces faster, more reliable assertions.
  *
- * Run locally: ./gradlew connectedAndroidTest
+ * Run locally: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device
  */
 @RunWith(AndroidJUnit4::class)
 class AppSmokeTest {

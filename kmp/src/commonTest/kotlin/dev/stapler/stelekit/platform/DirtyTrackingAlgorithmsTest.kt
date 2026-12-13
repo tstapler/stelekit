@@ -65,7 +65,7 @@ class DirtyTrackingAlgorithmsTest {
     // ── BLOCKER fix regression: paranoid-mode (bytesCache-only) content must be retrievable ────
 
     @Test
-    fun `BLOCKER-1 getContentBytes returns bytesCache content for a paranoid-mode-only path (never in cache)`() {
+    fun `BLOCKER-1 getContentBytes returns bytesCache content for a paranoid-mode-only path never in cache`() {
         val double = ContentBytesDouble()
         val encryptedBytes = byteArrayOf(0x00, 0xFF.toByte(), 0x10, 0x7F, 0x80.toByte())
 

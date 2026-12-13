@@ -12,8 +12,7 @@ AndroidGitRepository.kt imports the 6.x+ package layout
 (org.eclipse.jgit.transport.ssh.jsch.*); an older ssh.jsch (e.g. 5.13.x, which
 predates that package split) will fail to compile against the 7.x core jar.
 com.jcraft:jsch is excluded repo-wide (MODULE.bazel's `excluded_artifacts`) in
-favor of the maintained com.github.mwiede:jsch fork — mirrors
-kmp/build.gradle.kts's identical exclusion on the Gradle side.
+favor of the maintained com.github.mwiede:jsch fork.
 """
 
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")

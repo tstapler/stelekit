@@ -44,8 +44,7 @@ import kotlin.test.assertTrue
  * The PNG encoder needs Skia, which Robolectric does not provide, so the save-path tests here export SVG; the PNG bytes are
  * `SketchExportRunnerPngTest`'s (jvmTest).
  *
- * Story 5.2.3 (UX-57, UX-58, UX-114): the export dialog's surface. Robolectric. Gradle-only: composes @Composable lambdas, which the
- * Bazel android target cannot compile (see BUILD.bazel).
+ * Story 5.2.3 (UX-57, UX-58, UX-114): the export dialog's surface. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w480dp-h900dp-xhdpi")

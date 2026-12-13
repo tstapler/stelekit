@@ -7,7 +7,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
 /**
- * Task 6.2.1a: a sketch v2 test class that no suite names runs under Gradle (auto-discovery) and silently never under Bazel.
+ * Task 6.2.1a: a sketch v2 test class that no suite names runs in an IDE (auto-discovery) and silently never under Bazel.
  * Per source set, the suite file must either register the class or name it in an exclusion comment (the Bazel targets that
  * cannot hold a Compose or commonTest fixture exclude such classes by name and say why); a commonTest file also needs its
  * `BUILD.bazel` entry. The rules are pure so a planted miss is tested without touching the tree.
@@ -100,7 +100,7 @@ class TestRegistrationAuditTest {
     fun testRegistrationAudit_should_FlagACommentOnlyName_When_TheBuildFileDoesNotExcludeIt() {
         val suite = "jvmTest/dev/stapler/stelekit/AllJvmTests.kt"
         val planted = mapOf(
-            suite to "// ExcludedTest and LostTest run under Gradle only\nSeenTest::class",
+            suite to "// ExcludedTest and LostTest run in an IDE only\nSeenTest::class",
             "jvmTest/dev/stapler/stelekit/sketch/v2/SeenTest.kt" to "@Test fun a() {}",
             "jvmTest/dev/stapler/stelekit/sketch/v2/ExcludedTest.kt" to "@Test fun a() {}",
             "jvmTest/dev/stapler/stelekit/sketch/v2/LostTest.kt" to "@Test fun a() {}",

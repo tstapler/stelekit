@@ -17,7 +17,6 @@ import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
  * Regression coverage for the bug where `GraphContent` (App.kt) loaded the demo graph against
@@ -53,12 +52,9 @@ import java.io.File
  *    regression this test exists to catch) — fails immediately if any of them regress to raw `fileSystem`,
  *    closing the gap the behavioral test alone can't (it only exercises the
  *    `viewModel`/`graphLoader` sites, not `sidecarManager`/`imageSidecarManager`/
- *    `imageImportService`). Each file's source is read via a classpath resource first — bundled
- *    under Bazel by `//kmp/src/jvmTest/kotlin:graph_content_wiring_test_sources_as_resources`,
- *    the same idiom as `MigrationRunnerSchemaSyncTest`'s `SteleDatabase.sq` resource, since App.kt
- *    et al. are only compiled into `jvm_main_lib` there and never staged as readable files at
- *    Bazel test runtime — falling back to the `stelekit.ui.dir` Gradle system property (set in
- *    `build.gradle.kts`'s `jvmTest` task) for `./gradlew jvmTest`. If `GraphContent` is split
+ *    `imageImportService`). Each file's source is a classpath resource bundled by
+ *    `//kmp/src/jvmTest/kotlin:graph_content_wiring_test_sources_as_resources` (App.kt et al. are
+ *    only compiled into `jvm_main_lib` and never staged as readable files at test runtime). If `GraphContent` is split
  *    across files again, add the new file to both the Bazel filegroup/resource targets and this
  *    test's file list.
  */
@@ -198,21 +194,11 @@ class GraphContentDemoFileSystemWiringTest {
         )
     }
 
-    /**
-     * Classpath resource first (Bazel: bundled by `:graph_content_wiring_test_sources_as_resources`
-     * from `//kmp/src/commonMain/kotlin:graph_content_wiring_test_sources`), falling back to the
-     * `stelekit.ui.dir` Gradle system property (`./gradlew jvmTest`) — same two-path idiom as
-     * `MigrationRunnerSchemaSyncTest`'s `SteleDatabase.sq` lookup.
-     */
+    /** Reads the source bundled as `:graph_content_wiring_test_sources_as_resources`. */
     private fun readWiringSource(fileName: String): String =
         javaClass.classLoader.getResourceAsStream(fileName)?.bufferedReader()?.readText()
-            ?: run {
-                val dirPath = System.getProperty("stelekit.ui.dir")
-                    ?: error(
-                        "Could not locate $fileName: no classpath resource of that name (Bazel's " +
-                            "graph_content_wiring_test_sources_as_resources target) and " +
-                            "stelekit.ui.dir system property not set — check build.gradle.kts jvmTest config"
-                    )
-                File(dirPath, fileName).readText()
-            }
+            ?: error(
+                "Could not locate $fileName: no classpath resource of that name " +
+                    "(graph_content_wiring_test_sources_as_resources target)"
+            )
 }

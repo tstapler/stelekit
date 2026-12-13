@@ -6,13 +6,14 @@
 """
 
 load("@build_bazel_rules_swift//swift:swift_library.bzl", "swift_library")
-load("@kmp_ios_device//:deps.bzl", DEVICE_KLIBS = "KLIBS")
-load("@kmp_ios_sim//:deps.bzl", SIM_KLIBS = "KLIBS")
-load("@kmp_ios_x64//:deps.bzl", X64_KLIBS = "KLIBS")
+load("@kmp_ios_device//:deps.bzl", DEVICE_KLIBS = "KLIBS", DEVICE_TEST_KLIBS = "TEST_KLIBS")
+load("@kmp_ios_sim//:deps.bzl", SIM_KLIBS = "KLIBS", SIM_TEST_KLIBS = "TEST_KLIBS")
+load("@kmp_ios_x64//:deps.bzl", X64_KLIBS = "KLIBS", X64_TEST_KLIBS = "TEST_KLIBS")
 load("@rules_kotlin//kotlin:core.bzl", "kt_compiler_plugin")
 load("@rules_kotlin_native//kotlin_native:kt_native_cinterop.bzl", "kt_native_cinterop")
 load("@rules_kotlin_native//kotlin_native:kt_native_library.bzl", "kt_native_library")
 load("@rules_kotlin_native//kotlin_native:kt_native_static_framework.bzl", "kt_native_static_framework")
+load("@rules_kotlin_native//kotlin_native:kt_native_test.bzl", "kt_native_test")
 
 # manual: needs Xcode, so `//...` skips these on Linux.
 _TAGS = [
@@ -85,26 +86,32 @@ kt_compiler_plugin(
     deps = ["@maven//:org_jetbrains_kotlin_kotlin_serialization_compiler_plugin_embeddable"],
 )
 
+_MAIN_SRCS = [
+    "//kmp/src/commonMain/kotlin:ios_srcs",
+    "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:ios_srcs",
+    "//kmp/src/generated/compose-resources:font_srcs",
+    "//kmp/src/generated/sqldelight:ios_srcs",
+    "//kmp/src/generated/sqldelight-telemetry:ios_srcs",
+]
+
+_KOTLINC_OPTS = [
+    "-opt-in=kotlin.time.ExperimentalTime",
+    "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+]
+
+_PLUGINS = [
+    ":compose_compiler_plugin",
+    ":serialization_compiler_plugin",
+]
+
 # commonMain + iosMain. The Compose resource collectors are left out, as in the JVM build.
 kt_native_library(
     name = "kmp_klib",
-    srcs = [
-        "//kmp/src/commonMain/kotlin:ios_srcs",
-        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:ios_srcs",
-        "//kmp/src/generated/compose-resources:font_srcs",
-        "//kmp/src/generated/sqldelight:ios_srcs",
-        "//kmp/src/generated/sqldelight-telemetry:ios_srcs",
-    ],
-    kotlinc_opts = [
-        "-opt-in=kotlin.time.ExperimentalTime",
-        "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
-    ],
+    srcs = _MAIN_SRCS,
+    kotlinc_opts = _KOTLINC_OPTS,
     module_name = "stelekit:kmp",
     platform_srcs = ["//kmp/src/iosMain/kotlin:ios_srcs"],
-    plugins = [
-        ":compose_compiler_plugin",
-        ":serialization_compiler_plugin",
-    ],
+    plugins = _PLUGINS,
     tags = _TAGS,
     deps = select({
         ":device": DEVICE_KLIBS,
@@ -141,4 +148,25 @@ genrule(
     """,
     # no-cache: a second copy of a ~270 MB binary is not worth the cache space.
     tags = _TAGS + ["no-cache"],
+)
+
+# commonTest + iosTest on top of the main sources, compiled as one module: the tests use `internal`
+# declarations and the ruleset has no friend-module option. Build it for one simulator config, then
+# run the binary with `xcrun simctl spawn` (kt_native_test's executable is a host-run .kexe, so
+# `bazel test` cannot run it): scripts/ci/run-ios-tests.sh. kotlin.test is part of the Kotlin/Native stdlib.
+kt_native_test(
+    name = "kmp_tests",
+    srcs = _MAIN_SRCS + ["//kmp/src/commonTest/kotlin:ios_test_srcs"],
+    kotlinc_opts = _KOTLINC_OPTS,
+    platform_srcs = [
+        "//kmp/src/iosMain/kotlin:ios_srcs",
+        "//kmp/src/iosTest/kotlin:ios_test_srcs",
+    ],
+    plugins = _PLUGINS,
+    tags = _TAGS,
+    deps = select({
+        ":device": DEVICE_TEST_KLIBS,
+        ":sim_arm64": SIM_TEST_KLIBS,
+        ":sim_x64": X64_TEST_KLIBS,
+    }) + [":%s_cinterop" % shim for shim in _SHIMS],
 )

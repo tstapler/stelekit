@@ -30,7 +30,7 @@ class MainCredentialWiringTest {
     // *next test class* in the suite starts, causing spurious cross-class localStorage-state
     // failures. Found via sdd:6-verify when this file's non-runTest tests broke
     // CredentialStoreTest's "preload generates a key on first run against empty localStorage"
-    // assertion in the full wasmJsBrowserTest run.
+    // assertion in the full //kmp:web_test_bundle run.
     @BeforeTest
     fun setUp() = runTest {
         CredentialStore.resetForTest()
