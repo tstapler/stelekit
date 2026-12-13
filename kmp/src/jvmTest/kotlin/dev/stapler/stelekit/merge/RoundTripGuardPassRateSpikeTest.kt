@@ -22,7 +22,7 @@ import kotlin.test.Test
  * Story 1.1.4 replaces this with the production guard.
  *
  * Inputs: env SPIKE_GRAPH_PATH (real graph, read-only) and/or SPIKE_SYNTHETIC=1
- * (SyntheticGraphGenerator.XLARGE, the config scripts/benchmark-local.sh uses; written to a temp dir).
+ * (SyntheticGraphGenerator.XLARGE, written to a temp dir).
  * Report is also written to kmp/build/spike-roundtrip-report.txt.
  */
 class RoundTripGuardPassRateSpikeTest {

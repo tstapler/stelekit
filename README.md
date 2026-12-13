@@ -109,12 +109,12 @@ If the app fails to start, try `APPIMAGE_EXTRACT_AND_RUN=1 ./SteleKit-*.AppImage
 ```bash
 git clone https://github.com/tstapler/stelekit
 cd stelekit
-./gradlew :kmp:runApp
+bazel run //kmp:desktop_app
 ```
 
 Point it at your existing Logseq graph directory. It reads the same markdown files.
 
-**Prerequisites:** JDK 17+. Android SDK required for Android builds. Xcode required for iOS (macOS only).
+**Prerequisites:** [Bazelisk](https://github.com/bazelbuild/bazelisk). Android SDK required for Android builds. Xcode required for iOS (macOS only).
 
 ---
 

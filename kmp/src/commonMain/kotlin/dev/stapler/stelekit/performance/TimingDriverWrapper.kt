@@ -117,7 +117,8 @@ class TimingDriverWrapper(
     }
 
     private fun parseSql(sql: String): Pair<String, String> {
-        val lower = sql.trimStart().lowercase()
+        // SQLDelight emits multi-line SQL ("...\nFROM blocks\nWHERE").
+        val lower = sql.trim().lowercase().replace(WHITESPACE, " ")
         val operation = when {
             lower.startsWith("select") -> "select"
             lower.startsWith("insert") -> "insert"
@@ -140,5 +141,9 @@ class TimingDriverWrapper(
         throw e
     } catch (_: Exception) {
         "unknown"
+    }
+
+    private companion object {
+        val WHITESPACE = Regex("\\s+")
     }
 }

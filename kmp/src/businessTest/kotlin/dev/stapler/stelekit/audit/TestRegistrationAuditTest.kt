@@ -2,7 +2,6 @@ package dev.stapler.stelekit.audit
 
 import dev.stapler.stelekit.docs.DocRepoLocator
 import dev.stapler.stelekit.wiring.WiringInputs
-import org.junit.Assume
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -31,7 +30,7 @@ class TestRegistrationAuditTest {
             .keys.filter { path -> !suite.contains(path.substringAfterLast('/').removeSuffix(".kt")) }
     }.sorted()
 
-    private fun stripComments(text: String) = text.replace(Regex("""(?s)/\*.*?\*/"""), "").replace(Regex("""//.*|#.*"""), "")
+    private fun stripComments(text: String) = text.replace(Regex("""(?s)/\*.*?\*/"""), "").replace(Regex("""//.*"""), "")
 
     /**
      * Files the suite names only in a comment (no `Name::class`) and whose target `BUILD.bazel` does not exclude by code line:
@@ -41,7 +40,8 @@ class TestRegistrationAuditTest {
     fun commentOnlyWithoutBuildExclusion(sources: Map<String, String>, builds: Map<String, String>): List<String> =
         builds.flatMap { (set, build) ->
             val suiteCode = stripComments(sources[suites.getValue(set)].orEmpty())
-            val buildCode = stripComments(build)
+            // Only `#` comments: a glob such as "**/*Screenshot*.kt" would read as a Kotlin block comment.
+            val buildCode = build.replace(Regex("""#.*"""), "")
             val moduleIndex = MODULE_INDEX[set]?.let { sources[it] }.orEmpty()
             sources.filter { (path, text) -> path.startsWith("$set/") && isSketchV2TestFile(path) && hasTests(text) && path != suites.getValue(set) }
                 .keys.filter { path ->
@@ -105,7 +105,7 @@ class TestRegistrationAuditTest {
             "jvmTest/dev/stapler/stelekit/sketch/v2/ExcludedTest.kt" to "@Test fun a() {}",
             "jvmTest/dev/stapler/stelekit/sketch/v2/LostTest.kt" to "@Test fun a() {}",
         )
-        val build = "# LostTest.kt only in a BUILD comment\nexclude = [\"**/ExcludedTest.kt\"]"
+        val build = "# LostTest.kt only in a BUILD comment\nsrcs = [\"**/*Shot*.kt\"]\nexclude = [\"**/ExcludedTest.kt\"]\nother = [\"**/*.kt\"]"
         assertEquals(
             listOf("jvmTest/dev/stapler/stelekit/sketch/v2/LostTest.kt"),
             commentOnlyWithoutBuildExclusion(planted, mapOf("jvmTest" to build)),
@@ -114,25 +114,26 @@ class TestRegistrationAuditTest {
 
     @Test
     fun testRegistrationAudit_should_PassAtHead_When_EveryCommentOnlySketchV2NameIsExcludedInItsBuildFile() {
-        Assume.assumeTrue("BUILD.bazel is not bundled into the Bazel resources; the check runs under Gradle", WiringInputs.mode == "gradle-disk")
-        val root = DocRepoLocator.repoRoot
-        val builds = mapOf(
-            "jvmTest" to root.resolve("kmp/src/jvmTest/kotlin/BUILD.bazel").readText(),
-            "androidUnitTest" to root.resolve("kmp/src/androidUnitTest/kotlin/BUILD.bazel").readText(),
-        )
+        val builds = listOf("jvmTest", "androidUnitTest").associateWith(::buildFile)
         val bad = commentOnlyWithoutBuildExclusion(WiringInputs.testSources, builds)
         assertTrue(bad.isEmpty(), "named only in a suite comment, so add a BUILD.bazel exclude (or register the class):\n  ${bad.joinToString("\n  ")}")
     }
 
     @Test
     fun testRegistrationAudit_should_PassAtHead_When_EverySketchV2CommonTestFileIsInTheBuildFile() {
-        Assume.assumeTrue("BUILD.bazel is not bundled into the Bazel resources; the check runs under Gradle", WiringInputs.mode == "gradle-disk")
-        val build = DocRepoLocator.repoRoot.resolve("kmp/src/commonTest/kotlin/BUILD.bazel").readText()
-        val moduleSuites = DocRepoLocator.repoRoot.resolve("kmp/modules").listFiles { f -> f.name.matches(Regex("""All\w+ModuleTests\.kt""")) }
-            .orEmpty().joinToString("\n") { it.readText() }
-        val missing = missingFromBuild(WiringInputs.testSources, build, moduleSuites)
+        val moduleSuites = if (WiringInputs.mode == "classpath") {
+            WiringInputs.dataFile("test-registration/module-suites.txt")
+        } else {
+            DocRepoLocator.repoRoot.resolve("kmp/modules").listFiles { f -> f.name.matches(Regex("""All\w+ModuleTests\.kt""")) }
+                .orEmpty().joinToString("\n") { it.readText() }
+        }
+        assertTrue("import dev.stapler.stelekit" in moduleSuites, "no module suite was bundled")
+        val missing = missingFromBuild(WiringInputs.testSources, buildFile("commonTest"), moduleSuites)
         assertTrue(missing.isEmpty(), "add to kmp/src/commonTest/kotlin/BUILD.bazel:\n  ${missing.joinToString("\n  ")}")
     }
+
+    /** `kmp/src/<set>/kotlin/BUILD.bazel`, bundled by `test_registration_inputs` in this source set's BUILD file. */
+    private fun buildFile(set: String) = WiringInputs.dataFile("test-registration/$set.bazel", "kmp/src/$set/kotlin/BUILD.bazel")
 
     private companion object {
         val SKETCH_V2 = Regex("""/sketch/v2/""")

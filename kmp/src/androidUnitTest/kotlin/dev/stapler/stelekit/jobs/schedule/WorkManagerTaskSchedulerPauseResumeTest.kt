@@ -5,6 +5,7 @@ package dev.stapler.stelekit.jobs.schedule
 
 import android.content.Context
 import androidx.work.Configuration
+import androidx.work.Constraints
 import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.ListenableWorker
 import androidx.work.OneTimeWorkRequestBuilder
@@ -19,6 +20,7 @@ import androidx.work.workDataOf
 import dev.stapler.stelekit.git.GitSyncWorker
 import dev.stapler.stelekit.git.GitSyncWorkerBinding
 import dev.stapler.stelekit.jobs.JobKind
+import dev.stapler.stelekit.platform.ml.ModelDownloadTask
 import kotlinx.coroutines.test.runTest
 import org.junit.Before
 import org.junit.Test
@@ -235,5 +237,50 @@ class WorkManagerTaskSchedulerPauseResumeTest {
         val live = assertNotNull(h.active(name1))
         assertEquals(originalDelay, live.initialDelayMillis)
         assertEquals(androidx.work.NetworkType.UNMETERED, live.constraints.requiredNetworkType)
+    }
+
+    @Test
+    fun pause_should_leaveAppWideModelDownloadEnqueued_When_ScopeIsAGraph() = runTest {
+        val name = enqueueModelDownload()
+        scheduler.pause(g1.scope)
+        assertEquals(WorkInfo.State.ENQUEUED, h.infos(name).single().state)
+    }
+
+    @Test
+    fun cancelAll_should_leaveAppWideModelDownloadEnqueued_When_ScopeIsAGraph() = runTest {
+        val name = enqueueModelDownload()
+        scheduler.cancelAll(g1.scope)
+        assertEquals(WorkInfo.State.ENQUEUED, h.infos(name).single().state)
+    }
+
+    @Test
+    fun cancelAll_should_cancelModelDownload_When_ScopeIsAppWide() = runTest {
+        val name = enqueueModelDownload()
+        scheduler.cancelAll(ModelDownloadTask.KEY.scope)
+        assertEquals(WorkInfo.State.CANCELLED, h.infos(name).single().state)
+    }
+
+    @Test
+    fun cancelAll_should_cancelUntaggedPreUpgradeDownload_When_ScopeIsAppWide() = runTest {
+        registerModelDownload()
+        val name = ModelDownloadTask.KEY.workName()
+        val untagged = OneTimeWorkRequestBuilder<GitSyncWorker>()
+            .setConstraints(Constraints.Builder().setRequiredNetworkType(androidx.work.NetworkType.CONNECTED).build())
+            .build()
+        h.wm.enqueueUniqueWork(name, androidx.work.ExistingWorkPolicy.KEEP, untagged).result.get()
+        scheduler.cancelAll(ModelDownloadTask.KEY.scope)
+        assertEquals(WorkInfo.State.CANCELLED, h.infos(name).single().state)
+    }
+
+    private fun registerModelDownload() =
+        registry.register(ModelDownloadTask.KIND, ModelDownloadTask.spec) { _, _ -> TaskRunResult.Success }
+
+    private suspend fun enqueueModelDownload(): String {
+        registerModelDownload()
+        // The default network constraint is unmet under the test driver, so the work stays queued.
+        scheduler.runOnce(ModelDownloadTask.KEY, ModelDownloadTask.spec.defaultConfig.constraints, OneShotConflict.Keep)
+        val name = ModelDownloadTask.KEY.workName()
+        assertEquals(WorkInfo.State.ENQUEUED, h.infos(name).single().state)
+        return name
     }
 }

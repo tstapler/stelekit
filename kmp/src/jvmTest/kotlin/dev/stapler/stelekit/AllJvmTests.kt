@@ -122,6 +122,7 @@ import dev.stapler.stelekit.merge.RoundTripGuardPassRateSpikeTest
 import dev.stapler.stelekit.merge.RoundTripGuardRealGraphTest
 import dev.stapler.stelekit.performance.InstrumentedPageRepositoryTest
 import dev.stapler.stelekit.platform.DesktopFileSystemTest
+import dev.stapler.stelekit.desktop.DesktopMainDispatcherTest
 import dev.stapler.stelekit.platform.sensor.DesktopFilePickerTest
 import dev.stapler.stelekit.service.AttachmentFileNamingTest
 import dev.stapler.stelekit.service.JvmMediaAttachmentServiceTest
@@ -342,6 +343,7 @@ import org.junit.runners.Suite
     RoundTripGuardRealGraphTest::class,
     InstrumentedPageRepositoryTest::class,
     DesktopFileSystemTest::class,
+    DesktopMainDispatcherTest::class,
     DesktopFilePickerTest::class,
     AttachmentFileNamingTest::class,
     JvmMediaAttachmentServiceTest::class,
@@ -433,10 +435,10 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.settings.ScheduledSyncRadioKeyboardTest::class,
     dev.stapler.stelekit.ui.state.BlockStateManagerEmissionTraceTest::class,
     dev.stapler.stelekit.ui.components.TableSheetRealFeedTest::class,
-    // Gradle-only sketch v2 classes (kmp/src/jvmTest/kotlin/BUILD.bazel excludes each: the commonTest fixtures they drive, or Compose
-    // Multiplatform's generated `Res`, are not on this target's classpath). They run under `./gradlew :kmp:jvmTest`; they are named here
-    // so TestRegistrationAuditTest can tell an exclusion from an unregistered class: ArchitectureScenarioTest, ToolsEndToEndTest,
-    // ParityV1SuiteTest, RenderedSliceScenarioTest, DeterminismSpikeJvmTest, LargeSceneDegradationTest, ComposeTextMetricsProviderTest, SketchExportRunnerPngTest
-    // and, for Task 6.2.1c, WiringV2DesktopEntryPointTest (it drives the commonTest V2EditorRig).
+    dev.stapler.stelekit.desktop.DesktopBundledResourcesTest::class,
+    // Run in AllJvmScenarioTests, which compiles the commonTest/businessTest fixtures they drive; named here for
+    // TestRegistrationAuditTest: ArchitectureScenarioTest, ToolsEndToEndTest, ParityV1SuiteTest, RenderedSliceScenarioTest,
+    // DeterminismSpikeJvmTest, LargeSceneDegradationTest, SketchExportRunnerPngTest, WiringV2DesktopEntryPointTest.
+    dev.stapler.stelekit.coroutines.SessionLifecycleContractTest::class,
 )
 class AllJvmTests

@@ -1,0 +1,107 @@
+{
+    "_comment": "Direct dependencies of the wasmJs target; the source of truth for wasmjs.lock.json. After editing, run scripts/ci/check-klib-lock.sh --write. List order sets the order the compiler sees the klibs. The sqldelight entries under api are the version the SQLDelight plugin uses. The first repository is a mirror: Central answers 429 to shared CI addresses.",
+    "repositories": [
+        "https://maven-central.storage-download.googleapis.com/maven2",
+        "https://maven.google.com",
+        "https://repo1.maven.org/maven2"
+    ],
+    "test_wasm": [
+        "org.jetbrains.kotlin:kotlin-test-wasm-js",
+        "io.ktor:ktor-client-mock:3.1.3"
+    ],
+    "api": [
+        "app.cash.sqldelight:runtime:2.3.2",
+        "app.cash.sqldelight:async-extensions:2.3.2",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.4.10"
+    ],
+    "wasm": [
+        "io.ktor:ktor-client-js:3.1.3"
+    ],
+    "common": [
+        "io.github.petertrr:kotlin-multiplatform-diff:1.3.0",
+        "io.arrow-kt:arrow-core:2.2.1.1",
+        "io.arrow-kt:arrow-optics:2.2.1.1",
+        "io.arrow-kt:arrow-fx-coroutines:2.2.1.1",
+        "io.arrow-kt:arrow-resilience:2.2.1.1",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2",
+        "org.jetbrains.kotlinx:kotlinx-datetime:0.7.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json:1.10.0",
+        "org.jetbrains:markdown:0.7.3",
+        "app.cash.sqldelight:coroutines-extensions:2.3.2",
+        "org.jetbrains.compose.runtime:runtime:1.10.3",
+        "org.jetbrains.compose.foundation:foundation:1.10.3",
+        "org.jetbrains.compose.material3:material3:1.9.0",
+        "org.jetbrains.compose.material:material-icons-extended:1.7.3",
+        "org.jetbrains.compose.components:components-resources:1.10.3",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.8.4",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.8.4",
+        "io.coil-kt.coil3:coil-compose:3.2.0",
+        "io.coil-kt.coil3:coil-network-ktor3:3.2.0",
+        "io.ktor:ktor-client-core:3.1.3",
+        "io.ktor:ktor-client-content-negotiation:3.1.3",
+        "io.ktor:ktor-serialization-kotlinx-json:3.1.3",
+        "com.fleeksoft.ksoup:ksoup:0.2.6",
+        "com.squareup.okio:okio:3.17.0"
+    ],
+    "common_test": [
+        "org.jetbrains.kotlin:kotlin-test",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test:1.10.2",
+        "com.squareup.okio:okio-fakefilesystem:3.17.0",
+        "io.kotest:kotest-assertions-core:6.2.4",
+        "io.kotest:kotest-property:6.2.4"
+    ],
+    "test_constraints": [
+        "org.jetbrains.kotlin:kotlin-test:2.4.10",
+        "org.jetbrains.kotlin:kotlin-test-wasm-js:2.4.10"
+    ],
+    "excludes": [
+        "org.jetbrains.kotlin:kotlin-stdlib-common",
+        "org.jetbrains.kotlin:kotlin-test-common",
+        "org.jetbrains.kotlin:kotlin-test-annotations-common"
+    ],
+    "npm": {
+        "@sqlite.org/sqlite-wasm": "3.46.1-build1",
+        "mermaid": "12.0.0"
+    },
+    "skiko_runtime": {
+        "version_of": "org.jetbrains.skiko:skiko-wasm-js",
+        "artifact": "org.jetbrains.skiko:skiko-js-wasm-runtime"
+    },
+    "differs_from_module_bazel": {
+        "io.ktor:ktor-serialization-kotlinx-json": {
+            "wasm": "3.1.3",
+            "module_bazel": ["3.1.3", "3.5.1"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        },
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose": {
+            "wasm": "2.8.4",
+            "module_bazel": ["2.9.6"],
+            "reason": "MODULE.bazel pins the 2.9.6 that Compose needs on the JVM; the web compiles against 2.8.4 and links the 2.9.6 Compose pulls in."
+        },
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose": {
+            "wasm": "2.8.4",
+            "module_bazel": ["2.9.6"],
+            "reason": "MODULE.bazel pins 2.9.6 for the JVM; nothing raises it on wasmJs."
+        },
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core": {
+            "wasm": "1.10.2",
+            "module_bazel": ["1.10.2", "1.11.0"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        },
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test": {
+            "wasm": "1.10.2",
+            "module_bazel": ["1.10.2", "1.11.0"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        },
+        "org.jetbrains.kotlinx:kotlinx-datetime": {
+            "wasm": "0.7.1",
+            "module_bazel": ["0.7.1", "0.7.1-0.6.x-compat"],
+            "reason": "Android needs the compat build for Kable."
+        },
+        "org.jetbrains.kotlinx:kotlinx-serialization-json": {
+            "wasm": "1.10.0",
+            "module_bazel": ["1.10.0", "1.11.0"],
+            "reason": "The desktop hub pins what the desktop runtime resolves to."
+        }
+    }
+}

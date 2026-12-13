@@ -97,7 +97,7 @@ Package = first path segment under `dev.stapler.stelekit`. Sorted by JVM line co
 
 ## Task 0.1c: timed Tier-1 PIT run
 
-Command (`scripts/ci/pit-tier1.sh`): `./gradlew --no-daemon :kmp:mutationTest -Pmutate.classes=dev.stapler.stelekit.db.*,dev.stapler.stelekit.repository.* -Pmutate.tests=dev.stapler.stelekit.db.*,dev.stapler.stelekit.repository.* -Pmutate.threshold=0 -Pmutate.timeoutMinutes=80`
+Command (`scripts/ci/pit-tier1.sh`; the script and the Gradle `mutationTest` task have since been removed): `./gradlew --no-daemon :kmp:mutationTest -Pmutate.classes=dev.stapler.stelekit.db.*,dev.stapler.stelekit.repository.* -Pmutate.tests=dev.stapler.stelekit.db.*,dev.stapler.stelekit.repository.* -Pmutate.threshold=0 -Pmutate.timeoutMinutes=80`
 
 Result: PIT created 1,230 mutation test units for `db/` + `repository/` and was **stopped by the Gradle task timeout at 1 h 20 m** (4808 s wall-clock, exit code 1). It wrote an empty `mutations.xml`, so there is **no survivor count** for Tier 1; recording one would be an estimate. PIT also logged repeated `Minion exited abnormally due to TIMED_OUT` warnings (and a BlockHound agent warning) during the run.
 

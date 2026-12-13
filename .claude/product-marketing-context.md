@@ -178,7 +178,7 @@ Opening their existing Logseq graph in Stelekit on Android and having it load in
 2. **Native on every platform.** One Kotlin codebase. Desktop, Android, iOS, Web — not Electron wrapped in apology.
 3. **Built to compound.** Journals, backlinks, tags, full-text search, zettelkasten patterns — with LLM curation, smarter renaming, and knowledge maintenance on the roadmap.
 
-**CTA:** Open your graph → `./gradlew :kmp:runApp`
+**CTA:** Open your graph → `bazel run //kmp:desktop_app`
 
 ---
 

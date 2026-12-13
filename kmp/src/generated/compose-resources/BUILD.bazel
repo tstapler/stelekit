@@ -1,12 +1,28 @@
-"""Checked-in Compose resource accessors (the `Res` class), which only the Compose Gradle plugin can generate.
+"""Checked-in Compose resource accessors (the `Res` class).
 
-Regenerate with scripts/ci/sync-compose-resources.sh after changing kmp/src/commonMain/composeResources.
+Regenerate with scripts/ci/check-generated-sources.sh after changing kmp/src/commonMain/composeResources.
 """
 
 filegroup(
     name = "common_srcs",
     srcs = glob(["commonMain/**/*.kt"], allow_empty = False),
     visibility = ["//kmp:__pkg__"],
+)
+
+# The `Res` class and font accessors for the Bazel JVM and Android builds. The resource collectors are left out: nothing
+# enumerates resources, and compiling their `expect` would need a generated JVM actual.
+filegroup(
+    name = "font_srcs",
+    srcs = glob(
+        [
+            "commonMain/commonResClass/**/*.kt",
+            "commonMain/commonMainResourceAccessors/**/*.kt",
+        ],
+        allow_empty = False,
+    ),
+    visibility = [
+        "//kmp:__subpackages__",
+    ],
 )
 
 filegroup(

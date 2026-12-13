@@ -28,7 +28,7 @@ jobs:
     outputs:
       code: ${{ steps.paths.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # merge-base diff against the PR base
       - id: paths
@@ -43,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # private-string/reachability diff the PR base; sketch baseline needs its recorded SHA
 
@@ -96,7 +96,7 @@ jobs:
       # shrink" for a removed one (ADR-002 layer 2). --allowlist ties it to wiring-allowlist.txt.
       - name: Reachability and CI-script Python tests
         if: ${{ !cancelled() }}
-        run: python3 -m unittest scripts/ci/reachability_scan_test.py scripts/ci/coverage_baseline_workflow_test.py scripts/ci/coverage-map_test.py scripts/ci/changed_paths_test.py scripts/ci/release_proof_test.py -v
+        run: python3 -m unittest scripts/ci/reachability_scan_test.py scripts/ci/coverage_baseline_workflow_test.py scripts/ci/coverage-map_test.py scripts/ci/changed_paths_test.py scripts/ci/release_proof_test.py scripts/ci/bazel_diff_coverage_test.py third_party/kmp_klibs/resolve_lock_test.py -v
 
       - name: Previous wiring allowlist (pull requests only)
         if: ${{ !cancelled() && github.event_name == 'pull_request' }}
@@ -153,247 +153,67 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  # ── Gradle Android release path ───────────────────────────────────────────
-  # release.yml still ships the APK from Gradle; Bazel builds and tests the app (bazel-ci.yml) but
-  # cannot catch a break in androidApp/build.gradle.kts. Delete when the release APK is built by Bazel.
-  android:
-    name: Android (Gradle build)
-    needs: changes
-    if: needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          gradle-home-cache-excludes: caches/kotlin-build-*
-
-      - name: Build debug APK
-        run: ./gradlew :androidApp:assembleDebug --no-daemon --build-cache
-
-  # ── SQLDelight generated sources staleness check ─────────────────────────
+  # ── Checked-in generated sources staleness check ─────────────────────────
+  # The Bazel builds compile committed copies: generated code and the wasm library lock.
   sqldelight-sync:
     name: Generated sources
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 30
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false  # bazel-ci.yml's main runs fill the shared caches
 
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      # SQLDelight, the wasm library lock, Compose resource accessors and DemoFileSystem.kt: the Bazel
-      # builds compile the committed copies.
       - name: Check committed generated sources
-        run: scripts/ci/check-generated-sources.sh --no-daemon --build-cache
+        run: scripts/ci/check-generated-sources.sh
 
-  # Detekt runs in bazel-ci.yml (job bazel-detekt).
+      - name: Check the wasm library lock
+        if: ${{ !cancelled() }}
+        run: scripts/ci/check-klib-lock.sh
+
+  # Detekt, diff coverage, and the Android build, unit and emulator tests run in bazel-ci.yml.
 
   # Story 6.2.2: the sketch engine's JVM performance budgets. No draft-PR `if:` here, so it also runs on push to
-  # main (BUG-002 only affects benchmark.yml and android-benchmark.yml).
+  # main (BUG-002 only affects benchmark.yml and android-benchmark.yml). A breach fails the test, so the job.
   sketch-engine-budgets:
     name: Sketch engine budgets
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          java-version: '21'
-          distribution: 'temurin'
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      # A breach of benchmarks/budgets/sketch-engine-budgets.json fails the test, so it fails the job.
+      # Wall-clock gate: --cache_test_results=no so a cached pass is never reported as a measurement.
       - name: Run SketchEngineBenchmark
-        run: ./gradlew :kmp:jvmTest --tests "dev.stapler.stelekit.sketch.v2.SketchEngineBenchmark" --no-daemon --build-cache -i
-
-  # ── Change-scoped quality gate: incremental coverage + mutation ──────────
-  # Runs only the tests tied to the PR's changed files (see kmp/build.gradle.kts) under JaCoCo:
-  # the Bazel suite has no coverage, and full Gradle jvmTest hangs on 2-core runners.
-  diff-coverage:
-    name: Incremental coverage + mutation (changed files)
-    needs: changes
-    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      checks: write
-      contents: read
-      pull-requests: write  # benchdiff's sticky memory comment
-
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0  # merge-base against the PR base branch
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - id: mem
-        uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-        with:
-          kotlin-gc-log: 'true'
-          heap-dump-on-oom: 'true'
-
-      - uses: tstapler/gha-actions/mem-sampler@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-
-      - name: Install Xvfb (selected tests may include Compose Desktop UI tests)
-        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends xvfb
-
-      - name: Install uv (the diffCoverage task runs diff-cover through uvx)
         run: |
-          pipx install uv==0.8.0
-          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
-
-      - name: Fetch PR base branch
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        run: git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
-
-      - name: Incremental coverage gate (jvmTest + testDebugUnitTest)
-        # Completed runs in the last 8 days took 0.8-15.2 min; two hung here until the 60-min job
-        # timeout. This fails such a hang 35 min sooner.
-        timeout-minutes: 25
-        env:
-          BASE_REF: ${{ github.base_ref }}
-        # The wrapper logs whole-machine and per-process memory (with each JVM's -Xmx) to the job log.
-        run: >
-          xvfb-run --auto-servernum
-          mem-sampler --out ci-mem-head/metrics.json --label diff-coverage --
-          ./gradlew --no-daemon --build-cache :kmp:diffCoverage
-          -PdiffCoverage.selectTests "-PdiffCoverage.base=origin/$BASE_REF"
-
-      - name: Report CI memory on the PR
-        if: always()
-        uses: tstapler/gha-actions/mem-sampler/report@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-        with:
-          metrics: ci-mem-head/metrics.json
-          baseline-cache: 'false'  # this job is PR-only, so there is no main run to diff against
-          title: CI memory (Gradle diff-coverage job, 16 GB runner)
-          tag: ci-memory-diff-coverage
-
-      - name: Upload JVM diagnostics (hs_err, heap dumps, GC logs, Gradle reports)
-        if: always()
-        uses: tstapler/gha-actions/jvm-diagnostics-upload@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-        with:
-          name: diff-coverage-jvm-diagnostics
-          extra-paths: ${{ steps.mem.outputs.diagnostics-dir }}
-          retention-days: '7'
-
-      - name: Effective Gradle/Kotlin daemon flags
-        if: always()
-        uses: tstapler/gha-actions/gradle-ci-memory/effective-flags@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      # Report-only: PIT scores whole classes, so a one-line change to a large class is judged on
-      # mutants it never touched, and a diff touching GraphLoader/GitSyncService re-runs their large
-      # DB-backed suites per mutant (#417: 249 units did not finish in 40 minutes). A timeout here
-      # must not fail the PR; `./gradlew :kmp:mutationTest` enforces the default 80 locally.
-      - name: Mutation score (report-only)
-        continue-on-error: true
-        timeout-minutes: 30
-        run: >
-          ./gradlew --no-daemon --build-cache :kmp:mutationTest
-          -Pmutate.threshold=0 -Pmutate.maxMutationsPerClass=50 -Pmutate.timeoutMinutes=25
-
-      - name: Post diff-coverage summary
-        if: always()
-        run: |
-          f=kmp/build/reports/diff-coverage/diff-coverage.md
-          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: diff-coverage-reports
-          path: |
-            kmp/build/reports/jacoco/
-            kmp/build/reports/diff-coverage/
-            kmp/build/reports/pitest/
-            kmp/build/test-results/jvmTest/
-          retention-days: 7
-
-  # ── Android emulator smoke tests ─────────────────────────────────────────
-  android-smoke:
-    name: Android Smoke Tests (Emulator)
-    runs-on: ubuntu-latest
-    needs: [changes, android]
-    if: needs.changes.outputs.code == 'true'
-
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-java@v4
-        with:
-          java-version: '21'
-          distribution: 'temurin'
-
-      - name: Enable KVM for hardware acceleration
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules
-          sudo udevadm trigger --name-match=kvm
-
-      - uses: tstapler/gha-actions/gradle-ci-memory@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
-
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
-          gradle-home-cache-excludes: caches/kotlin-build-*
-
-      - name: Run smoke tests on emulator
-        uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: 29
-          target: default
-          arch: x86_64
-          force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
-          disable-animations: true
-          script: ./gradlew :androidApp:connectedDebugAndroidTest --no-daemon --build-cache
-
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: smoke-test-results
-          path: androidApp/build/reports/androidTests/connected/
-          retention-days: 14
-
-      - name: Publish smoke test report
-        uses: mikepenz/action-junit-report@v4
-        if: always()
-        with:
-          report_paths: 'androidApp/build/outputs/androidTest-results/connected/**/*.xml'
-          fail_on_failure: true
-          check_name: Android Smoke Test Results
+          set -o pipefail
+          bazel test //kmp/src/jvmTest/kotlin:sketch_engine_budgets --config=remote-cache \
+            --cache_test_results=no --test_output=all 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/sketch-budgets.log"
+          # Not anchored: JUnit's progress dots can prefix a line.
+          for k in frame_ms_500_elements solve_ms_100_constraints hit_test_candidates_5000 import_ms_5000_elements \
+                   draw_list_build_ms_5000 native_decode_ms_5000 encode_ms_5000 save_bytes_5000; do
+            grep -qF "SKETCH-BENCH {\"key\":\"sketch.$k\"" "$RUNNER_TEMP/sketch-budgets.log" \
+              || { echo "::error::no SKETCH-BENCH line for sketch.$k"; exit 1; }
+          done

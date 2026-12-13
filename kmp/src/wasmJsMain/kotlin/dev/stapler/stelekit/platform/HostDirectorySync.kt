@@ -35,9 +35,14 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlin.js.toJsString
+import kotlin.js.JsString
+import kotlin.js.Promise
 import kotlin.time.Clock
 
 /** Mirrors [PlatformFileSystem]'s `homeDir` constant — duplicated (not shared) deliberately, per
@@ -180,6 +185,9 @@ internal class HostDirectorySync(
      * discarded graph's directory all the same).
      */
     override fun close() {
+        reconnectGeneration++
+        reconnectHandle = null
+        reconnectGraphId = null
         stopHostDirectoryPolling()
         hostChangeObserver?.let { disconnectObserver(it) }
         hostChangeObserver = null
@@ -202,6 +210,9 @@ internal class HostDirectorySync(
     // this module.
     internal var hostDirHandle: JsAny? = null
     internal var hostGraphOpfsPath: String? = null
+    private var reconnectHandle: Pair<JsAny, String>? = null
+    private var reconnectGraphId: String? = null
+    private var reconnectGeneration = 0
 
     // ── Epic 2.2 (Task 2.2.1b): current HostAccessState, observed by commonMain UI ────────────
     /**
@@ -793,6 +804,9 @@ internal class HostDirectorySync(
         hostDirHandle = dirHandle
         hostGraphOpfsPath = opfsPath
         val dirName = opfsPath.substringAfterLast("/")
+        reconnectGeneration++
+        reconnectHandle = dirHandle to opfsPath
+        reconnectGraphId = dirName
         persistHostHandle(dirName, dirName, dirHandle)
         scope.launch {
             val granted = requestStoragePersistence()
@@ -902,6 +916,9 @@ internal class HostDirectorySync(
             runHostReconciliation(dirHandle, existingOpfsPath)
             hostDirHandle = dirHandle
             hostGraphOpfsPath = existingOpfsPath
+            reconnectGeneration++
+            reconnectHandle = dirHandle to existingOpfsPath
+            reconnectGraphId = graphId.value
             val dirName = existingOpfsPath.substringAfterLast("/")
             persistHostHandle(graphId.value, dirName, dirHandle)
             scope.launch {
@@ -952,6 +969,9 @@ internal class HostDirectorySync(
      * detached even if the browser's IndexedDB write momentarily fails.
      */
     suspend fun unlinkHostDirectory(): Either<DomainError.StorageError, Unit> {
+        reconnectGeneration++
+        reconnectHandle = null
+        reconnectGraphId = null
         stopHostDirectoryPolling()
         hostChangeObserver?.let { disconnectObserver(it) }
         hostChangeObserver = null
@@ -1008,16 +1028,31 @@ internal class HostDirectorySync(
     suspend fun reconnectHostDirectory(
         graphId: String,
         reportStage: (HostReconnectStage) -> Unit = {},
+        permissionTimeoutMs: Long = 3_000,
     ): HostAccessState {
+        val generation = ++reconnectGeneration
+        reconnectHandle = null
+        reconnectGraphId = null
+        hostDirHandle = null
+        hostGraphOpfsPath = null
         reportStage(HostReconnectStage.SavedHandleLookup)
         val found = lookupPersistedHandle(graphId)
+        currentCoroutineContext().ensureActive()
+        if (generation != reconnectGeneration) return hostAccessStateFlow.value
         if (found == null) {
+            reconnectHandle = null
+            reconnectGraphId = null
             setHostAccessState(HostAccessState.NotApplicable)
             return HostAccessState.NotApplicable
         }
         val (handle, opfsPath) = found
+        reconnectHandle = found
+        reconnectGraphId = graphId
         reportStage(HostReconnectStage.FolderPermissionCheck)
-        val permission = queryHandlePermission(handle)
+        // A restored native handle's queryPermission promise can remain pending indefinitely.
+        val permission = permissionProbe(handle, permissionTimeoutMs)
+        currentCoroutineContext().ensureActive()
+        if (generation != reconnectGeneration) return hostAccessStateFlow.value
         val result = if (permission == "granted") {
             hostDirHandle = handle
             hostGraphOpfsPath = opfsPath
@@ -1087,6 +1122,57 @@ internal class HostDirectorySync(
      *   [requestHandlePermission] itself already normalizes to `"denied"`): resolves to
      *   [HostAccessState.Denied] — **no retry loop**; the user must click again to re-attempt.
      */
+    internal var permissionProbe: suspend (JsAny, Long) -> String = { handle, timeoutMs ->
+        // Native promises settle on the browser event loop, not a caller's virtual test clock.
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(timeoutMs) { queryHandlePermission(handle) } ?: "prompt"
+        }
+    }
+
+    internal var recoveryPermissionAwait: suspend (Promise<JsString>, Long) -> String = { permission, timeoutMs ->
+        withContext(Dispatchers.Default) {
+            withTimeoutOrNull(timeoutMs) { jsAnyToUtf8String(permission.await<JsString>()) } ?: "prompt"
+        }
+    }
+
+    internal class HostAccessRequest internal constructor(
+        internal val owner: HostDirectorySync,
+        internal val handle: JsAny,
+        internal val path: String,
+        internal val generation: Int,
+        internal val permission: Promise<JsString>,
+    )
+
+    internal fun beginHostDirectoryAccessRequest(expectedGraphId: String? = reconnectGraphId): HostAccessRequest? {
+        if (expectedGraphId == null || expectedGraphId != reconnectGraphId) return null
+        val (handle, path) = reconnectHandle ?: return null
+        val generation = ++reconnectGeneration
+        // Invoke the browser API in the click stack, before any coroutine or IndexedDB await.
+        return HostAccessRequest(this, handle, path, generation, beginHandlePermissionRequest(handle))
+    }
+
+    internal suspend fun completeHostDirectoryAccessRequest(request: HostAccessRequest): HostAccessState {
+        if (request.owner !== this || request.generation != reconnectGeneration) return HostAccessState.PromptNeeded
+        val result = recoveryPermissionAwait(request.permission, 30_000)
+        currentCoroutineContext().ensureActive()
+        if (request.owner !== this || request.generation != reconnectGeneration) return HostAccessState.PromptNeeded
+        reconnectGeneration++
+        if (result != "granted") {
+            val state = mapPermissionResultToAccessState(result)
+            setHostAccessState(state)
+            return state
+        }
+        val handle = request.handle
+        val path = request.path
+        hostDirHandle = handle
+        hostGraphOpfsPath = path
+        setHostAccessState(HostAccessState.Granted)
+        scope.launch { runHostReconciliation(handle, path) }
+        startHostDirectoryPolling()
+        scope.launch { startHostChangeObserver(handle) }
+        return HostAccessState.Granted
+    }
+
     suspend fun requestHostDirectoryAccess(graphId: String): HostAccessState {
         val found = try {
             lookupPersistedHandle(graphId)

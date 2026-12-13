@@ -56,6 +56,7 @@ private fun markBootStage(stage: String): Unit = js(
     """
 )
 
+private fun showReconnectUnavailable(): Unit = js("window.alert('The saved folder for this graph is not ready. Reload to restore its saved link, then retry Reconnect folder. Your saved data is unchanged; no other folder was selected.')")
 private fun markSteleKitReady(): Unit = js("window.__stelekit_ready = true")
 private fun markGraphDialogCapable(capable: Boolean): Unit = js("window.__stelekit_native_graph_picker = capable")
 private fun markDriverBackend(backend: String): Unit = js("window.__stelekit_driver_backend = backend")
@@ -272,14 +273,16 @@ fun main() {
         // preload → driver → ..." step ordering. A no-op (resolves to NotApplicable) for the vast
         // majority of users who have never connected a host directory.
         markBootStage("host-reconnecting")
-        // An unreadable link or a timeout boots the graph with a "Reconnect folder" prompt; the saved link stays.
         val hostAccessState = reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)
+        if (hostAccessState == HostAccessState.PromptNeeded || hostAccessState == HostAccessState.Denied) {
+            awaitLinkedFolderRecovery(opfsFileSystem.hostDirectorySync)
+        }
         markBootStage("host-reconnected")
         // Diagnostic: opfsGraphPath printed alongside hostGraphOpfsPath (logged by
         // HostDirectorySync.setHostAccessState) so a persisted-envelope mismatch between the two is
         // directly visible in the console instead of only inferred from a later silent-defer warning.
         println(
-            "[SteleKit] reconnectHostDirectory('$graphId'): $hostAccessState " +
+            "[SteleKit] reconnectHostDirectory('$graphId'): ${opfsFileSystem.hostDirectorySync.hostAccessStateFlow.value} " +
                 "(opfsGraphPath=$opfsGraphPath, hostGraphOpfsPath=${opfsFileSystem.hostDirectorySync.hostGraphOpfsPath})",
         )
 
@@ -398,8 +401,12 @@ fun main() {
                         // to a different graph since page load, and these callbacks must act on whichever
                         // graph the user is actually looking at when they click.
                         onReconnectHostDirectory = {
-                            scope.launch {
-                                opfsFileSystem.hostDirectorySync.requestHostDirectoryAccess(opfsFileSystem.currentGraphId())
+                            val sync = opfsFileSystem.hostDirectorySync
+                            val request = sync.beginHostDirectoryAccessRequest(opfsFileSystem.currentGraphId())
+                            if (request == null) {
+                                showReconnectUnavailable()
+                            } else {
+                                scope.launch { sync.completeHostDirectoryAccessRequest(request) }
                             }
                         },
                         // Task 3.1.1c: "Enable live folder sync" — wired the same way the badge's flows

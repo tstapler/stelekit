@@ -10,7 +10,7 @@ import kotlin.test.Test
  * Prints a "Spotify Wrapped"-style summary of a Logseq/Stelekit library.
  *
  * Usage:
- *   ./gradlew :kmp:graphStats -PgraphPath=/path/to/your/logseq
+ *   bazel run //kmp:graph_stats -- /abs/path/to/your/logseq
  *
  * Outputs:
  *   - Volume: pages, journals, blocks, links
@@ -18,13 +18,20 @@ import kotlin.test.Test
  *   - Journal activity by year (bar chart)
  *   - Benchmark targets calibrated to 2× this library
  */
+/** `bazel run //kmp:graph_stats` entry point. */
+fun main(args: Array<String>) {
+    require(args.size == 1) { "usage: bazel run //kmp:graph_stats -- /abs/path/to/graph" }
+    System.setProperty("STELEKIT_GRAPH_PATH", args[0])
+    LibraryWrappedTest().`library wrapped`()
+}
+
 class LibraryWrappedTest {
 
     @Test
     fun `library wrapped`() {
         val graphPath = System.getProperty("STELEKIT_GRAPH_PATH")
         if (graphPath.isNullOrBlank()) {
-            println("[library-wrapped] SKIPPED — run with: ./gradlew :kmp:graphStats -PgraphPath=/your/logseq")
+            println("[library-wrapped] SKIPPED — run with: bazel run //kmp:graph_stats -- /abs/path/to/your/logseq")
             return
         }
         val dir = File(graphPath)

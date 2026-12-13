@@ -27,6 +27,8 @@ kt_kotlinc_options(
 # in one kt_android_library. Same requirements as JVM but Android-targeted.
 kt_kotlinc_options(
     name = "kmp_android_kotlinc_opts",
+    # Without it the rules_kotlin default is 1.8, which cannot inline Coil's Android (JVM 11) code.
+    jvm_target = "11",
     x_multi_platform = True,
     x_optin = ["kotlin.time.ExperimentalTime", "kotlinx.coroutines.ExperimentalCoroutinesApi"],
     visibility = ["//visibility:public"],
@@ -40,6 +42,11 @@ define_kt_toolchain(
     language_version = "2.1",
 )
 
+_COMPOSE_OPTIONS = {
+    "suppressKotlinVersionCompatibilityCheck": "2.4.10",
+    "sourceInformation": "true",
+}
+
 # ── Compose compiler plugin ────────────────────────────────────────────────────
 # Uses the embeddable compiler plugin jar from Maven.
 # suppressKotlinVersionCompatibilityCheck is required because the Compose
@@ -50,9 +57,20 @@ kt_compiler_plugin(
     id = "androidx.compose.compiler.plugins.kotlin",
     target_embedded_compiler = True,
     visibility = ["//visibility:public"],
-    options = {
-        "suppressKotlinVersionCompatibilityCheck": "2.4.10",
-        "sourceInformation": "true",
+    options = _COMPOSE_OPTIONS,
+    deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
+)
+
+# Only for //kmp:recomposition_report, which is one compile: every module of the split shares one Kotlin module
+# name, so per-module reports would overwrite each other.
+kt_compiler_plugin(
+    name = "compose_compiler_report_plugin",
+    id = "androidx.compose.compiler.plugins.kotlin",
+    target_embedded_compiler = True,
+    visibility = ["//kmp:__pkg__"],
+    options = _COMPOSE_OPTIONS | {
+        "metricsDestination": "/tmp/stelekit-recomposition",
+        "reportsDestination": "/tmp/stelekit-recomposition",
     },
     deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
 )
@@ -76,6 +94,9 @@ kt_compiler_plugin(
 # Registered before the rules_android default so it wins toolchain resolution.
 android_toolchain(
     name = "stelekit_android_toolchain_impl",
+    # rules_android ships both as stubs that fail; they build the APK's startup profile.
+    merge_baseline_profiles_tool = "//third_party/android_baseline:merge",
+    profgen = "//third_party/android_baseline:profgen",
     unzip_tool = "@unzip_src//:unzip",
     visibility = ["//visibility:public"],
 )
@@ -141,18 +162,3 @@ toolchain(
 )
 
 exports_files(["version.txt"], visibility = ["//kmp:__pkg__", "//androidApp:__pkg__"])
-
-# Gradle inputs of //kmp:web_dist_gradle.
-filegroup(
-    name = "web_build_files",
-    srcs = [
-        "build.gradle.kts",
-        "gradle.properties",
-        "gradle/wrapper/gradle-wrapper.jar",
-        "gradle/wrapper/gradle-wrapper.properties",
-        "gradlew",
-        "settings.gradle.kts",
-        "version.txt",
-    ],
-    visibility = ["//kmp:__pkg__"],
-)

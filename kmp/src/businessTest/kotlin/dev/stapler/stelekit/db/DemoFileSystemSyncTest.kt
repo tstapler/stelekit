@@ -12,11 +12,9 @@ import kotlin.test.fail
 
 /**
  * Asserts that every .md file in demo-graph/pages/ appears as a key in the
- * generated DemoFileSystem.kt. Catches silent omissions in the Gradle generation
- * task (wrong path separator, missing file, etc.).
+ * generated DemoFileSystem.kt. Catches silent omissions in //tools/codegen
+ * (wrong path separator, missing file, etc.).
  *
- * Requires :kmp:generateDemoFileSystem to have run before this test executes.
- * The jvmTest task is wired to dependsOn(generateDemoFileSystem) in build.gradle.kts.
  * Under Bazel, DemoFileSystem.kt is bundled as a classpath resource via the BUILD.
  */
 class DemoFileSystemSyncTest {
@@ -70,7 +68,7 @@ class DemoFileSystemSyncTest {
                     dir = dir.parentFile
                 }
                 fail(
-                    "Generated DemoFileSystem.kt not found — run :kmp:generateDemoFileSystem first.\n" +
+                    "Generated DemoFileSystem.kt not found — run scripts/ci/check-generated-sources.sh.\n" +
                     "Search started from: $dir"
                 )
             }
@@ -89,7 +87,7 @@ class DemoFileSystemSyncTest {
             missing.isEmpty(),
             "These demo-graph pages are missing from the generated DemoFileSystem.kt:\n" +
             missing.joinToString("\n") { "  pages/$it" } +
-            "\nRun :kmp:generateDemoFileSystem to regenerate."
+            "\nRun scripts/ci/check-generated-sources.sh to regenerate."
         )
     }
 }

@@ -155,7 +155,7 @@ internal fun ScreenRouter(
             repos.libraryRepository,
             platformSettings,
             fileExists = fileSystem?.let { fs -> { path: String -> fs.fileExists(path) } },
-            deleteAsset = libraryAssetDeleter(repos.assetRepository, repos.writeActor),
+            deleteAsset = libraryAssetDeleter(repos.assetRepository, repos.writeActor, fileSystem, appState.currentGraphPath),
             indexProgress = assetPlugins?.indexing?.progress,
         )
     }
@@ -383,7 +383,10 @@ internal fun ScreenRouter(
                     onboarding = libraryOnboarding,
                     onOpenAnnotationEditor = { uuid -> viewModel.navigateToAnnotationEditor(uuid) },
                     onOpenAsset = { uuid -> viewModel.navigateTo(Screen.AssetDetail(dev.stapler.stelekit.asset.AssetUuid(uuid))) },
-                    onLibraryOpen = { viewModel.onLibraryOpened() },
+                    onLibraryOpen = {
+                        viewModel.onLibraryOpened()
+                        assetPlugins?.indexing?.rescan()
+                    },
                     onDismissTip = { viewModel.dismissLibraryTip() },
                     onDismissNotice = { viewModel.dismissUpgradeNotice() },
                     onAddPhoto = onImportImage,

@@ -140,6 +140,7 @@ dependencies {
     implementation("androidx.car.app:app:1.7.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation(kotlin("test-junit")) // the tests are shared with Bazel and use kotlin.test
     testImplementation("androidx.car.app:app-testing:1.7.0")
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("androidx.test.ext:junit:1.2.1")

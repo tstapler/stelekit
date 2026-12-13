@@ -3,6 +3,7 @@
 package dev.stapler.stelekit.asset
 
 import dev.stapler.stelekit.asset.pipeline.AssetBuildFlags
+import dev.stapler.stelekit.asset.pipeline.PipelineRunMarker
 import dev.stapler.stelekit.db.sidecar.FakeFileSystem
 import dev.stapler.stelekit.model.EffectiveNotesPath
 import dev.stapler.stelekit.platform.Settings
@@ -18,6 +19,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -58,6 +60,23 @@ class AssetIndexingControllerTest {
         assertFalse(AssetBuildFlags.PIPELINE_TOGGLE_VISIBLE)
         AssetBuildFlags.internalBuild = true
         assertTrue(AssetBuildFlags.PIPELINE_TOGGLE_VISIBLE, "debug/internal builds show it")
+    }
+
+    @Test
+    fun aGraphWithoutAnAssetsFolder_doesNotCountAsAnUncleanExit() = runBlocking {
+        val settings = FakeSettings()
+        val c = AssetIndexingController(
+            settings, AssetIndexService(spy), toggleVisibleProvider = { false },
+            runMarker = PipelineRunMarker(settings, "launch-1"),
+        )
+        c.onGraphReady(notes, null, FakeFileSystem())
+        withTimeout(10_000) { while (settings.getString(PipelineRunMarker.MARKER_KEY, "") != "") yield() }
+
+        // The next launch finds no marker left by "launch-1"; with the limit at 2, three such launches would trip the breaker.
+        val next = PipelineRunMarker(settings, "launch-2")
+        next.evaluateAtLaunch()
+        assertEquals(0, next.uncleanExits)
+        assertFalse(next.tripped)
     }
 
     @Test

@@ -19,6 +19,8 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.test.Test
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -164,6 +166,29 @@ private fun flushPromiseJobs(): kotlin.js.Promise<JsAny?> = js("Promise.resolve(
  * `idbGetHandle`/`idbPutHandle`/`persistHostHandle` round-trip coverage itself lives in
  * `HostDirectorySyncHandleRetentionTest.kt`/`HostDirectoryInteropTest.kt`.
  */
+private fun stubSessionResumePicker(handle: JsAny): JsAny? = js("""(() => {
+    const previous = window.showDirectoryPicker;
+    window.showDirectoryPicker = () => Promise.resolve(handle);
+    return previous || null;
+})()""")
+private fun restoreSessionResumePicker(previous: JsAny?): Unit = js("window.showDirectoryPicker = previous")
+
+private fun pendingRecoveryHandle(): JsAny = js("""(() => {
+    globalThis.__stelekitRecoveryResolve = null;
+    return {queryPermission: () => Promise.resolve('prompt'),
+        requestPermission: () => new Promise(resolve => { globalThis.__stelekitRecoveryResolve = resolve; }),
+        values: async function*(){}, entries: async function*(){}};
+})()""")
+private fun deniedRecoveryHandle(): JsAny = js("""(() => {
+    globalThis.__stelekitRecoveryRequested = false;
+    return {queryPermission: () => Promise.resolve('prompt'), requestPermission: () => {
+        globalThis.__stelekitRecoveryRequested = true; return Promise.resolve('denied');
+    }};
+})()""")
+private fun recoveryRequestInvoked(): Boolean = js("globalThis.__stelekitRecoveryRequested === true")
+private fun resolveRecoveryDenied(): Unit = js("globalThis.__stelekitRecoveryResolve('denied')")
+private fun resolveRecoveryGranted(): Unit = js("globalThis.__stelekitRecoveryResolve('granted')")
+
 class HostDirectorySyncSessionResumeTest {
 
     @Test
@@ -183,16 +208,29 @@ class HostDirectorySyncSessionResumeTest {
         assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
     }
 
+    private fun useVirtualPermissionTimeouts(sync: HostDirectorySync) {
+        sync.permissionProbe = { handle, timeoutMs ->
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { queryHandlePermission(handle) } ?: "prompt"
+        }
+        sync.recoveryPermissionAwait = { permission, timeoutMs ->
+            kotlinx.coroutines.withTimeoutOrNull(timeoutMs) { jsAnyToUtf8String(permission.await<kotlin.js.JsString>()) } ?: "prompt"
+        }
+    }
+
     @Test
     fun bootReconnect_timesOutPermissionPromise_andIgnoresLateGrant() = runTest {
         val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        useVirtualPermissionTimeouts(sync)
         val handle = pendingPermissionHandle()
         sync.lookupPersistedHandle = { handle to "/stelekit/g" }
         val stages = mutableListOf<HostReconnectStage>()
-        var result: HostAccessState? = null
-        val boot = launch { result = reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 100, reportStage = { stages.add(it) }) }
+        var state: HostAccessState? = null
+        val boot = launch {
+            state = reconnectLinkedFolderAtBoot(sync, "g", timeoutMs = 5_000, reportStage = { stages.add(it) })
+        }
         advanceUntilIdle()
-        assertEquals(HostAccessState.PromptNeeded, result)
+        assertEquals(HostAccessState.PromptNeeded, state)
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
         assertEquals(listOf(HostReconnectStage.SavedHandleLookup, HostReconnectStage.FolderPermissionCheck), stages)
         resolveLatePermission()
         flushPromiseJobs().await<JsAny?>()
@@ -201,6 +239,186 @@ class HostDirectorySyncSessionResumeTest {
         assertNull(sync.hostDirHandle)
         assertNull(sync.hostGraphOpfsPath)
         assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
+    }
+
+    @Test
+    fun pendingLookup_cannotResurrectState_afterUnlinkOrClose() = runTest {
+        for (close in listOf(false, true)) for (missing in listOf(false, true)) {
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+            val lookup = CompletableDeferred<Pair<JsAny, String>?>()
+            sync.lookupPersistedHandle = { lookup.await() }
+            val reconnect = launch { sync.reconnectHostDirectory("g") }
+            runCurrent()
+            if (close) sync.close() else withContext(Dispatchers.Default) { sync.unlinkHostDirectory() }
+            val expected = sync.hostAccessStateFlow.value
+            lookup.complete(if (missing) null else fakeHandleWithPermissionResult("prompt") to "/old")
+            reconnect.join()
+            assertEquals(expected, sync.hostAccessStateFlow.value)
+            assertNull(sync.beginHostDirectoryAccessRequest())
+            assertNull(sync.hostDirHandle)
+            sync.close()
+        }
+    }
+
+    @Test
+    fun pendingLookup_cannotReplaceNewerReconnect_forMissingOrPresentResult() = runTest {
+        for (missing in listOf(false, true)) {
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+            val oldLookup = CompletableDeferred<Pair<JsAny, String>?>()
+            sync.lookupPersistedHandle = { oldLookup.await() }
+            val old = launch { sync.reconnectHostDirectory("g") }
+            runCurrent()
+            val current = fakeHandleWithPermissionResult("prompt")
+            sync.lookupPersistedHandle = { current to "/current" }
+            withContext(Dispatchers.Default) { sync.reconnectHostDirectory("g") }
+            oldLookup.complete(if (missing) null else fakeHandleWithPermissionResult("prompt") to "/old")
+            old.join()
+            assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
+            assertEquals("/current", assertNotNull(sync.beginHostDirectoryAccessRequest()).path)
+            sync.close()
+        }
+    }
+
+    @Test
+    fun recoveryToken_cannotAuthorizeDifferentCachedFolder() = runTest {
+        withContext(Dispatchers.Default) {
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+            val a = pendingRecoveryHandle()
+            sync.lookupPersistedHandle = { a to "/a" }
+            sync.reconnectHostDirectory("g")
+            val requestA = assertNotNull(sync.beginHostDirectoryAccessRequest())
+            val b = fakeHandleWithPermissionResult("prompt")
+            sync.lookupPersistedHandle = { b to "/b" }
+            sync.reconnectHostDirectory("g")
+            resolveRecoveryGranted()
+            assertEquals(HostAccessState.PromptNeeded, sync.completeHostDirectoryAccessRequest(requestA))
+            assertNull(sync.hostDirHandle)
+            assertEquals("/b", assertNotNull(sync.beginHostDirectoryAccessRequest()).path)
+            sync.close()
+        }
+    }
+
+    @Test
+    fun pendingRecovery_cannotAttachAfterUnlinkOrClose() = runTest {
+        for (close in listOf(false, true)) {
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+            val handle = pendingRecoveryHandle()
+            sync.lookupPersistedHandle = { handle to "/g" }
+            withContext(Dispatchers.Default) { sync.reconnectHostDirectory("g") }
+            val request = assertNotNull(sync.beginHostDirectoryAccessRequest())
+            val completion = launch { sync.completeHostDirectoryAccessRequest(request) }
+            runCurrent()
+            if (close) sync.close() else withContext(Dispatchers.Default) { sync.unlinkHostDirectory() }
+            val expected = sync.hostAccessStateFlow.value
+            resolveRecoveryGranted()
+            flushPromiseJobs().await<JsAny?>()
+            runCurrent()
+            completion.join()
+            assertEquals(expected, sync.hostAccessStateFlow.value)
+            assertNull(sync.hostDirHandle)
+            sync.close()
+        }
+    }
+
+    @Test
+    fun recoveryGate_denialKeepsBootClosed_andGrantResumes() = runTest {
+        withContext(Dispatchers.Default) {
+            val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+            val handle = pendingRecoveryHandle()
+            sync.lookupPersistedHandle = { handle to "/stelekit/g" }
+            sync.reconnectHostDirectory("g")
+            var opened = false
+            val boot = launch {
+                dev.stapler.stelekit.browser.awaitLinkedFolderRecovery(sync)
+                opened = true
+            }
+            kotlinx.coroutines.yield()
+            val button = kotlinx.browser.document.getElementById("linked-folder-reconnect") as org.w3c.dom.HTMLButtonElement
+            button.click()
+            assertTrue(button.disabled)
+            resolveRecoveryDenied()
+            flushPromiseJobs().await<JsAny?>()
+            kotlinx.coroutines.yield()
+            assertFalse(opened)
+            assertNull(sync.hostDirHandle)
+            button.click()
+            resolveRecoveryGranted()
+            boot.join()
+            assertTrue(opened)
+            assertEquals(HostAccessState.Granted, sync.hostAccessStateFlow.value)
+            assertNull(kotlinx.browser.document.getElementById("linked-folder-recovery"))
+            sync.close()
+        }
+    }
+
+    @Test
+    fun connectHostDirectory_seedsCurrentGraphRecoveryRequest() = runTest {
+        withContext(Dispatchers.Default) {
+            val sync = newSync("connected", FakeCacheAccess(), backgroundScope)
+            val handle = withGrantedPermissionForSessionResumeTest(emptyRootDir())
+            val previous = stubSessionResumePicker(handle)
+            try {
+                assertEquals(HostAccessState.Granted, sync.connectHostDirectory("/stelekit/connected"))
+                assertNull(sync.beginHostDirectoryAccessRequest("other"))
+                val request = assertNotNull(sync.beginHostDirectoryAccessRequest("connected"))
+                assertTrue(request.handle === handle)
+                assertEquals("/stelekit/connected", request.path)
+                assertEquals(HostAccessState.Granted, sync.completeHostDirectoryAccessRequest(request))
+            } finally {
+                restoreSessionResumePicker(previous)
+                sync.close()
+            }
+        }
+    }
+
+    @Test
+    fun mountedReconnect_rejectsWrongGraphBeforeBrowserRequest() = runTest {
+        withContext(Dispatchers.Default) {
+            val sync = newSync("current", FakeCacheAccess(), backgroundScope)
+            val handle = deniedRecoveryHandle()
+            sync.lookupPersistedHandle = { handle to "/current" }
+            sync.reconnectHostDirectory("current")
+            assertNull(sync.beginHostDirectoryAccessRequest("previous"))
+            assertFalse(recoveryRequestInvoked())
+            val request = assertNotNull(sync.beginHostDirectoryAccessRequest("current"))
+            assertTrue(recoveryRequestInvoked())
+            assertEquals(HostAccessState.Denied, sync.completeHostDirectoryAccessRequest(request))
+            assertNull(sync.hostDirHandle)
+            sync.close()
+        }
+    }
+
+    @Test
+    fun recoveryRequest_callsBrowserSynchronously_andRequiresConfirmedGrant() = runTest {
+        val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        val handle = deniedRecoveryHandle()
+        sync.lookupPersistedHandle = { handle to "/stelekit/g" }
+        assertEquals(HostAccessState.PromptNeeded, withContext(Dispatchers.Default) { sync.reconnectHostDirectory("g") })
+        val request = assertNotNull(sync.beginHostDirectoryAccessRequest())
+        assertTrue(recoveryRequestInvoked())
+        assertEquals(HostAccessState.Denied, withContext(Dispatchers.Default) { sync.completeHostDirectoryAccessRequest(request) })
+        assertNull(sync.hostDirHandle)
+        sync.close()
+    }
+
+    @Test
+    fun recoveryRequest_timeoutIgnoresLateGrant() = runTest {
+        val sync = newSync("g", FakeCacheAccess(), backgroundScope)
+        val handle = pendingRecoveryHandle()
+        sync.lookupPersistedHandle = { handle to "/stelekit/g" }
+        assertEquals(HostAccessState.PromptNeeded, withContext(Dispatchers.Default) { sync.reconnectHostDirectory("g") })
+        useVirtualPermissionTimeouts(sync)
+        val request = assertNotNull(sync.beginHostDirectoryAccessRequest())
+        var state: HostAccessState? = null
+        launch { state = sync.completeHostDirectoryAccessRequest(request) }
+        advanceUntilIdle()
+        assertEquals(HostAccessState.PromptNeeded, state)
+        resolveRecoveryGranted()
+        flushPromiseJobs().await<JsAny?>()
+        runCurrent()
+        assertNull(sync.hostDirHandle)
+        assertEquals(HostAccessState.PromptNeeded, sync.hostAccessStateFlow.value)
+        sync.close()
     }
 
     @Test

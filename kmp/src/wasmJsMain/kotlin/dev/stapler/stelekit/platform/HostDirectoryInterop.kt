@@ -137,6 +137,11 @@ internal suspend fun queryHandlePermission(handle: JsAny, mode: String = "readwr
     "denied"
 }
 
+internal fun beginHandlePermissionRequest(handle: JsAny): kotlin.js.Promise<kotlin.js.JsString> = js("""(() => {
+    try { return Promise.resolve(handle.requestPermission({mode: 'readwrite'})).catch(() => 'denied'); }
+    catch (_) { return Promise.resolve('denied'); }
+})()""")
+
 internal suspend fun requestHandlePermission(handle: JsAny, mode: String = "readwrite"): String = try {
     jsStringValue(requestPermissionPromise(handle, mode).await())
 } catch (e: CancellationException) {

@@ -1,0 +1,519 @@
+{
+    "artifacts": [
+        {
+            "name": "annotation-iosx64-1.9.1",
+            "path": "androidx/annotation/annotation-iosx64/1.9.1/annotation-iosx64-1.9.1.klib",
+            "sha256": "b818b29f794100c6400d143c2e7f39c19c84ca641790d765a42f443c05ce5b25"
+        },
+        {
+            "name": "collection-iosx64-1.5.0",
+            "path": "androidx/collection/collection-iosx64/1.5.0/collection-iosx64-1.5.0.klib",
+            "sha256": "704d059be789af2cce5ae81ef61a43c47f33542162b280a7c65263844e966545"
+        },
+        {
+            "name": "runtime-annotation-iosx64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-annotation-iosx64/1.10.5/runtime-annotation-iosx64-1.10.5.klib",
+            "sha256": "3103f30fbb72b7be34599f5ee1aeba521788599a90a53e481e4af07a1f5b31b2"
+        },
+        {
+            "name": "runtime-iosx64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-iosx64/1.10.5/runtime-iosx64-1.10.5.klib",
+            "sha256": "5360886489b881d0c2be9afb5619dbfeeed74633c4c906cfffb1dc5411cc34b1"
+        },
+        {
+            "name": "runtime-retain-iosx64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-retain-iosx64/1.10.5/runtime-retain-iosx64-1.10.5.klib",
+            "sha256": "fcb8090336911dae4805f612d955cab127f307c9da6cb466ba781f06990c9e71"
+        },
+        {
+            "name": "runtime-saveable-iosx64-1.10.5",
+            "path": "androidx/compose/runtime/runtime-saveable-iosx64/1.10.5/runtime-saveable-iosx64-1.10.5.klib",
+            "sha256": "3384a15fe78f838f0537e06ba27879dcb9984b40cd0ffa8e64154f2c220f3387"
+        },
+        {
+            "name": "lifecycle-common-iosx64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-common-iosx64/2.9.4/lifecycle-common-iosx64-2.9.4.klib",
+            "sha256": "74c89d952d7fe144d7091f111abe65d925beea972836762d18e32721fba044cb"
+        },
+        {
+            "name": "lifecycle-runtime-compose-iosx64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-runtime-compose-iosx64/2.9.4/lifecycle-runtime-compose-iosx64-2.9.4.klib",
+            "sha256": "a9778bb1e9c0e2c54b964ec6edbf5c6b133d6aaf27916db9fbad2fc7a1518c0f"
+        },
+        {
+            "name": "lifecycle-runtime-iosx64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-runtime-iosx64/2.9.4/lifecycle-runtime-iosx64-2.9.4.klib",
+            "sha256": "0afbdf349e4c0fa1daa13542f0b4700b5c14491cf1e8418e87beff3445bcf270"
+        },
+        {
+            "name": "lifecycle-viewmodel-iosx64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-viewmodel-iosx64/2.9.4/lifecycle-viewmodel-iosx64-2.9.4.klib",
+            "sha256": "0ba6a24766b212ba7b432b329d471c2404c9cba1e37f706e7bdce56869505910"
+        },
+        {
+            "name": "lifecycle-viewmodel-savedstate-iosx64-2.9.4",
+            "path": "androidx/lifecycle/lifecycle-viewmodel-savedstate-iosx64/2.9.4/lifecycle-viewmodel-savedstate-iosx64-2.9.4.klib",
+            "sha256": "f6e87da097b63c87bc81b4fd97b23e5eac0bcfe8fcd24d43954f1e34b428b280"
+        },
+        {
+            "name": "navigationevent-iosx64-1.0.2",
+            "path": "androidx/navigationevent/navigationevent-iosx64/1.0.2/navigationevent-iosx64-1.0.2.klib",
+            "sha256": "0a62032e54d459f63b93b4b57134e48cda17776a6aae4cdc34b324ea49409678"
+        },
+        {
+            "name": "savedstate-compose-iosx64-1.3.3",
+            "path": "androidx/savedstate/savedstate-compose-iosx64/1.3.3/savedstate-compose-iosx64-1.3.3.klib",
+            "sha256": "3dbb9cbacfbcccb5d38cc63068e88f477a2213658320b2d556d8244fe04bf28e"
+        },
+        {
+            "name": "savedstate-iosx64-1.3.3",
+            "path": "androidx/savedstate/savedstate-iosx64/1.3.3/savedstate-iosx64-1.3.3.klib",
+            "sha256": "9741178c847dac5c0a1b129a3db405a81d11b5f785edc549c204bfa868e0a028"
+        },
+        {
+            "name": "async-extensions-iosx64-2.3.2",
+            "path": "app/cash/sqldelight/async-extensions-iosx64/2.3.2/async-extensions-iosx64-2.3.2.klib",
+            "sha256": "65fce525f388f1b598221f15521792345899fa55565390d4129d1f30cdac8dcc"
+        },
+        {
+            "name": "coroutines-extensions-iosx64-2.3.2",
+            "path": "app/cash/sqldelight/coroutines-extensions-iosx64/2.3.2/coroutines-extensions-iosx64-2.3.2.klib",
+            "sha256": "56ed6f03c7916e5582c40473ff1d902eb15966d4f1b59b70e5df2969667f66f8"
+        },
+        {
+            "name": "native-driver-iosx64-2.3.2",
+            "path": "app/cash/sqldelight/native-driver-iosx64/2.3.2/native-driver-iosx64-2.3.2.klib",
+            "sha256": "24a4c8ccff1e67be93043fecae20e3cd0f481732c99eb289852a50bb12b82d9d"
+        },
+        {
+            "name": "runtime-iosx64-2.3.2",
+            "path": "app/cash/sqldelight/runtime-iosx64/2.3.2/runtime-iosx64-2.3.2.klib",
+            "sha256": "fced790e89cdd844be061cc70382315a8672b3cb36701f951eab32058c8cf975"
+        },
+        {
+            "name": "sqliter-driver-iosx64-1.3.3-cinterop-sqlite3",
+            "path": "co/touchlab/sqliter-driver-iosx64/1.3.3/sqliter-driver-iosx64-1.3.3-cinterop-sqlite3.klib",
+            "sha256": "ffff667a9b4ca7f8f1c70994ea48a92f207c078b53974822048cd86a1e7f2753"
+        },
+        {
+            "name": "sqliter-driver-iosx64-1.3.3",
+            "path": "co/touchlab/sqliter-driver-iosx64/1.3.3/sqliter-driver-iosx64-1.3.3.klib",
+            "sha256": "aea8eb65236aa5b4b82241d58e26dc3777dba553a9c572a8d0969d2b9a2cf757"
+        },
+        {
+            "name": "stately-concurrency-iosx64-2.1.0",
+            "path": "co/touchlab/stately-concurrency-iosx64/2.1.0/stately-concurrency-iosx64-2.1.0.klib",
+            "sha256": "00d509fdac633cc297ff8f148457c74d5c7aaa0007da7a84a7687873136ddb20"
+        },
+        {
+            "name": "stately-strict-iosx64-2.1.0",
+            "path": "co/touchlab/stately-strict-iosx64/2.1.0/stately-strict-iosx64-2.1.0.klib",
+            "sha256": "f1a296c6738335e3927dc404d24a906fc42df0816492f82f65d7f95e1b4722f1"
+        },
+        {
+            "name": "ktoml-core-iosx64-0.7.1",
+            "path": "com/akuleshov7/ktoml-core-iosx64/0.7.1/ktoml-core-iosx64-0.7.1.klib",
+            "sha256": "34c6dcb5cd8704dd3dc08b70a6d9d2e96ac837b15f1335eb5ca9ca1a809416a0"
+        },
+        {
+            "name": "uuid-iosx64-0.8.4",
+            "path": "com/benasher44/uuid-iosx64/0.8.4/uuid-iosx64-0.8.4.klib",
+            "sha256": "bcf66aa2fccf5e9f1b5c9f471a42e2d709c1908128a239a0c280b5e8e6cf9023"
+        },
+        {
+            "name": "charset-iosx64-0.0.8",
+            "path": "com/fleeksoft/charset/charset-iosx64/0.0.8/charset-iosx64-0.0.8.klib",
+            "sha256": "c9ad23ac41ecfbb67c3b18999768696080a2ae53e2d8c6ea607ebbf9c66fdd57"
+        },
+        {
+            "name": "io-core-iosx64-0.0.8",
+            "path": "com/fleeksoft/io/io-core-iosx64/0.0.8/io-core-iosx64-0.0.8.klib",
+            "sha256": "9dd5fdc00c01d72bd50748eca18fc27fe6b46e159129fb620e1d5fc8d3df75b7"
+        },
+        {
+            "name": "ksoup-iosx64-0.2.6",
+            "path": "com/fleeksoft/ksoup/ksoup-iosx64/0.2.6/ksoup-iosx64-0.2.6.klib",
+            "sha256": "6592c18116fde1154fae5a495ccdf0b9cf027c0128f50b9ba8e10bf529c85e6f"
+        },
+        {
+            "name": "core-iosx64-0.32.0",
+            "path": "com/juul/kable/core-iosx64/0.32.0/core-iosx64-0.32.0.klib",
+            "sha256": "a905857958494df8094c3531e8983ac8278a647672dddcae7ac053cb182adb91"
+        },
+        {
+            "name": "exceptions-iosx64-0.32.0",
+            "path": "com/juul/kable/exceptions-iosx64/0.32.0/exceptions-iosx64-0.32.0.klib",
+            "sha256": "9a09ddd553db6f6ef36fe84fa5464c86117c98e7c4d56e22d04b693d052a6f7b"
+        },
+        {
+            "name": "collections-iosx64-7.2.0",
+            "path": "com/juul/tuulbox/collections-iosx64/7.2.0/collections-iosx64-7.2.0.klib",
+            "sha256": "c642685f8bfaec5cc26738dc80250178232378f7975fd9f11e1f5b8ff60a9179"
+        },
+        {
+            "name": "okio-iosx64-3.17.0",
+            "path": "com/squareup/okio/okio-iosx64/3.17.0/okio-iosx64-3.17.0.klib",
+            "sha256": "8c866db6f842e69dd7a8835ece1b4f2a5da072c8b92f2eb50cad261ff344ddd7"
+        },
+        {
+            "name": "arrow-annotations-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-annotations-iosx64/2.2.1.1/arrow-annotations-iosx64-2.2.1.1.klib",
+            "sha256": "8d1fc926db20918f6e802361d1b71b637e82992240aed44d54a875d807bcfe39"
+        },
+        {
+            "name": "arrow-atomic-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-atomic-iosx64/2.2.1.1/arrow-atomic-iosx64-2.2.1.1.klib",
+            "sha256": "a2ba51b3b6e23d6003c109ca78114cb5e4568d21bf1c17601eb0421e7b1f06e0"
+        },
+        {
+            "name": "arrow-autoclose-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-autoclose-iosx64/2.2.1.1/arrow-autoclose-iosx64-2.2.1.1.klib",
+            "sha256": "a1ce2db90041233409e0b572fc00078bd47ff0918ae48f83cc7395f64bc98b0e"
+        },
+        {
+            "name": "arrow-core-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-core-iosx64/2.2.1.1/arrow-core-iosx64-2.2.1.1.klib",
+            "sha256": "f5e7537c972e10b0f2e1113d610d578693af986e7fb0e9f8ae5c0bf7fa0a6266"
+        },
+        {
+            "name": "arrow-exception-utils-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-exception-utils-iosx64/2.2.1.1/arrow-exception-utils-iosx64-2.2.1.1.klib",
+            "sha256": "f74e189695776964a4020235576db30790837b8030d188df6bd39ed7f73a902a"
+        },
+        {
+            "name": "arrow-fx-coroutines-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-fx-coroutines-iosx64/2.2.1.1/arrow-fx-coroutines-iosx64-2.2.1.1.klib",
+            "sha256": "bd8aaa8dbf2fa1080af1334ac77d43c4f33fbedd21e480475ce555c094d5a6b2"
+        },
+        {
+            "name": "arrow-optics-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-optics-iosx64/2.2.1.1/arrow-optics-iosx64-2.2.1.1.klib",
+            "sha256": "70fabc9f77f086ee30c098f8f21233a5f1fe985f782e83bb98bf0fc029cdf6c5"
+        },
+        {
+            "name": "arrow-resilience-iosx64-2.2.1.1",
+            "path": "io/arrow-kt/arrow-resilience-iosx64/2.2.1.1/arrow-resilience-iosx64-2.2.1.1.klib",
+            "sha256": "144bff008a8288436742e7cd2a950cfa21ee70245dc2003c137aaae684d4ec0a"
+        },
+        {
+            "name": "coil-compose-core-iosx64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-compose-core-iosx64/3.2.0/coil-compose-core-iosx64-3.2.0.klib",
+            "sha256": "13c3de18c59a92f162e7684a72b00c9bba3c7989c322513d028fdc3f2cf0c5c7"
+        },
+        {
+            "name": "coil-compose-iosx64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-compose-iosx64/3.2.0/coil-compose-iosx64-3.2.0.klib",
+            "sha256": "ea69a09e262763498886c9eceda366779ab184dd4ca759260597dfa3d7434221"
+        },
+        {
+            "name": "coil-core-iosx64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-core-iosx64/3.2.0/coil-core-iosx64-3.2.0.klib",
+            "sha256": "aa7c73bee156300521c201c7cdead9d45c359f2f671d957d69a0ea75c171e2bc"
+        },
+        {
+            "name": "coil-iosx64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-iosx64/3.2.0/coil-iosx64-3.2.0.klib",
+            "sha256": "9f06af77a9cca54c2118503debe1c3e5974060c50fb269eaa1fa55d0c4d95838"
+        },
+        {
+            "name": "coil-network-core-iosx64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-network-core-iosx64/3.2.0/coil-network-core-iosx64-3.2.0.klib",
+            "sha256": "d6a42e4d06fd2e37eb82c3c0ff5b4cea15256279339f21d6bd1e98ea682fbbec"
+        },
+        {
+            "name": "coil-network-ktor3-iosx64-3.2.0",
+            "path": "io/coil-kt/coil3/coil-network-ktor3-iosx64/3.2.0/coil-network-ktor3-iosx64-3.2.0.klib",
+            "sha256": "11a3f9d93aa16cd7b595f129d4ab4a25160279718a635a75be7ffa560aad62a4"
+        },
+        {
+            "name": "kotlin-multiplatform-diff-iosx64-1.3.0",
+            "path": "io/github/petertrr/kotlin-multiplatform-diff-iosx64/1.3.0/kotlin-multiplatform-diff-iosx64-1.3.0.klib",
+            "sha256": "d52a03e7722b08448e8f188a4951926fdc27a3dec927ad52693ac3099bb3d32e"
+        },
+        {
+            "name": "ktor-client-content-negotiation-iosx64-3.1.3",
+            "path": "io/ktor/ktor-client-content-negotiation-iosx64/3.1.3/ktor-client-content-negotiation-iosx64-3.1.3.klib",
+            "sha256": "f6c38ea1b21f880f0200bb8e3a1b7aec479306ecc33ef6d551034552a81681c8"
+        },
+        {
+            "name": "ktor-client-core-iosx64-3.1.3",
+            "path": "io/ktor/ktor-client-core-iosx64/3.1.3/ktor-client-core-iosx64-3.1.3.klib",
+            "sha256": "483672c5f37ed5209ec0e8afbb1d63433777454572657c8b5f625e65d133338b"
+        },
+        {
+            "name": "ktor-client-darwin-iosx64-3.1.3",
+            "path": "io/ktor/ktor-client-darwin-iosx64/3.1.3/ktor-client-darwin-iosx64-3.1.3.klib",
+            "sha256": "12b7bbaa6ab5287f71a00f6281714c808d6f6801bdcf7033e3f6a0fba774d8e4"
+        },
+        {
+            "name": "ktor-events-iosx64-3.1.3",
+            "path": "io/ktor/ktor-events-iosx64/3.1.3/ktor-events-iosx64-3.1.3.klib",
+            "sha256": "c02b13a29b91cd82ac1261f42a5a63456be871311bca43927c41c553edc78af4"
+        },
+        {
+            "name": "ktor-http-cio-iosx64-3.1.3",
+            "path": "io/ktor/ktor-http-cio-iosx64/3.1.3/ktor-http-cio-iosx64-3.1.3.klib",
+            "sha256": "9c781b3a06f4540f3a157aaa6281c7a6ee3ce6929f93b402427bc121b2e8d433"
+        },
+        {
+            "name": "ktor-http-iosx64-3.1.3",
+            "path": "io/ktor/ktor-http-iosx64/3.1.3/ktor-http-iosx64-3.1.3.klib",
+            "sha256": "532db280c82b317bf556c33ef7402789c3271d5a631a586dc3cf44234a18fe7a"
+        },
+        {
+            "name": "ktor-io-iosx64-3.1.3-cinterop-mutex",
+            "path": "io/ktor/ktor-io-iosx64/3.1.3/ktor-io-iosx64-3.1.3-cinterop-mutex.klib",
+            "sha256": "4547ea5e4df03b6f27fd31a13216c99bee77f9e6e061cc3155e23660c67f648d"
+        },
+        {
+            "name": "ktor-io-iosx64-3.1.3",
+            "path": "io/ktor/ktor-io-iosx64/3.1.3/ktor-io-iosx64-3.1.3.klib",
+            "sha256": "c5697a12ebbe3040ee32564bb5d196cab0a23637be416d98439173b026fd6cd8"
+        },
+        {
+            "name": "ktor-network-iosx64-3.1.3-cinterop-network",
+            "path": "io/ktor/ktor-network-iosx64/3.1.3/ktor-network-iosx64-3.1.3-cinterop-network.klib",
+            "sha256": "0862d32d2fdf26ab06c691321fd8d5bacc82a1447de2babc05b0609e369a5359"
+        },
+        {
+            "name": "ktor-network-iosx64-3.1.3-cinterop-un",
+            "path": "io/ktor/ktor-network-iosx64/3.1.3/ktor-network-iosx64-3.1.3-cinterop-un.klib",
+            "sha256": "efe81ecc311f0ded12fd1b324452cef6e26ce0f9175db9c68d0c5cfa7a113c22"
+        },
+        {
+            "name": "ktor-network-iosx64-3.1.3",
+            "path": "io/ktor/ktor-network-iosx64/3.1.3/ktor-network-iosx64-3.1.3.klib",
+            "sha256": "fef06f5eff2222cc9e5f42a4e03612d16c6800c9adf3a7e219f5927c3032573f"
+        },
+        {
+            "name": "ktor-network-tls-iosx64-3.1.3",
+            "path": "io/ktor/ktor-network-tls-iosx64/3.1.3/ktor-network-tls-iosx64-3.1.3.klib",
+            "sha256": "5eabb6b1a58b20f35d54b4916927bc3f487eabb02a64a9c60df7f491d1845306"
+        },
+        {
+            "name": "ktor-serialization-iosx64-3.1.3",
+            "path": "io/ktor/ktor-serialization-iosx64/3.1.3/ktor-serialization-iosx64-3.1.3.klib",
+            "sha256": "1e34bf33421974f71b92c74142c8e162768a0f2d0383e0abb82ad37a605a2489"
+        },
+        {
+            "name": "ktor-serialization-kotlinx-iosx64-3.1.3",
+            "path": "io/ktor/ktor-serialization-kotlinx-iosx64/3.1.3/ktor-serialization-kotlinx-iosx64-3.1.3.klib",
+            "sha256": "cf86ccef0ea42048e17fea7539f829e816d2c7fd870350df25505ccc007f6812"
+        },
+        {
+            "name": "ktor-serialization-kotlinx-json-iosx64-3.1.3",
+            "path": "io/ktor/ktor-serialization-kotlinx-json-iosx64/3.1.3/ktor-serialization-kotlinx-json-iosx64-3.1.3.klib",
+            "sha256": "cd1bf3c80a5aeb7213ff0b178db31e20bf560ffea2e952e879aa1e0b1a72736f"
+        },
+        {
+            "name": "ktor-sse-iosx64-3.1.3",
+            "path": "io/ktor/ktor-sse-iosx64/3.1.3/ktor-sse-iosx64-3.1.3.klib",
+            "sha256": "7a039fc06183fc76eaf0271cb54c4d6ed431ee5e1ada0816b30b184d3b49fb83"
+        },
+        {
+            "name": "ktor-utils-iosx64-3.1.3-cinterop-threadUtils",
+            "path": "io/ktor/ktor-utils-iosx64/3.1.3/ktor-utils-iosx64-3.1.3-cinterop-threadUtils.klib",
+            "sha256": "fe2456607db5e7b4ea5bf1d4a2a5c6f30157bf66a1bb5a6f5d78e3af0c328df2"
+        },
+        {
+            "name": "ktor-utils-iosx64-3.1.3",
+            "path": "io/ktor/ktor-utils-iosx64/3.1.3/ktor-utils-iosx64-3.1.3.klib",
+            "sha256": "3f8d4a9e836d404dd0e9cda79dd6c387443411affcea28898623b49c18dcec07"
+        },
+        {
+            "name": "ktor-websocket-serialization-iosx64-3.1.3",
+            "path": "io/ktor/ktor-websocket-serialization-iosx64/3.1.3/ktor-websocket-serialization-iosx64-3.1.3.klib",
+            "sha256": "7543fd0edf22939a2d29f7c3fcef0daf54b98d2b6ca4177981c8bdac4eb85d49"
+        },
+        {
+            "name": "ktor-websockets-iosx64-3.1.3",
+            "path": "io/ktor/ktor-websockets-iosx64/3.1.3/ktor-websockets-iosx64-3.1.3.klib",
+            "sha256": "495cee9b45c76566817e80995e79f2a90bd0a524aeaa3bcc80fc9790e95b74a7"
+        },
+        {
+            "name": "core-bundle-iosx64-1.0.1",
+            "path": "org/jetbrains/androidx/core/core-bundle-iosx64/1.0.1/core-bundle-iosx64-1.0.1.klib",
+            "sha256": "e494c2d9ea019fa7949ee1e2bf70d96c279bfb0c239e2009a25857256bc19574"
+        },
+        {
+            "name": "lifecycle-runtime-compose-uikitx64-2.9.6",
+            "path": "org/jetbrains/androidx/lifecycle/lifecycle-runtime-compose-uikitx64/2.9.6/lifecycle-runtime-compose-uikitx64-2.9.6.klib",
+            "sha256": "c6f05c3d8d1b3e7867a89de8fd324892b3541148675dcfc6419a04af95373f42"
+        },
+        {
+            "name": "lifecycle-viewmodel-compose-uikitx64-2.8.4",
+            "path": "org/jetbrains/androidx/lifecycle/lifecycle-viewmodel-compose-uikitx64/2.8.4/lifecycle-viewmodel-compose-uikitx64-2.8.4.klib",
+            "sha256": "83f2064ca4f045a4399dc14b10f7bcf4d2cf95f42a3e8fac83efa640ae551114"
+        },
+        {
+            "name": "savedstate-compose-uikitx64-1.3.6",
+            "path": "org/jetbrains/androidx/savedstate/savedstate-compose-uikitx64/1.3.6/savedstate-compose-uikitx64-1.3.6.klib",
+            "sha256": "a25d2a4c05d7bd629ebe71cfb438b76b01de3b71175d0878c9c48a0b4ad03754"
+        },
+        {
+            "name": "animation-core-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/animation/animation-core-uikitx64/1.10.3/animation-core-uikitx64-1.10.3.klib",
+            "sha256": "56f6535196bbbe9defc528cf6051e5fc5261fdad96e45b61d112fd072c142839"
+        },
+        {
+            "name": "animation-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/animation/animation-uikitx64/1.10.3/animation-uikitx64-1.10.3.klib",
+            "sha256": "c2e55132ae6b0a4efd49250e4696570914cd1e50816cad57573d98001630ddc9"
+        },
+        {
+            "name": "components-resources-iosX64-1.10.3",
+            "path": "org/jetbrains/compose/components/components-resources-iosX64/1.10.3/components-resources-iosX64-1.10.3.klib",
+            "sha256": "f48f885a94890d07d3c3107f017c5af4c0e49cec07dfd9dc12cf00c6b7da53c0"
+        },
+        {
+            "name": "foundation-layout-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/foundation/foundation-layout-uikitx64/1.10.3/foundation-layout-uikitx64-1.10.3.klib",
+            "sha256": "ac178f09d7b61ec62b77e25f87fccf56af348d62ec27f104e5c09431c642d367"
+        },
+        {
+            "name": "foundation-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/foundation/foundation-uikitx64/1.10.3/foundation-uikitx64-1.10.3.klib",
+            "sha256": "52944c94b9222eec22d8efef32f74a2a709144a6ec0655718025d6efbf808a13"
+        },
+        {
+            "name": "material-icons-core-uikitx64-1.7.3",
+            "path": "org/jetbrains/compose/material/material-icons-core-uikitx64/1.7.3/material-icons-core-uikitx64-1.7.3.klib",
+            "sha256": "e4a561af29e53045e1a4c312bea61e2618e900d2fa78adcd75e0751d761803fb"
+        },
+        {
+            "name": "material-icons-extended-uikitx64-1.7.3",
+            "path": "org/jetbrains/compose/material/material-icons-extended-uikitx64/1.7.3/material-icons-extended-uikitx64-1.7.3.klib",
+            "sha256": "7d563a8264e7b6d0e901ea1cfda6919cc2e9e60e341d5cf23a2a1857a9e2c0c6"
+        },
+        {
+            "name": "material-ripple-uikitx64-1.9.1",
+            "path": "org/jetbrains/compose/material/material-ripple-uikitx64/1.9.1/material-ripple-uikitx64-1.9.1.klib",
+            "sha256": "fc6a1922ad3520a3b0e4bc950709d6d82abfc4ac66e0cd98c24ccb1aa80bab18"
+        },
+        {
+            "name": "material3-uikitx64-1.9.0",
+            "path": "org/jetbrains/compose/material3/material3-uikitx64/1.9.0/material3-uikitx64-1.9.0.klib",
+            "sha256": "2d32c369de5e3962a0933814f04ff95dacd53f37afa2ca36ce91338e02abc8c2"
+        },
+        {
+            "name": "runtime-saveable-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/runtime/runtime-saveable-uikitx64/1.10.3/runtime-saveable-uikitx64-1.10.3.klib",
+            "sha256": "dfb5343fb86c5fbe8d7e48a86fb0f1ed6423abdfd2e3372acecc1be2c5a0eb90"
+        },
+        {
+            "name": "runtime-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/runtime/runtime-uikitx64/1.10.3/runtime-uikitx64-1.10.3.klib",
+            "sha256": "2c37213f5e2084d8f62aef6142f921736090595cc18d2652bbc275afaecfb0aa"
+        },
+        {
+            "name": "ui-backhandler-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-backhandler-uikitx64/1.10.3/ui-backhandler-uikitx64-1.10.3.klib",
+            "sha256": "74e72eba011ce2b811d8cca29958cb6dd9b06a7cc06e6794120c5331e9ea6af7"
+        },
+        {
+            "name": "ui-geometry-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-geometry-uikitx64/1.10.3/ui-geometry-uikitx64-1.10.3.klib",
+            "sha256": "a538e75161711402d0127e2f5e1e59a3265cbc360a61cd068f5209fb6b0e5928"
+        },
+        {
+            "name": "ui-graphics-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-graphics-uikitx64/1.10.3/ui-graphics-uikitx64-1.10.3.klib",
+            "sha256": "cf5248ae33242713d48173c433d4c82af04e86ce2856b6df3c67c3f61be9af28"
+        },
+        {
+            "name": "ui-text-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-text-uikitx64/1.10.3/ui-text-uikitx64-1.10.3.klib",
+            "sha256": "3b5d8bd09b84b81d623b4e702abdf835178e7cc5781624e08bf850c7a2af724c"
+        },
+        {
+            "name": "ui-uikit-uikitx64-1.10.3-cinterop-utils",
+            "path": "org/jetbrains/compose/ui/ui-uikit-uikitx64/1.10.3/ui-uikit-uikitx64-1.10.3-cinterop-utils.klib",
+            "sha256": "64c3ac1667e8f1e670e25aec0fe867bd72ec3992649f24471ceafa93db38bbed"
+        },
+        {
+            "name": "ui-uikit-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-uikit-uikitx64/1.10.3/ui-uikit-uikitx64-1.10.3.klib",
+            "sha256": "d798b232a15f917e323140f59d29f3f9bde5c197045cbf6fbe2a3ed3da7a3ee2"
+        },
+        {
+            "name": "ui-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-uikitx64/1.10.3/ui-uikitx64-1.10.3.klib",
+            "sha256": "946f3d0f6e098dcfda863b8ec940a11f3753ba33c6a22474000c4abe71f04bef"
+        },
+        {
+            "name": "ui-unit-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-unit-uikitx64/1.10.3/ui-unit-uikitx64-1.10.3.klib",
+            "sha256": "fadd7ac4c8a207ffbe99705d42f901b589ad6dcf4da4ca4faee705f2ab378e5d"
+        },
+        {
+            "name": "ui-util-uikitx64-1.10.3",
+            "path": "org/jetbrains/compose/ui/ui-util-uikitx64/1.10.3/ui-util-uikitx64-1.10.3.klib",
+            "sha256": "4fcd6dcad77ad22c451965ac3e82cb78e228f2abe78290465bbbafcb4909ff80"
+        },
+        {
+            "name": "atomicfu-iosx64-0.31.0-cinterop-interop",
+            "path": "org/jetbrains/kotlinx/atomicfu-iosx64/0.31.0/atomicfu-iosx64-0.31.0-cinterop-interop.klib",
+            "sha256": "f77c913478c0b5d10c3ff1ca72ec2272e9ea40faff6cbc36358a5e4542a41ca2"
+        },
+        {
+            "name": "atomicfu-iosx64-0.31.0",
+            "path": "org/jetbrains/kotlinx/atomicfu-iosx64/0.31.0/atomicfu-iosx64-0.31.0.klib",
+            "sha256": "52630514804a3a4d9b38d8fb6944d21f24aabd7916fac25e3a0f9c98f9953249"
+        },
+        {
+            "name": "kotlinx-collections-immutable-iosx64-0.3.7",
+            "path": "org/jetbrains/kotlinx/kotlinx-collections-immutable-iosx64/0.3.7/kotlinx-collections-immutable-iosx64-0.3.7.klib",
+            "sha256": "195ab1515918b3cfca8169c6045d75663cef981b4a1bb398d649de520e1244a8"
+        },
+        {
+            "name": "kotlinx-coroutines-core-iosx64-1.10.2",
+            "path": "org/jetbrains/kotlinx/kotlinx-coroutines-core-iosx64/1.10.2/kotlinx-coroutines-core-iosx64-1.10.2.klib",
+            "sha256": "9f9f710955856ae7836688d886acc42da222c729652dbf796855d75cf9c93bcd"
+        },
+        {
+            "name": "kotlinx-datetime-iosx64-0.7.1-0.6.x-compat",
+            "path": "org/jetbrains/kotlinx/kotlinx-datetime-iosx64/0.7.1-0.6.x-compat/kotlinx-datetime-iosx64-0.7.1-0.6.x-compat.klib",
+            "sha256": "53232e2c849f8cf1a7cc34cfa8eb95cd99d80e01124e737c82f63881b506cdd1"
+        },
+        {
+            "name": "kotlinx-io-bytestring-iosx64-0.7.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-io-bytestring-iosx64/0.7.0/kotlinx-io-bytestring-iosx64-0.7.0.klib",
+            "sha256": "c051c48d45ecfd00559be7a577a853f79059e95342a3a698faaed525d2750c2a"
+        },
+        {
+            "name": "kotlinx-io-core-iosx64-0.7.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-io-core-iosx64/0.7.0/kotlinx-io-core-iosx64-0.7.0.klib",
+            "sha256": "13a085c73a889c2405b4e89522a041b894a627b45ce204b2f5af0c3b71318b94"
+        },
+        {
+            "name": "kotlinx-serialization-core-iosx64-1.10.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-serialization-core-iosx64/1.10.0/kotlinx-serialization-core-iosx64-1.10.0.klib",
+            "sha256": "d82c0ab0599c161936c5650ddc466bc188a79d797976aa9fce6db9b0e9a86611"
+        },
+        {
+            "name": "kotlinx-serialization-json-io-iosx64-1.8.1",
+            "path": "org/jetbrains/kotlinx/kotlinx-serialization-json-io-iosx64/1.8.1/kotlinx-serialization-json-io-iosx64-1.8.1.klib",
+            "sha256": "e2d15d644fb59d2c9f42f209654d4b8c4d21081190d772fca85a529a1ca9d03d"
+        },
+        {
+            "name": "kotlinx-serialization-json-iosx64-1.10.0",
+            "path": "org/jetbrains/kotlinx/kotlinx-serialization-json-iosx64/1.10.0/kotlinx-serialization-json-iosx64-1.10.0.klib",
+            "sha256": "4568befc15c43bff8f07a917111d2a46163697a51fd15c1421f62c8663cb2284"
+        },
+        {
+            "name": "markdown-iosx64-0.7.3",
+            "path": "org/jetbrains/markdown-iosx64/0.7.3/markdown-iosx64-0.7.3.klib",
+            "sha256": "747c11ea788fae34682daaff133a63c6e44764f58482f86fae0b9da34578e112"
+        },
+        {
+            "name": "skiko-iosx64-0.9.37.4-cinterop-uikit",
+            "path": "org/jetbrains/skiko/skiko-iosx64/0.9.37.4/skiko-iosx64-0.9.37.4-cinterop-uikit.klib",
+            "sha256": "9d8a2879e536aecc96dc23f52ea458adcd67d93efba05f226e4903f9e6dfbe05"
+        },
+        {
+            "name": "skiko-iosx64-0.9.37.4",
+            "path": "org/jetbrains/skiko/skiko-iosx64/0.9.37.4/skiko-iosx64-0.9.37.4.klib",
+            "sha256": "332d6196e81a58d11a0145a0850190a7d5cce28b4dcd082938ec5f8bf4888abb"
+        }
+    ]
+}

@@ -20,6 +20,8 @@ KMP_MODULE_TESTS = {
   "srcs": [
    "dev/stapler/stelekit/error/DomainErrorStorageErrorTest.kt",
    "dev/stapler/stelekit/parsing/BlockParserTest.kt",
+   "dev/stapler/stelekit/parsing/InlineEmphasisSpec.kt",
+   "dev/stapler/stelekit/parsing/InlineParseWithRangesSpec.kt",
    "dev/stapler/stelekit/parsing/ParsingPropertyTest.kt",
    "dev/stapler/stelekit/table/CellDraftTest.kt",
    "dev/stapler/stelekit/table/GridNavigatorTest.kt",
@@ -177,6 +179,10 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/parser/ReproduceIssueTest.kt",
    "dev/stapler/stelekit/parser/ReproductionTest.kt",
    "dev/stapler/stelekit/parser/TimestampParserTest.kt",
+   "dev/stapler/stelekit/parsing/BlockConstructsSpec.kt",
+   "dev/stapler/stelekit/parsing/BlockParserTest.kt",
+   "dev/stapler/stelekit/parsing/InlineLinksSpec.kt",
+   "dev/stapler/stelekit/parsing/OutlinerExtensionsSpec.kt",
    "dev/stapler/stelekit/parsing/OutlinerParserTest.kt",
    "dev/stapler/stelekit/parsing/TableBlockContentShapeTest.kt",
    "dev/stapler/stelekit/util/TestUtils.kt"
@@ -1321,8 +1327,10 @@ KMP_MODULE_BUSINESS_TESTS = {
    "dev.stapler.stelekit.ui.GitSyncCoordinatorCoalesceTest",
    "dev.stapler.stelekit.ui.GitSyncCoordinatorJobsTest",
    "dev.stapler.stelekit.ui.GitSyncCoordinatorTest",
+   "dev.stapler.stelekit.ui.GraphLoadDeferredUntilUnlockTest",
    "dev.stapler.stelekit.ui.MemoryPressureListenersTest",
    "dev.stapler.stelekit.ui.NotesPathAccessorsTest",
+   "dev.stapler.stelekit.ui.OnboardingCompletionTest",
    "dev.stapler.stelekit.ui.PullCopyFlowControllerTest",
    "dev.stapler.stelekit.ui.PullCopyViewModelTest",
    "dev.stapler.stelekit.ui.StelekitViewModelNavigationTest",
@@ -1353,8 +1361,10 @@ KMP_MODULE_BUSINESS_TESTS = {
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorCoalesceTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorJobsTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/GraphLoadDeferredUntilUnlockTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/MemoryPressureListenersTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/NotesPathAccessorsTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/OnboardingCompletionTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyFlowControllerTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyViewModelTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/StelekitViewModelNavigationTest.kt",
@@ -1387,8 +1397,10 @@ KMP_MODULE_BUSINESS_TESTS = {
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorCoalesceTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorJobsTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/GraphLoadDeferredUntilUnlockTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/MemoryPressureListenersTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/NotesPathAccessorsTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/OnboardingCompletionTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyFlowControllerTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyViewModelTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/StelekitViewModelNavigationTest.kt",
@@ -2436,14 +2448,17 @@ KMP_MODULE_JVM_TESTS = {
  },
  "ui_sketch": {
   "classes": [
-   "dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest"
+   "dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest",
+   "dev.stapler.stelekit.ui.sketch.v2.ComposeTextMetricsProviderTest"
   ],
   "srcs": [
-   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt"
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt"
   ],
   "suite": "AllUiSketchModuleJvmTests",
   "tests": [
-   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt"
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt"
   ]
  }
 }

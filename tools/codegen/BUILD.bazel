@@ -1,0 +1,23 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary")
+
+# Writes every generated source Bazel builds from a checked-in copy into the directory given as the
+# first argument. Run through scripts/ci/check-generated-sources.sh.
+kt_jvm_binary(
+    name = "generate",
+    srcs = [
+        "ComposeResourcesGen.java",
+        "DemoFileSystemGen.kt",
+        "Main.kt",
+        "SqlDelightGen.kt",
+    ],
+    main_class = "dev.stapler.stelekit.codegen.MainKt",
+    deps = [
+        "@codegen_maven//:app_cash_sql_psi_environment",
+        "@codegen_maven//:app_cash_sqldelight_compiler_env",
+        "@codegen_maven//:app_cash_sqldelight_core",
+        "@codegen_maven//:app_cash_sqldelight_dialect_api",
+        "@codegen_maven//:app_cash_sqldelight_gradle_plugin",
+        "@codegen_maven//:org_jetbrains_compose_compose_gradle_plugin",
+    ],
+    runtime_deps = ["@codegen_maven//:app_cash_sqldelight_sqlite_3_18_dialect"],
+)

@@ -17,6 +17,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
 /**
  * Owns the `asset_pipeline_enabled` switch and decides when [AssetIndexService] runs.
@@ -56,11 +57,23 @@ class AssetIndexingController(
     private val markerScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     init {
-        // A finished walk is a clean stop; every other stop path ends the marker explicitly.
+        // Any state that is not a running walk is a clean stop (finished, skipped for want of an assets/ folder,
+        // or a failure the walk caught); ending is a no-op unless this owner began. The flow is conflated, so a
+        // fast walk may never show Counting here. A walk that throws is therefore no longer a breaker signal.
         markerScope.launch {
-            indexService.progress.collect { if (it is AssetIndexProgress.Finished) runMarker.end(MARKER_OWNER) }
+            indexService.progress.collect {
+                // Re-read the current value: a stale Idle handled after a new walk began must not end its marker.
+                if (!isWalking(it) && !isWalking(indexService.progress.value)) runMarker.end(MARKER_OWNER)
+            }
         }
     }
+
+    private fun isWalking(p: AssetIndexProgress) = p is AssetIndexProgress.Counting || p is AssetIndexProgress.Indexing
+
+    private val _registrations = MutableStateFlow(0)
+
+    /** Counts files recorded by [registerAttachment], so the plugin stage can pick them up. */
+    val registrations: StateFlow<Int> = _registrations.asStateFlow()
 
     val toggleVisible: Boolean get() = toggleVisibleProvider()
 
@@ -95,6 +108,15 @@ class AssetIndexingController(
     fun onGraphReady(notesPath: EffectiveNotesPath, writeActor: DatabaseWriteActor?, fileSystem: FileSystem) {
         graph = GraphContext(notesPath, writeActor, fileSystem)
         reconcile()
+    }
+
+    /**
+     * Walks `assets/` again, for files that arrived without an attach (git pull, folder sync).
+     * Does nothing before the graph is ready or while a walk is running.
+     */
+    fun rescan() {
+        val running = progress.value.let { it is AssetIndexProgress.Counting || it is AssetIndexProgress.Indexing }
+        if (graph != null && !running) reconcile()
     }
 
     /** The graph is (re)loading or closing; `loadGraph` must never overlap the backfill. */
@@ -154,7 +176,7 @@ class AssetIndexingController(
                 notesPath = ctx.notesPath,
                 writeActor = ctx.writeActor,
                 fileSystem = ctx.fileSystem,
-            ).onLeft { logger.warn("Indexing attachment failed: ${it.message}") }
+            ).fold({ logger.warn("Indexing attachment failed: ${it.message}") }, { _registrations.update { n -> n + 1 } })
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {

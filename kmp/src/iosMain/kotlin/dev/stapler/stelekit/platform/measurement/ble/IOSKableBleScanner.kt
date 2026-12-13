@@ -69,7 +69,7 @@ private class IOSLeicaDistoKableDevice(
     private val _measurements = MutableSharedFlow<MeasurementReading>(extraBufferCapacity = 16)
 
     override val deviceName: String get() = advertisement.name ?: "Leica DISTO"
-    override val deviceId: String get() = advertisement.identifier
+    override val deviceId: String get() = advertisement.identifier.toString()
 
     override fun measurementFlow(): Flow<MeasurementReading> = _measurements.asSharedFlow()
 
@@ -79,7 +79,6 @@ private class IOSLeicaDistoKableDevice(
         while (attempt < MAX_RETRIES) {
             try {
                 peripheral.connect()
-                peripheral.requestMtu(100)
                 _connectionState.value = DeviceConnectionState.CONNECTED
                 launchMeasurementLoop()
                 return Unit.right()
@@ -163,7 +162,7 @@ private class IOSBoschGlmKableDevice(
     private val _measurements = MutableSharedFlow<MeasurementReading>(extraBufferCapacity = 16)
 
     override val deviceName: String get() = advertisement.name ?: "Bosch GLM"
-    override val deviceId: String get() = advertisement.identifier
+    override val deviceId: String get() = advertisement.identifier.toString()
 
     override fun measurementFlow(): Flow<MeasurementReading> = _measurements.asSharedFlow()
 

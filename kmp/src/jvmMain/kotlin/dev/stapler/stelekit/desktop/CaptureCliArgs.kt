@@ -29,8 +29,9 @@ fun runHeadlessCapture(
     text: String,
     socketPath: String = CaptureSocketPath.path(),
     pendingCaptureDirectory: String = PendingCapturesDirectory.path(),
+    timeoutMs: Long = CaptureSocketClient.DEFAULT_TIMEOUT_MS,
 ): CaptureSocketClient.CaptureSendResult {
-    val result = CaptureSocketClient.trySend(text, socketPath)
+    val result = CaptureSocketClient.trySend(text, socketPath, timeoutMs)
     if (!result.delivered) {
         PendingCaptureWriter.write(text, result.captureId, pendingCaptureDirectory)
     }

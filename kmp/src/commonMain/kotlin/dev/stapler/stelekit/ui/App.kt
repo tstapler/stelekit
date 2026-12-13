@@ -531,7 +531,10 @@ private fun GraphContent(deps: GraphContentDeps) {
     val consoleStack = rememberGraphContentConsoleSetup(deps, gitConfigRepository)
 
     // See GraphContentViewModelSetup.kt: blockStateManager, exportService, shareProvider, viewModel.
-    val viewModelStack = rememberGraphContentViewModelStack(deps, effectiveFileSystem, graphIoStack, clipboardProvider)
+    val viewModelStack = rememberGraphContentViewModelStack(
+        deps, effectiveFileSystem, graphIoStack, clipboardProvider,
+        graphLoadDeferred = { isParanoidMode && vaultState !is VaultState.Unlocked },
+    )
     val blockStateManager = viewModelStack.blockStateManager
     val exportService = viewModelStack.exportService
     val shareProvider = viewModelStack.shareProvider

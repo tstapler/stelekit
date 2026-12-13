@@ -1,7 +1,7 @@
 """
 SteleKit — MODULE.bazel
 Bzlmod-only (no WORKSPACE). JVM/Desktop + Android targets in scope.
-iOS and WASM remain Gradle-only until rules_kotlin adds Kotlin/Native support.
+Web builds through third_party/rules_kotlin_wasm, iOS through rules_kotlin_native (//kmp/ios).
 """
 
 module(
@@ -36,6 +36,7 @@ single_version_override(
     patches = [
         "//third_party/patches:rules_android_unzip.patch",
         "//third_party/patches:rules_android_zip.patch",
+        "//third_party/patches:rules_android_min_sdk.patch",
     ],
     patch_strip = 1,
 )
@@ -93,6 +94,8 @@ http_archive(
         # is preinstalled on both macOS and Linux CI runners and its in-place
         # file rewrite is identical on both platforms.
         "python3 -c 'p=\"unix/unxcfg.h\"; s=open(p).read(); old=\"   struct tm *gmtime(), *localtime();\"; guarded=\"#if !defined(__GLIBC__) && !defined(linux)\\n\" + old + \"\\n#endif\"; s = s.replace(old, guarded, 1); open(p, \"w\").write(s)'",
+        # unzpriv.h's `#define CR 13` breaks winnt.h in Windows SDK 10.0.26100, which has a member `CR`.
+        "python3 -c 'import re\nfor p in (\"win32/nt.c\", \"win32/win32.c\"):\n s=open(p, encoding=\"latin-1\").read(); s, n = re.subn(r\"(?m)^(#include <windows.h>.*)$\", lambda m: \"#pragma push_macro(\\\"CR\\\")\\n#undef CR\\n\" + m[1] + \"\\n#pragma pop_macro(\\\"CR\\\")\", s); assert n == 1, p; open(p, \"w\", encoding=\"latin-1\").write(s)'",
     ],
 )
 
@@ -202,8 +205,54 @@ maven.install(
     # maintained, drop-in-compatible fork, same com.jcraft.jsch package) is the intended
     # sole jsch implementation on the classpath. Mirrors kmp/build.gradle.kts's
     # `exclude(group = "com.jcraft", module = "jsch")` on the Gradle side.
+    # This hub is Android's (desktop uses maven_desktop). Root POMs and KMP metadata would otherwise
+    # pull desktop builds, whose classes shadow the Android ones in the APK.
     excluded_artifacts = [
         "com.jcraft:jsch",
+        "androidx.compose.runtime:runtime-desktop",
+        "androidx.compose.runtime:runtime-retain-desktop",
+        "androidx.compose.runtime:runtime-saveable-desktop",
+        "androidx.lifecycle:lifecycle-runtime-compose-desktop",
+        "androidx.lifecycle:lifecycle-runtime-desktop",
+        "androidx.lifecycle:lifecycle-viewmodel-desktop",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate-desktop",
+        "androidx.navigationevent:navigationevent-desktop",
+        "androidx.savedstate:savedstate-compose-desktop",
+        "androidx.savedstate:savedstate-desktop",
+        "io.coil-kt.coil3:coil-compose-core-jvm",
+        "io.coil-kt.coil3:coil-compose-jvm",
+        "io.coil-kt.coil3:coil-core-jvm",
+        "io.coil-kt.coil3:coil-jvm",
+        "io.coil-kt.coil3:coil-network-core-jvm",
+        "io.coil-kt.coil3:coil-network-ktor3-jvm",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose-desktop",
+        "org.jetbrains.androidx.savedstate:savedstate-compose-desktop",
+        "org.jetbrains.compose.animation:animation-core-desktop",
+        "org.jetbrains.compose.animation:animation-desktop",
+        "org.jetbrains.compose.components:components-resources-desktop",
+        "org.jetbrains.compose.foundation:foundation-desktop",
+        "org.jetbrains.compose.foundation:foundation-layout-desktop",
+        "org.jetbrains.compose.material3:material3-desktop",
+        "org.jetbrains.compose.material:material-icons-core-desktop",
+        "org.jetbrains.compose.material:material-icons-extended-desktop",
+        "org.jetbrains.compose.material:material-ripple-desktop",
+        "org.jetbrains.compose.runtime:runtime-desktop",
+        "org.jetbrains.compose.runtime:runtime-saveable-desktop",
+        "org.jetbrains.compose.ui:ui-backhandler-desktop",
+        "org.jetbrains.compose.ui:ui-desktop",
+        "org.jetbrains.compose.ui:ui-geometry-desktop",
+        "org.jetbrains.compose.ui:ui-graphics-desktop",
+        "org.jetbrains.compose.ui:ui-test-desktop",
+        "org.jetbrains.compose.ui:ui-test-junit4-desktop",
+        "org.jetbrains.compose.ui:ui-text-desktop",
+        "org.jetbrains.compose.ui:ui-unit-desktop",
+        "org.jetbrains.compose.ui:ui-util-desktop",
+        "org.jetbrains.skiko:skiko",
+        "org.jetbrains.skiko:skiko-awt",
+        "org.jetbrains.skiko:skiko-awt-runtime-linux-x64",
+        "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64",
+        "org.jetbrains.skiko:skiko-awt-runtime-macos-x64",
+        "org.jetbrains.skiko:skiko-awt-runtime-windows-x64",
     ],
     artifacts = [
         # ── Kotlin stdlib (required by rules_kotlin kt_jvm_library) ──────────
@@ -223,11 +272,12 @@ maven.install(
         "io.arrow-kt:arrow-resilience-jvm:2.2.1.1",
 
         # ── Kotlinx ──────────────────────────────────────────────────────────
-        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
-        "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
-        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0",
-        "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.11.0",
-        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.10.2",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.10.2",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.10.2",
+        # The compat build, as Gradle resolves it: Kable's dependencies still use kotlinx.datetime.Clock.
+        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1-0.6.x-compat",
         "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.10.0",
 
         # ── Jetbrains markdown (KMP — use -jvm classifier) ───────────────────
@@ -245,24 +295,6 @@ maven.install(
         "app.cash.sqldelight:android-driver:2.3.2",         # Android SQLite driver
         "com.github.requery:sqlite-android:3.49.0",         # Android custom SQLite
 
-        # ── Compose Desktop (JVM) — correct group IDs verified on Maven Central ─
-        # Skiko AWT runtime is a transitive dep; pin to match Gradle resolutionStrategy
-        "org.jetbrains.skiko:skiko-awt-runtime-linux-x64:0.9.37.4",
-        "org.jetbrains.skiko:skiko-awt-runtime-macos-arm64:0.9.37.4",
-        "org.jetbrains.skiko:skiko-awt-runtime-macos-x64:0.9.37.4",
-        "org.jetbrains.skiko:skiko-awt-runtime-windows-x64:0.9.37.4",
-
-        # Compose Multiplatform — exact versions as resolved by Gradle (from Gradle resolution analysis)
-        # Note: compose.material3 1.10.3 does not exist on Maven Central; Gradle resolves to 1.9.0.
-        # compose.material:material-icons-extended resolves to 1.7.3 with -desktop suffix.
-        "org.jetbrains.compose.runtime:runtime-desktop:1.10.3",
-        "org.jetbrains.compose.foundation:foundation-desktop:1.10.3",
-        "org.jetbrains.compose.material3:material3-desktop:1.9.0",  # 1.10.3 not on Maven Central; 1.9.0 resolved by Gradle
-        "org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3",  # Gradle-resolved version
-        "org.jetbrains.compose.components:components-resources-desktop:1.10.3",
-        "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.10.3",
-        "org.jetbrains.compose.ui:ui-test-junit4-desktop:1.10.3",
-
         # ── Jetpack lifecycle (KMP — no -jvm suffix; correct IDs verified on Maven Central) ───
         # Compose 1.10.3 (org.jetbrains.compose.ui:ui) requires lifecycle 2.9.6.
         # lifecycle-runtime-compose:2.8.4 has a hard constraint [lifecycle-runtime:2.8.4]
@@ -270,9 +302,11 @@ maven.install(
         "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.6",
         "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.6",
 
-        # ── Coil 3 (KMP — use -jvm classifier) ───────────────────────────────
-        "io.coil-kt.coil3:coil-compose-jvm:3.2.0",
-        "io.coil-kt.coil3:coil-network-ktor3-jvm:3.2.0",
+        # ── Coil 3 ───────────────────────────────────────────────────────────
+        "io.coil-kt.coil3:coil-compose-android:3.2.0",
+        # Gradle's version; nothing else holds it up.
+        "androidx.compose.material:material-ripple-android:1.9.3",
+        "io.coil-kt.coil3:coil-network-ktor3-android:3.2.0",
 
         # ── Ktor 3.1.3 (KMP — use -jvm classifier) ────────────────────────────
         "io.ktor:ktor-client-core-jvm:3.1.3",
@@ -280,13 +314,6 @@ maven.install(
         "io.ktor:ktor-serialization-kotlinx-json-jvm:3.1.3",
         "io.ktor:ktor-client-okhttp-jvm:3.1.3",
         "io.ktor:ktor-client-mock-jvm:3.1.3",
-
-        # ── MCP server SDK (graph-mcp-server) — transitively needs Ktor server-core/SSE,
-        # a different Ktor artifact family/version than the client deps above.
-        "io.modelcontextprotocol:kotlin-sdk-server-jvm:0.15.0",
-        "io.modelcontextprotocol:kotlin-sdk-testing-jvm:0.15.0",
-        "io.ktor:ktor-server-core-jvm:3.5.1",
-        "io.ktor:ktor-server-sse-jvm:3.5.1",
 
         # ── ktoml (KMP — TOML parsing for .stele-sections manifest) ─────────
         "com.akuleshov7:ktoml-core-jvm:0.7.1",
@@ -349,8 +376,15 @@ maven.install(
         # Versions are taken from: ./gradlew :kmp:dependencies
         # --configuration debugRuntimeClasspath (Android resolved versions, highest wins).
 
-        # Compose runtime — align to 1.10.5 (what JetBrains Compose 1.10.3 expects)
-        "androidx.compose.runtime:runtime-annotation:1.10.5",
+        # Compose runtime — Gradle's version (JetBrains Compose 1.10.3 asks for 1.10.5)
+        "androidx.compose.runtime:runtime:1.10.6",
+        "androidx.compose.material:material-ripple:1.9.3",
+        "androidx.collection:collection-ktx:1.5.0",
+        "com.squareup.okio:okio:3.17.0",
+        "com.google.guava:guava:31.1-android",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-guava:1.10.2",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-reactive:1.10.2",
+        "androidx.compose.runtime:runtime-annotation:1.10.6",
 
         # collection — Glance 1.1.1 constrains [1.4.2]; pin at 1.5.0 (Gradle resolves 1.5.0)
         "androidx.collection:collection:1.5.0",
@@ -379,15 +413,15 @@ maven.install(
         "androidx.savedstate:savedstate-ktx:1.3.3",
 
         # customview — older Glance UI transitives
-        "androidx.customview:customview:1.1.0",
+        "androidx.customview:customview:1.0.0",
         "androidx.customview:customview-poolingcontainer:1.0.0",
 
         # core — MLKit and older Glance/Compat pull 1.13.0; pin at 1.16.0
         "androidx.core:core:1.16.0",
 
         # annotation — various old artifacts constrain older versions
-        "androidx.annotation:annotation:1.9.1",
-        "androidx.annotation:annotation-jvm:1.9.1",
+        "androidx.annotation:annotation:1.10.0",
+        "androidx.annotation:annotation-jvm:1.10.0",
 
         # Test infrastructure — ui-test-junit4 → espresso-core:3.5.0 → runner:1.5.0
         # runner:1.5.0 has hard constraint [monitor:1.6.0]; pin everything at latest
@@ -399,26 +433,26 @@ maven.install(
         "androidx.test.espresso:espresso-idling-resource:3.6.0",
 
         # Fragment — activity and espresso pull older versions with hard ranges
-        "androidx.fragment:fragment:1.8.5",
-        "androidx.fragment:fragment-ktx:1.8.5",
+        "androidx.fragment:fragment:1.5.4",
+        "androidx.fragment:fragment-ktx:1.5.4",
 
         # Window — Glance and newer compose pull different versions
         "androidx.window:window:1.5.0",
         "androidx.window:window-core:1.5.0",
 
         # Tracing — compose and old APIs conflict
-        "androidx.tracing:tracing:1.3.0",
+        "androidx.tracing:tracing:1.2.0",
 
         # startup — ProfileInstaller and others have constraints
-        "androidx.startup:startup-runtime:1.2.0",
+        "androidx.startup:startup-runtime:1.1.1",
 
         # profileinstaller — Compose pulls this transitively
-        "androidx.profileinstaller:profileinstaller:1.4.0",
+        "androidx.profileinstaller:profileinstaller:1.4.1",
 
         # ── AndroidX ─────────────────────────────────────────────────────────
         "androidx.activity:activity-compose:1.9.2",
         "androidx.appcompat:appcompat:1.7.0",
-        "androidx.core:core-ktx:1.15.0",
+        "androidx.core:core-ktx:1.16.0",
         "androidx.documentfile:documentfile:1.0.1",
         "androidx.metrics:metrics-performance:1.0.0-beta02",
         "androidx.security:security-crypto:1.1.0-alpha06",
@@ -432,13 +466,12 @@ maven.install(
         "androidx.car.app:app-testing:1.7.0",
 
         # ── Jetpack Compose (Android) ─────────────────────────────────────────
-        # Pinned at 1.10.5 to match the AndroidX Compose version that JetBrains
-        # Compose Multiplatform 1.10.3 was compiled against.
-        "androidx.compose.ui:ui:1.10.5",
-        "androidx.compose.ui:ui-graphics:1.10.5",
+        # Gradle's resolved Android version.
+        "androidx.compose.ui:ui:1.10.6",
+        "androidx.compose.ui:ui-graphics:1.10.6",
         "androidx.compose.material3:material3:1.4.0",
-        "androidx.compose.ui:ui-test-junit4:1.10.5",
-        "androidx.compose.ui:ui-test-manifest:1.10.5",
+        "androidx.compose.ui:ui-test-junit4:1.10.6",
+        "androidx.compose.ui:ui-test-manifest:1.10.6",
 
         # ── MLKit (Android) ───────────────────────────────────────────────────
         "com.google.mlkit:genai-prompt:1.0.0-beta2",
@@ -458,7 +491,7 @@ maven.install(
         "com.microsoft.onnxruntime:onnxruntime-android:1.20.0",
 
         # ── ExifInterface (Android) ───────────────────────────────────────────
-        "androidx.exifinterface:exifinterface:1.3.7",
+        "androidx.exifinterface:exifinterface:1.4.1",
 
         # ── PDFBox Android ────────────────────────────────────────────────────
         "com.tom-roush:pdfbox-android:2.0.27.0",
@@ -478,7 +511,9 @@ maven.install(
         # JVM (desktop) uses material-icons-extended-desktop:1.7.3 (already pinned above).
         # Android compilation needs the Jetpack AAR. 1.10.5 doesn't exist on Google Maven;
         # the latest Jetpack release is 1.7.8 — use that.
-        "androidx.compose.material:material-icons-extended:1.7.8",
+        "androidx.compose.material:material-icons-extended:1.7.6",
+        # `Res` for commonMain/composeResources (the sketch fonts) and its Android context provider.
+        "org.jetbrains.compose.components:components-resources-android:1.10.3",
 
 
         # ── Test dependencies ─────────────────────────────────────────────────
@@ -519,6 +554,132 @@ maven.install(
 )
 
 use_repo(maven, "maven")
+
+# Desktop/JVM dependencies, resolved apart from Android's. In one hub the androidx root POMs pull their
+# -android variants onto the desktop classpath (and kotlinx-coroutines-android breaks Dispatchers.Main).
+# Android targets use @maven; every JVM target uses @maven_desktop. Repin: REPIN=1 bazel run @maven_desktop//:pin
+maven.install(
+    name = "maven_desktop",
+    lock_file = "//:rules_jvm_external++maven+maven_desktop_install.json",
+    known_contributing_modules = ["stelekit"],
+    use_starlark_android_rules = True,
+    aar_import_bzl_label = "@rules_android//android:rules.bzl",
+    version_conflict_policy = "pinned",
+    generate_compat_repositories = False,
+    fetch_sources = False,
+    excluded_artifacts = [
+        "org.jetbrains.kotlinx:kotlinx-coroutines-android",
+        "com.jcraft:jsch",
+        "androidx.compose.animation:animation-android",
+        "androidx.compose.animation:animation-core-android",
+        "androidx.compose.foundation:foundation-android",
+        "androidx.compose.foundation:foundation-layout-android",
+        "androidx.compose.material:material-android",
+        "androidx.compose.material:material-ripple-android",
+        "androidx.compose.runtime:runtime-android",
+        "androidx.compose.runtime:runtime-annotation-android",
+        "androidx.compose.runtime:runtime-retain-android",
+        "androidx.compose.runtime:runtime-saveable-android",
+        "androidx.compose.ui:ui-android",
+        "androidx.compose.ui:ui-geometry-android",
+        "androidx.compose.ui:ui-graphics-android",
+        "androidx.compose.ui:ui-text-android",
+        "androidx.compose.ui:ui-tooling-preview-android",
+        "androidx.compose.ui:ui-unit-android",
+        "androidx.compose.ui:ui-util-android",
+        "androidx.lifecycle:lifecycle-runtime-android",
+        "androidx.lifecycle:lifecycle-runtime-compose-android",
+        "androidx.lifecycle:lifecycle-runtime-ktx-android",
+        "androidx.lifecycle:lifecycle-viewmodel-android",
+        "androidx.lifecycle:lifecycle-viewmodel-compose-android",
+        "androidx.lifecycle:lifecycle-viewmodel-savedstate-android",
+        "androidx.navigationevent:navigationevent-android",
+        "androidx.savedstate:savedstate-android",
+        "androidx.savedstate:savedstate-compose-android",
+        "androidx.tracing:tracing-android",
+    ],
+    artifacts = [
+        # Pinned to what Gradle's desktop runtime resolves.
+        "io.ktor:ktor-serialization-kotlinx-jvm:3.5.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json-io-jvm:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-slf4j:1.11.0",
+        "org.jetbrains.compose.material:material-ripple-desktop:1.10.3",
+        # The root artifact is empty once -android is excluded.
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose-desktop:2.9.6",
+        "app.cash.sqldelight:async-extensions-jvm:2.3.2",
+        "app.cash.sqldelight:coroutines-extensions-jvm:2.3.2",
+        "app.cash.sqldelight:runtime-jvm:2.3.2",
+        "app.cash.sqldelight:sqlite-driver:2.3.2",
+        "com.akuleshov7:ktoml-core-jvm:0.7.1",
+        "com.fleeksoft.ksoup:ksoup-jvm:0.2.6",
+        "com.github.tulskiy:jkeymaster:1.3",
+        "com.google.zxing:core:3.5.4",
+        "com.squareup.okio:okio-fakefilesystem-jvm:3.17.0",
+        "io.arrow-kt:arrow-core-jvm:2.2.1.1",
+        "io.arrow-kt:arrow-fx-coroutines-jvm:2.2.1.1",
+        "io.arrow-kt:arrow-optics-jvm:2.2.1.1",
+        "io.arrow-kt:arrow-resilience-jvm:2.2.1.1",
+        "io.coil-kt.coil3:coil-compose-jvm:3.2.0",
+        "io.coil-kt.coil3:coil-network-ktor3-jvm:3.2.0",
+        "io.github.petertrr:kotlin-multiplatform-diff-jvm:1.3.0",
+        "io.github.takahirom.roborazzi:roborazzi-compose-desktop-desktop:1.59.0",
+        "io.github.takahirom.roborazzi:roborazzi-core-jvm:1.59.0",
+        "io.github.takahirom.roborazzi:roborazzi-painter-jvm:1.59.0",
+        "io.kotest:kotest-property-jvm:6.2.4",
+        "io.ktor:ktor-client-content-negotiation-jvm:3.1.3",
+        "io.ktor:ktor-client-core-jvm:3.1.3",
+        "io.ktor:ktor-client-mock-jvm:3.1.3",
+        "io.ktor:ktor-client-okhttp-jvm:3.1.3",
+        "io.ktor:ktor-serialization-kotlinx-json-jvm:3.5.1",
+        "io.ktor:ktor-server-core-jvm:3.5.1",
+        "io.ktor:ktor-server-sse-jvm:3.5.1",
+        "io.modelcontextprotocol:kotlin-sdk-server-jvm:0.15.0",
+        "io.modelcontextprotocol:kotlin-sdk-testing-jvm:0.15.0",
+        "io.opentelemetry:opentelemetry-api:1.43.0",
+        "io.opentelemetry:opentelemetry-exporter-logging:1.43.0",
+        "io.opentelemetry:opentelemetry-sdk:1.43.0",
+        "io.projectreactor.tools:blockhound:1.0.9.RELEASE",
+        "junit:junit:4.13.2",
+        "org.apache.pdfbox:pdfbox:3.0.4",
+        "org.apache.xmlgraphics:batik-anim:1.18",
+        "org.apache.xmlgraphics:batik-bridge:1.18",
+        "org.bouncycastle:bcprov-jdk18on:1.80",
+        "org.eclipse.jgit:org.eclipse.jgit.ssh.apache:7.3.0.202506031305-r",
+        "org.eclipse.jgit:org.eclipse.jgit:7.3.0.202506031305-r",
+        "org.graalvm.polyglot:js-community:24.1.1",
+        "org.graalvm.polyglot:polyglot:24.1.1",
+        "org.jetbrains.androidx.lifecycle:lifecycle-runtime-compose:2.9.6",
+        "org.jetbrains.androidx.lifecycle:lifecycle-viewmodel-compose:2.9.6",
+        "org.jetbrains.compose.components:components-resources-desktop:1.10.3",
+        "org.jetbrains.compose.desktop:desktop-jvm-linux-x64:1.10.3",
+        # Packaging-only: macOS/Windows jpackage builds pick one of these (kmp/BUILD.bazel fat jars).
+        "org.jetbrains.compose.desktop:desktop-jvm-macos-arm64:1.10.3",
+        "org.jetbrains.compose.desktop:desktop-jvm-macos-x64:1.10.3",
+        "org.jetbrains.compose.desktop:desktop-jvm-windows-x64:1.10.3",
+        "org.jetbrains.compose.foundation:foundation-desktop:1.10.3",
+        "org.jetbrains.compose.material3:material3-desktop:1.9.0",
+        "org.jetbrains.compose.material:material-icons-extended-desktop:1.7.3",
+        "org.jetbrains.compose.runtime:runtime-desktop:1.10.3",
+        "org.jetbrains.compose.ui:ui-test-junit4-desktop:1.10.3",
+        "org.jetbrains.kotlin:kotlin-reflect:2.4.10",
+        "org.jetbrains.kotlin:kotlin-stdlib:2.4.10",
+        "org.jetbrains.kotlin:kotlin-test-junit:2.4.10",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-core-jvm:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-coroutines-test-jvm:1.11.0",
+        "org.jetbrains.kotlinx:kotlinx-datetime-jvm:0.7.1",
+        "org.jetbrains.kotlinx:kotlinx-serialization-json-jvm:1.11.0",
+        "org.jetbrains:markdown-jvm:0.7.3",
+    ],
+    repositories = [
+        "https://maven-central.storage-download.googleapis.com/maven2",
+        "https://repo1.maven.org/maven2",
+        "https://maven.google.com",
+        "https://jitpack.io",
+    ],
+)
+
+use_repo(maven, "maven_desktop")
 
 # Maven repos that dependency modules declare without a lock file. Unpinned, Coursier resolves them
 # against Maven Central on every cold fetch, ignores --downloader_config and gets 429s in CI. Pinned,
@@ -588,14 +749,74 @@ maven.install(
 )
 use_repo(maven, "detekt_maven")
 
+# Generators behind //tools/codegen: the SQLDelight and Compose resource code the Gradle plugins run.
+# Keep versions equal to settings.gradle.kts. Repin: REPIN=1 bazel run @codegen_maven//:pin
+maven.install(
+    name = "codegen_maven",
+    artifacts = [
+        "app.cash.sqldelight:compiler-env:2.3.2",
+        "app.cash.sqldelight:core:2.3.2",
+        "app.cash.sqldelight:sqlite-3-18-dialect:2.3.2",
+        "app.cash.sql-psi:environment:0.7.3",
+    ],
+    lock_file = "//:rules_jvm_external++maven+codegen_maven_install.json",
+    fetch_sources = False,
+    repositories = _MIRRORED_REPOSITORIES,
+)
+
+# Only the plugin jars: their dependencies are Gradle itself and the Kotlin Gradle plugin.
+[
+    maven.artifact(
+        name = "codegen_maven",
+        artifact = artifact,
+        exclusions = ["*:*"],
+        group = group,
+        version = version,
+    )
+    for group, artifact, version in [
+        ("app.cash.sqldelight", "gradle-plugin", "2.3.2"),
+        ("org.jetbrains.compose", "compose-gradle-plugin", "1.10.3"),
+    ]
+]
+
+use_repo(maven, "codegen_maven")
+
+# JMH for //kmp:jvm_benchmark. A separate hub so it cannot move a version on the app classpath; the Kotlin
+# stdlib comes from @maven_desktop. kotlinx-benchmark's annotations are typealiases of JMH's.
+# Repin: REPIN=1 bazel run @jmh_maven//:pin
+maven.install(
+    name = "jmh_maven",
+    artifacts = [
+        "org.jetbrains.kotlinx:kotlinx-benchmark-runtime-jvm:0.4.13",
+        "org.openjdk.jmh:jmh-core:1.37",
+        "org.openjdk.jmh:jmh-generator-annprocess:1.37",
+    ],
+    excluded_artifacts = [
+        "org.jetbrains.kotlin:kotlin-stdlib",
+        "org.jetbrains.kotlin:kotlin-stdlib-common",
+        "org.jetbrains:annotations",
+    ],
+    fetch_sources = False,
+    lock_file = "//:rules_jvm_external++maven+jmh_maven_install.json",
+    repositories = _MIRRORED_REPOSITORIES,
+)
+use_repo(maven, "jmh_maven")
+
 bazel_dep(name = "rules_detekt", version = "0.8.1.13", repo_name = "bazel_rules_detekt")
 
 # The rules default to -Xmx128m, too small for this source tree.
 register_toolchains("//:detekt_toolchain")
 
+android_profgen_repository = use_repo_rule("//third_party/android_baseline:profgen.bzl", "android_profgen_repository")
+
+android_profgen_repository(name = "android_profgen")
+
 # Custom android toolchain that uses the Bazel-built unzip (registered before
 # the rules_android default so it wins toolchain resolution for aar_import).
 register_toolchains("//:stelekit_android_toolchain")
+
+# Placeholder cc toolchains for android/arm64, armv7, x86_64 and x86 (see toolchains/android_abi_stub/BUILD.bazel).
+register_toolchains("//toolchains/android_abi_stub:arm64_toolchain", "//toolchains/android_abi_stub:armv7_toolchain", "//toolchains/android_abi_stub:x86_64_toolchain", "//toolchains/android_abi_stub:x86_toolchain")
 
 ###############################################################################
 # Rust (native libsql JNI driver)
@@ -733,7 +954,7 @@ kotlin_extensions = use_extension("@rules_kotlin//src/main/starlark/core/reposit
 use_repo(kotlin_extensions, "com_github_jetbrains_kotlin_git")
 
 kmp_klibs = use_extension("//third_party/kmp_klibs:extensions.bzl", "kmp_klibs")
-use_repo(kmp_klibs, "kmp_wasm", "skiko_wasm_runtime")
+use_repo(kmp_klibs, "kmp_ios_device", "kmp_ios_sim", "kmp_ios_x64", "kmp_wasm", "skiko_wasm_runtime")
 
 web_bundler = use_extension("//third_party/web_bundler:node_modules.bzl", "web_bundler")
 use_repo(web_bundler, "web_node_modules")
@@ -753,3 +974,41 @@ use_repo(web_bundler, "web_node_modules")
         ("macos_arm64", "arm64-macos", "28bab047c4ce845c5c1da111222ffee5fafcec0bbedd046ad8b3dcae0fd57076"),
     ]
 ]
+
+###############################################################################
+# Kotlin/Native (iOS) — //kmp/ios, ADR-021. Builds on macOS only.
+###############################################################################
+
+bazel_dep(name = "apple_support", version = "2.5.2", repo_name = "build_bazel_apple_support")
+bazel_dep(name = "rules_swift", version = "3.1.2", repo_name = "build_bazel_rules_swift")
+bazel_dep(name = "rules_kotlin_native", version = "0.1.0")
+archive_override(
+    module_name = "rules_kotlin_native",
+    integrity = "sha256-DFtfsiI4SH6YAyVl197Nd0uEAPLCKXnq120rTKwcKe8=",
+    strip_prefix = "rules_kotlin_native-b2557c451d2807a24622788f4ec585f02e7a1b25",
+    urls = ["https://github.com/kitterion/rules_kotlin_native/archive/b2557c451d2807a24622788f4ec585f02e7a1b25.tar.gz"],
+)
+
+# rules_kotlin_native asks for newer versions; hold the ones the JVM and Android builds already resolve.
+single_version_override(
+    module_name = "apple_support",
+    version = "2.5.2",
+)
+single_version_override(
+    module_name = "rules_cc",
+    version = "0.2.17",
+)
+single_version_override(
+    module_name = "rules_java",
+    version = "9.3.0",
+)
+single_version_override(
+    module_name = "rules_swift",
+    version = "3.1.2",
+)
+
+# rules_swift's worker needs it, and 3.6.1 uses cc_library without load(), which Bazel 9 rejects.
+single_version_override(
+    module_name = "nlohmann_json",
+    version = "3.12.0.bcr.1",
+)

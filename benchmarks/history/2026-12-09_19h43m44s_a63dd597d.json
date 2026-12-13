@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-12-09 19:43:44 UTC",
+  "gitSha": "a63dd597d",
+  "branch": "main",
+  "graphConfig": "xlarge",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 0,
+  "phase2Ms": 0,
+  "phase3Ms": 1,
+  "totalMs": 1,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 33,
+  "jankLoadP50Ms": -1,
+  "jankLoadP95Ms": -1,
+  "jankFactor": -0.03,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 1166,
+      "pct": 33.5
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 279,
+      "pct": 8.0
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 227,
+      "pct": 6.5
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 181,
+      "pct": 5.2
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 174,
+      "pct": 5.0
+    },
+    {
+      "frame": "java.nio.DirectByteBuffer_[k]",
+      "samples": 73,
+      "pct": 2.1
+    },
+    {
+      "frame": "dev.stapler.stelekit.parsing.lexer.Token_[k]",
+      "samples": 70,
+      "pct": 2.0
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 69,
+      "pct": 2.0
+    },
+    {
+      "frame": "char[]_[k]",
+      "samples": 59,
+      "pct": 1.7
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.SymbolTable$Entry_[k]",
+      "samples": 57,
+      "pct": 1.6
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 20307,
+      "pct": 96.6
+    },
+    {
+      "frame": "/tmp/sqlite-3.51.3.0-d273ed1f-ab4c-4e1a-911c-d852cd3f0e0f-libsqlitejdbc.so",
+      "samples": 297,
+      "pct": 1.4
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 54,
+      "pct": 0.3
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 41,
+      "pct": 0.2
+    },
+    {
+      "frame": "munmap",
+      "samples": 17,
+      "pct": 0.1
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 11,
+      "pct": 0.1
+    },
+    {
+      "frame": "prctl",
+      "samples": 9,
+      "pct": 0.0
+    },
+    {
+      "frame": "dev/stapler/stelekit/util/ContentHasher.sha256_[1]",
+      "samples": 7,
+      "pct": 0.0
+    },
+    {
+      "frame": "__mmap",
+      "samples": 7,
+      "pct": 0.0
+    },
+    {
+      "frame": "syscall",
+      "samples": 7,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": []
+}

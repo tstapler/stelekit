@@ -68,13 +68,14 @@ abstract class BackgroundTaskSchedulerContract {
         val store: TaskSettingsStore,
         val storeSettings: ContractSettings,
         val ledgerSettings: Settings,
+        val registry: TaskRegistry,
     )
 
     private fun fixture(ledgerSettings: Settings = ContractSettings()): Fixture {
         val registry = TaskRegistry()
         val storeSettings = ContractSettings()
         val store = TaskSettingsStore(storeSettings, LegacyConfigSeed.None, registry)
-        return Fixture(createScheduler(ledgerSettings, store, registry), store, storeSettings, ledgerSettings)
+        return Fixture(createScheduler(ledgerSettings, store, registry), store, storeSettings, ledgerSettings, registry)
     }
 
     private val g1 = TaskKey(TaskKind("git-sync"), TaskScope("g1"))
@@ -281,5 +282,20 @@ abstract class BackgroundTaskSchedulerContract {
         val replaced = pendingOneShot(f.scheduler, download)
         assertNotEquals(first?.requestId, replaced?.requestId)
         assertNotNull(replaced)
+    }
+
+    @Test
+    fun pauseAndCancelAll_should_leaveAppWideOneShotPending_When_ScopeIsAGraph() = runTest {
+        val f = fixture()
+        val defaults = config(60)
+        f.registry.register(download.kind, TaskSpec(null, "Model download", TaskShape.OneShot, defaults, false, 0)) { _, _ ->
+            TaskRunResult.Success
+        }
+        f.scheduler.runOnce(download, TaskConstraints())
+        val queued = assertNotNull(pendingOneShot(f.scheduler, download))
+        f.scheduler.pause(g1.scope)
+        assertEquals(queued.requestId, pendingOneShot(f.scheduler, download)?.requestId)
+        f.scheduler.cancelAll(g1.scope)
+        assertEquals(queued.requestId, pendingOneShot(f.scheduler, download)?.requestId)
     }
 }

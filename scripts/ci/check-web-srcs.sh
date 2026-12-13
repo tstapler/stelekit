@@ -4,7 +4,7 @@ set -euo pipefail
 export LC_ALL=C
 cd "$(dirname "$0")/../.."
 
-tracked=$(git -c core.quotePath=false ls-files kmp/src/commonMain kmp/src/wasmJsMain | grep -vE '/BUILD\.bazel$|^kmp/src/commonMain/bazel_stubs/' | sort)
+tracked=$(git -c core.quotePath=false ls-files kmp/src/commonMain kmp/src/wasmJsMain | grep -vE '/BUILD\.bazel$' | sort)
 status=0
 
 # $1: target name, $2: query listing the files it declares.
@@ -21,8 +21,6 @@ check() {
     echo "$1 declares every file checked."
   fi
 }
-
-check //kmp:web_dist_gradle 'labels(srcs, labels(srcs, //kmp:web_dist_gradle))'
 
 # The shipped bundle: static files, demo graph and fonts. SQLDelight schemas reach it as checked-in
 # Kotlin (kmp/src/generated), which CI keeps in step.

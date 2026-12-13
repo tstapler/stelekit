@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '../kmp/src/wasmJsMain/kotlin/dev/stapler/stelekit');
 const source = name => fs.readFileSync(path.join(root, name), 'utf8');
 function inlineJs(file, name) {
-  const text = source(file).split(`fun ${name}(`)[1];
+  const text = source(file).split(`fun ${name}(`)[1]?.split(/\n(?:private |internal )?(?:suspend )?fun /)[0];
   assert.ok(text, `Missing ${name}`);
   const match = text.match(/js\(\s*"""([\s\S]*?)"""\s*\)/);
   if (match) return match[1];
@@ -16,6 +16,18 @@ function inlineJs(file, name) {
   assert.ok(single, `Missing inline JS in ${name}`);
   return JSON.parse(single[1]);
 }
+test('mounted folder reconnect starts the graph-bound native request before launching completion', () => {
+  const main = source('browser/Main.kt');
+  const callback = main.split('onReconnectHostDirectory = {')[1]?.split('onContinueWithoutHostDirectory =')[0];
+  assert.ok(callback);
+  const begin = callback.indexOf('beginHostDirectoryAccessRequest(opfsFileSystem.currentGraphId())');
+  const launch = callback.indexOf('scope.launch');
+  assert.ok(begin >= 0 && launch > begin);
+  assert.ok(callback.includes('completeHostDirectoryAccessRequest(request)'));
+  assert.ok(callback.includes('showReconnectUnavailable()'));
+  assert.ok(!callback.includes('requestHostDirectoryAccess('));
+});
+
 function harness(postError) {
   const listeners = new Map();
   const timers = new Set();
@@ -95,7 +107,7 @@ test('boot failure wiring preserves stored graph pointers and offers retry, not 
   assert.doesNotMatch(failure, /GraphBackend.IN_MEMORY|DemoFileSystem\(\)/);
   assert.match(main, /Fatal startup error:[\s\S]*?showBootError\(\)/);
   assert.match(source('browser/BootRefusal.kt'), /fun showBootError\(/);
-  assert.match(source('browser/BootRefusal.kt'), /Browser storage or a linked folder/);
+  assert.match(source('browser/BootRefusal.kt'), /Browser storage could not be opened/);
 });
 test('held graph lock can be released and reacquired after failed initialization', async () => {
   let held = false;
@@ -259,7 +271,15 @@ test('startup stage markers bracket awaited work in normal and ephemeral boot pa
   bracket(normal, 'credential-migration', 'migrateLegacyGitCredential(graphId)', 'credential-migrated');
   bracket(normal, 'filesystem-loading', 'opfsFileSystem.preload(opfsGraphPath)', 'filesystem-ready');
   bracket(ephemeral, 'filesystem-loading', 'fileSystem.preload(graphPath)', 'filesystem-ready');
-  assert.match(normal, /markBootStage\("host-reconnecting"\)\s*(?:\/\/[^\n]*\n\s*)*val hostAccessState = reconnectLinkedFolderAtBoot\(opfsFileSystem.hostDirectorySync, graphId\)\s*markBootStage\("host-reconnected"\)/);
+  const gate = normal.indexOf('awaitLinkedFolderRecovery(opfsFileSystem.hostDirectorySync)');
+  assert.ok(gate > normal.indexOf('reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)'));
+  const databaseOpen = normal.indexOf('driverFactory.createDriverAsync(graphId)', gate);
+  const graphCreation = normal.indexOf('val graphManager = GraphManager(', gate);
+  const editableApp = normal.indexOf('StelekitApp(', gate);
+  assert.ok(databaseOpen > gate, 'recovery must precede opening the persistent database');
+  assert.ok(graphCreation > gate, 'recovery must precede creating the graph manager');
+  assert.ok(editableApp > gate, 'recovery must precede mounting the editable app');
+  assert.ok(normal.indexOf('markBootStage("host-reconnected")') > gate);
   bracket(normal, 'database-opening', 'driverFactory.createDriverAsync(graphId)', 'database-ready');
   bracket(ephemeral, 'database-opening', 'driverFactory.createEphemeralDriverAsync()', 'database-ready');
 });

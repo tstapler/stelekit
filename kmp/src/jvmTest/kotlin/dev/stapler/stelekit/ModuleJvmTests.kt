@@ -167,6 +167,7 @@ internal val MODULE_JVM_TESTS: Map<String, String> = mapOf(
     "dev.stapler.stelekit.ui.screens.AllPagesViewModelTest" to "ui_app",
     "dev.stapler.stelekit.ui.screens.git.GitSetupScreenCredentialPersistenceTest" to "ui_main",
     "dev.stapler.stelekit.ui.screens.git.GitSetupScreenSaveLogicTest" to "ui_app",
+    "dev.stapler.stelekit.ui.sketch.v2.ComposeTextMetricsProviderTest" to "ui_sketch",
     "dev.stapler.stelekit.voice.ClaudeLlmFormatterProviderTest" to "ai",
     "dev.stapler.stelekit.voice.GeminiLlmFormatterProviderTest" to "ai",
     "dev.stapler.stelekit.voice.OpenAiLlmFormatterProviderTest" to "ai",

@@ -1,5 +1,57 @@
 # Changelog
 
+## [0.127.13](https://github.com/tstapler/stelekit/compare/v0.127.12...v0.127.13) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ci:** make the Bazel coverage gate fail closed ([#828](https://github.com/tstapler/stelekit/issues/828)) ([02f83f4](https://github.com/tstapler/stelekit/commit/02f83f41aa919333a058de8ed2819d0e3ba0d019))
+
+## [0.127.12](https://github.com/tstapler/stelekit/compare/v0.127.11...v0.127.12) (2026-12-11)
+
+
+### Bug Fixes
+
+* **bench:** match Gradle JVM flags and fail on empty Bazel benchmark output ([#829](https://github.com/tstapler/stelekit/issues/829)) ([fcb546e](https://github.com/tstapler/stelekit/commit/fcb546e8e2148756c899da397ee96ca208bd60b6))
+* **build:** stop the Bazel instrumented-test runner reporting false greens ([#827](https://github.com/tstapler/stelekit/issues/827)) ([4970a45](https://github.com/tstapler/stelekit/commit/4970a45b0b467ed456ce99a8aa0cd65f0ca261f2))
+* **desktop:** follow-ups to Bazel dmg/msi packaging ([#822](https://github.com/tstapler/stelekit/issues/822)) ([#826](https://github.com/tstapler/stelekit/issues/826)) ([a5ebdc6](https://github.com/tstapler/stelekit/commit/a5ebdc64239d3e525cf6c5edfc50ace7aa7210a4))
+
+## [0.127.11](https://github.com/tstapler/stelekit/compare/v0.127.10...v0.127.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* Library delete and thumbnails, onboarding and vault loading, asset run marker ([#818](https://github.com/tstapler/stelekit/issues/818)) ([e291b04](https://github.com/tstapler/stelekit/commit/e291b04139a7c063b549b75ac7686c31e3d95174))
+
+## [0.127.10](https://github.com/tstapler/stelekit/compare/v0.127.9...v0.127.10) (2026-12-08)
+
+
+### Bug Fixes
+
+* **assets:** stop rebuilding the asset stack on every recomposition ([#816](https://github.com/tstapler/stelekit/issues/816)) ([674a13a](https://github.com/tstapler/stelekit/commit/674a13a902efe412118699852c3614711644d33f))
+
+## [0.127.9](https://github.com/tstapler/stelekit/compare/v0.127.8...v0.127.9) (2026-12-08)
+
+
+### Bug Fixes
+
+* **onboarding:** load the graph when onboarding finishes without picking a folder ([#812](https://github.com/tstapler/stelekit/issues/812)) ([fea5ddd](https://github.com/tstapler/stelekit/commit/fea5ddde97e391fd784b57e311285105d4db7c42))
+
+## [0.127.8](https://github.com/tstapler/stelekit/compare/v0.127.7...v0.127.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **release:** build the Android release APK with Gradle again ([#807](https://github.com/tstapler/stelekit/issues/807)) ([fe6af42](https://github.com/tstapler/stelekit/commit/fe6af422b78402fbb67de4aac6cc3cdd004a2558))
+
+## [0.127.7](https://github.com/tstapler/stelekit/compare/v0.127.6...v0.127.7) (2026-12-04)
+
+
+### Bug Fixes
+
+* **android:** keep the model download when a graph's tasks are paused or removed ([#803](https://github.com/tstapler/stelekit/issues/803)) ([ceb838a](https://github.com/tstapler/stelekit/commit/ceb838ad8c303ac6f5d2a943922617398919cabb))
+* **web:** preserve user activation for mounted folder reconnect ([98ed2dd](https://github.com/tstapler/stelekit/commit/98ed2dd20368b441478faff038e1f77b0175b94a))
+
 ## [0.127.6](https://github.com/tstapler/stelekit/compare/v0.127.5...v0.127.6) (2026-12-02)
 
 

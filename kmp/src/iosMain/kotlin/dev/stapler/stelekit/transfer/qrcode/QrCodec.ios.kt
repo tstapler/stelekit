@@ -20,7 +20,11 @@ import platform.CoreGraphics.CGImageRelease
 import platform.CoreGraphics.CGRectMake
 import platform.CoreImage.CIContext
 import platform.CoreImage.CIFilter
+import platform.CoreImage.createCGImage
+import platform.CoreImage.filterWithName
 import platform.Foundation.NSData
+import platform.Foundation.create
+import platform.Foundation.setValue
 
 /**
  * iOS [QrCodec] actual — encode-only (Epic 4.2; decode/receive deferred to Epic 4.4 per
@@ -112,6 +116,6 @@ actual object QrCodec {
     private fun ByteArray.toNSData(): NSData = if (isEmpty()) {
         NSData()
     } else {
-        usePinned { pinned -> NSData.dataWithBytes(pinned.addressOf(0), size.toULong()) }
+        usePinned { pinned -> NSData.create(bytes = pinned.addressOf(0), length = size.toULong()) }
     }
 }

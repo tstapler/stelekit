@@ -66,7 +66,7 @@ class ComponentGalleryScreenshotTest(
     companion object {
         private const val OUTPUT_DIR = "gallery"
 
-        /** `GALLERY_FILTER=dialogs-` (forwarded as the `gallery.filter` system property) renders only stories whose id starts with it (faster iteration). */
+        /** `--test_arg=--jvm_flag=-Dgallery.filter=dialogs-` (Gradle: `GALLERY_FILTER=dialogs-`) renders only stories whose id starts with it (faster iteration). */
         private val storyFilter: String? = System.getProperty("gallery.filter")?.takeIf { it.isNotBlank() }
 
         private val THEMES = listOf(StelekitThemeMode.LIGHT, StelekitThemeMode.DARK)
