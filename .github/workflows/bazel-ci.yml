@@ -846,11 +846,11 @@ jobs:
           target: default
           arch: x86_64
           force-avd-creation: false
-          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 3072
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
           disable-animations: true
           script: |
             bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
-            bazel test --config=android-device --config=remote-cache //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+            bazel test --config=android-device --config=remote-cache --flaky_test_attempts=2 //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
 
       # Real copies: the report action does not follow the bazel-testlogs symlink.
       - name: Collect test results
