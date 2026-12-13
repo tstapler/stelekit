@@ -12,6 +12,7 @@ import re
 import shlex
 import subprocess
 import sys
+import time
 from xml.sax.saxutils import quoteattr
 
 CODES = {"0": "ok", "-1": "error", "-2": "failure", "-3": "skipped", "-4": "skipped", "1": "start", "2": "in_progress"}
@@ -124,6 +125,46 @@ def adb_streaming(*args):
     return proc.returncode, "".join(lines)
 
 
+MIN_HEAP_MB = 256
+HEALED_HEAP = "512m"
+
+
+def heap_mb(prop):
+    """dalvik.vm.heapsize as MB; unset (zygote then falls back to a 16 MB limit) is 0."""
+    m = re.fullmatch(r"(\d+)([mMgG]?)", prop.strip())
+    if not m:
+        return 0
+    return int(m.group(1)) * (1024 if m.group(2).lower() == "g" else 1)
+
+
+def device_heap_mb():
+    return heap_mb(adb("shell", "getprop", "dalvik.vm.heapsize", check=False).stdout)
+
+
+def ensure_app_heap():
+    """Restart the framework with a sane app heap if the emulator booted without one.
+
+    A boot with dalvik.vm.heapsize unset gives every app a 16 MB heap, so the runner dies with
+    OutOfMemoryError before any test starts, on every retry (the state lives until the emulator stops).
+    """
+    if device_heap_mb() >= MIN_HEAP_MB:
+        return
+    print("dalvik.vm.heapsize is too small; restarting the framework with %s" % HEALED_HEAP, flush=True)
+    adb("root", check=False)
+    adb("wait-for-device")
+    adb("shell", "setprop", "dalvik.vm.heapsize", HEALED_HEAP)
+    adb("shell", "stop")
+    adb("shell", "start")
+    # sys.boot_completed stays 1 across a framework restart; the package service is the readiness signal.
+    deadline = time.time() + 180
+    while time.time() < deadline:
+        time.sleep(3)
+        if adb("shell", "pm", "path", "android", check=False).stdout.startswith("package:"):
+            break
+    if device_heap_mb() < MIN_HEAP_MB:
+        sys.exit("app heap is still below %d MB after restarting the framework" % MIN_HEAP_MB)
+
+
 def main(argv):
     if argv[:1] == ["--parse"]:
         code, msg = verdict(*parse(open(argv[1]).read()))
@@ -132,6 +173,7 @@ def main(argv):
     app_apk, test_apk, app_pkg, test_pkg = argv[:4]
     app_apk, test_apk = signed_apk(app_apk), signed_apk(test_apk)
     adb("wait-for-device")
+    ensure_app_heap()
     adb("install", "-r", "-t", app_apk)
     adb("install", "-r", "-t", test_apk)
     extra = shlex.split(os.environ.get("INSTRUMENT_ARGS", ""))

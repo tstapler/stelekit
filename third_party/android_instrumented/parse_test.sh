@@ -30,8 +30,17 @@ tmp=${TEST_TMPDIR:-$(mktemp -d)}
 cat > "$tmp/adb" <<'ADB'
 #!/bin/sh
 case "$1" in
+  root) echo root >> "$ADBLOG" ;;
   install) [ "$FAKE" = install_fails ] && { echo "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]" >&2; exit 1; } ;;
   shell)
+    case "$2 $3" in
+      "getprop dalvik.vm.heapsize") [ "$FAKE" = heap_unset ] && [ ! -e "$ADBLOG.healed" ] && exit 0
+        [ "$FAKE" = heap_stuck ] && exit 0
+        echo 512m; exit 0 ;;
+      "pm path") echo package:/system/framework/framework-res.apk; exit 0 ;;
+      "setprop dalvik.vm.heapsize") echo "setprop $4" >> "$ADBLOG"; touch "$ADBLOG.healed"; exit 0 ;;
+      "stop "|"start ") echo "$2" >> "$ADBLOG"; exit 0 ;;
+    esac
     case "$FAKE" in
       hang) echo "INSTRUMENTATION_STATUS: test=slow"; exec sleep 30 ;;
       adb_dies) cat "$FIXTURE"; echo "adb: device offline" >&2; exit 1 ;;
@@ -41,7 +50,7 @@ esac
 exit 0
 ADB
 chmod +x "$tmp/adb"
-export PATH="$tmp:$PATH" XML_OUTPUT_FILE="$tmp/test.xml" FIXTURE="$d/skips.txt"
+export ADBLOG="$tmp/adb.log" PATH="$tmp:$PATH" XML_OUTPUT_FILE="$tmp/test.xml" FIXTURE="$d/skips.txt"
 device() { FAKE=$1 timeout "${2:-20}" python3 "$run" app.apk test.apk app.pkg test.pkg > "$tmp/out" 2>&1; }
 
 device ok || fail "fake run should pass: $(cat "$tmp/out")"
@@ -71,6 +80,14 @@ grep -q 'adb exited 1: adb: device offline' "$tmp/out" || fail "adb error not re
 # Killed mid-run, as on a Bazel timeout: what was already printed must be in the log.
 device hang 3 && fail "hung run should not pass"
 grep -q '^INSTRUMENTATION_STATUS: test=slow' "$tmp/out" || fail "output not streamed: $(cat "$tmp/out")"
+
+# An emulator that booted without dalvik.vm.heapsize is restarted with one before the tests install.
+rm -f "$ADBLOG" "$ADBLOG.healed"
+device ok; [[ ! -e "$ADBLOG" ]] || fail "healthy heap must not restart the framework: $(cat "$ADBLOG")"
+device heap_unset || fail "unset heap should be healed: $(cat "$tmp/out")"
+[[ $(tr '\n' ' ' < "$ADBLOG") == "root setprop 512m stop start " ]] || fail "heal sequence: $(cat "$ADBLOG")"
+device heap_stuck 60 && fail "a heap that stays unset should fail"
+grep -q 'still below' "$tmp/out" || fail "stuck heap not reported: $(cat "$tmp/out")"
 
 [[ $fails == 0 ]] && echo ok
 exit $fails
