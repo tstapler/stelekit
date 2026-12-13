@@ -27,9 +27,6 @@ import dev.stapler.stelekit.ui.annotate.AnnotationEditorScreen
 import dev.stapler.stelekit.ui.annotate.AnnotationEditorViewModel
 import dev.stapler.stelekit.ui.annotate.AnnotationTool
 import dev.stapler.stelekit.ui.annotate.LOUPE_OVERLAY_TAG
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.unit.Density
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -112,13 +109,7 @@ class LoupeAlignmentE2ETest {
         val vm = AnnotationEditorViewModel(measurementRepository = InMemoryMeasurementAnnotationRepository())
             .also { it.initialize(img) }
         vm.selectTool(AnnotationTool.DISTANCE)
-        // The loupe is 120dp and the scan reaches 100px from its centre: the CI emulator is mdpi (120px), so raise the density.
-        rule.setContent {
-            val base = LocalDensity.current
-            CompositionLocalProvider(LocalDensity provides Density(maxOf(base.density, 2.5f), base.fontScale)) {
-                AnnotationEditorScreen(viewModel = vm, imageAnnotation = img)
-            }
-        }
+        rule.setContent { AnnotationEditorScreen(viewModel = vm, imageAnnotation = img) }
 
         val canvas = rule.onNodeWithContentDescription("Annotation canvas — tap to place points")
         rule.waitUntil(timeoutMillis = 20_000) {
@@ -146,6 +137,7 @@ class LoupeAlignmentE2ETest {
         }
         rule.waitForIdle()
         val l = captureLoupe()
+        // The loupe is 120dp and the scan reaches 100px from its centre, so the CI emulator needs a phone-density profile.
         assertTrue(l.w > 200 && l.h > 200, "loupe is ${l.w}x${l.h}px, the scan needs more than 200")
         val cx = l.w / 2
         val cy = l.h / 2

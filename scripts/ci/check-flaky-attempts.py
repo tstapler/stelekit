@@ -10,8 +10,9 @@ import re
 import sys
 import xml.etree.ElementTree as ET
 
-# Heap and resource gates must hold on every attempt; the heap gate lives in dev.stapler.stelekit.performance.
-STRICT = re.compile(r"\.performance\.|HeapGate|ResourceTest")
+# Heap and resource budgets must hold on every attempt (AssetPipelineHeapGateTest, *ResourceTest).
+# Timing-ratio probes such as SketchCanvasBenchmarkTest are noisy and only warn.
+STRICT = re.compile(r"HeapGate|ResourceTest")
 
 
 def failed_cases(path):

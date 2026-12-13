@@ -845,6 +845,7 @@ jobs:
           api-level: 29
           target: default
           arch: x86_64
+          profile: pixel_5
           force-avd-creation: false
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
           disable-animations: true
