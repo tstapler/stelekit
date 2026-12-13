@@ -2,16 +2,16 @@
 class Stelekit < Formula
   desc "Markdown-based outliner and note-taking app (Kotlin Multiplatform)"
   homepage "https://github.com/tstapler/stelekit"
-  version "0.127.13"
+  version "0.127.14"
 
   on_linux do
     url "https://github.com/tstapler/stelekit/releases/download/v#{version}/SteleKit-v#{version}-linux.AppImage"
-    sha256 "d0e912c88b913df0f1516575dd0f2d9950c01105e8c6b7d4e75a100811c3beca"
+    sha256 "4a51867970b6e5b56ec6fd675f625c162ca7c7abdf7155add6b2319502790766"
   end
 
   on_macos do
     url "https://github.com/tstapler/stelekit/releases/download/v#{version}/SteleKit-v#{version}-macos.dmg"
-    sha256 "cc6a8dda8edf5885ca611f3e52950a45ead28b5b19b4c71bce4a1f6f5a0e0eb5"
+    sha256 "2a5b1c78cda4d3defded5708d0d43a1ebadbed16dafc37a028ffe9ff24c2da19"
   end
 
   def install
