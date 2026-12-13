@@ -19,7 +19,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.ByteArrayOutputStream
 import java.util.concurrent.CountDownLatch
-import java.util.concurrent.TimeUnit
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -40,7 +39,7 @@ private class MemoryFileSystem : FileSystem {
     override fun listFiles(path: String) = emptyList<String>()
     override fun listDirectories(path: String) = emptyList<String>()
     override fun fileExists(path: String): Boolean {
-        if (path == blockedPath) gate?.await(10, TimeUnit.SECONDS)
+        if (path == blockedPath) gate?.await()
         return path in files
     }
     override fun directoryExists(path: String) = path in dirs
@@ -108,9 +107,12 @@ class TieredImageModelTest {
         fs.gate = gate
         fs.blockedPath = ImageDerivativePaths.pathFor(graph, "/graph/assets/thumb.png", ImageTier.THUMBNAIL)
         val state = modelFor("../assets/thumb.png", ImageTier.THUMBNAIL)
-        rule.waitForIdle()
-        assertNull(state.value.model, "original must not be handed to Coil while the thumbnail is pending")
-        gate.countDown()
+        try {
+            rule.waitForIdle()
+            assertNull(state.value.model, "original must not be handed to Coil while the thumbnail is pending")
+        } finally {
+            gate.countDown()
+        }
 
         rule.waitUntil(timeoutMillis = 10_000) { state.value.model != null }
         assertTrue(assertNotNull(state.value.model).endsWith(".thumb.jpg"), state.value.toString())
@@ -142,10 +144,13 @@ class TieredImageModelTest {
 
         val gate = CountDownLatch(1)
         fs.gate = gate
-        fs.blockedPath = "/graph/assets/second.png"
+        fs.blockedPath = ImageDerivativePaths.pathFor(graph, "/graph/assets/second.png", ImageTier.THUMBNAIL)
         reference.value = "../assets/second.png"
-        rule.waitForIdle()
-        assertNull(state.value.model, "first image must not linger on the second slot: ${state.value}")
-        gate.countDown()
+        try {
+            rule.waitForIdle()
+            assertNull(state.value.model, "first image must not linger on the second slot: ${state.value}")
+        } finally {
+            gate.countDown()
+        }
     }
 }
