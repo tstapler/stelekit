@@ -11,13 +11,13 @@ inputs:
 runs:
   using: composite
   steps:
-    - uses: actions/setup-java@v4
+    - uses: actions/setup-java@v6
       with:
         java-version: "21"
         distribution: "temurin"
 
     # Its cmdline-tools carry profgen, which compiles the baseline profile.
-    - uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+    - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
       with:
         packages: "platform-tools"
 
@@ -25,7 +25,7 @@ runs:
       shell: bash
       run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
-    - uses: bazel-contrib/setup-bazel@0.19.0
+    - uses: bazel-contrib/setup-bazel@0.19.2
       with:
         bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
         disk-cache: shared
@@ -35,7 +35,7 @@ runs:
 
     - name: Build release APK
       # Retry absorbs transient external-repository fetch failures (see bazel-ci.yml's bazel-android job).
-      uses: nick-fields/retry@v3
+      uses: nick-fields/retry@v4
       env:
         VERSION: ${{ inputs.version }}
       with:
