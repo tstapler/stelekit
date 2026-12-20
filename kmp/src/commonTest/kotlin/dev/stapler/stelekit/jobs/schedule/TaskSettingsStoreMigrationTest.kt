@@ -114,7 +114,7 @@ class TaskSettingsStoreMigrationTest {
         val legacyBefore = settings.store.toMap()
         assertTrue(s.read(g1).enabled)
         s.write(g1, TaskEntry(false, null))
-        legacyBefore.forEach { (key, value) -> assertEquals(value, settings.store[key], "legacy key $key must stay for rollback (REQ-9)") }
+        legacyBefore.forEach { (key, value) -> assertEquals(value, settings.store[key], "legacy key $key must stay for rollback (REQ-9); see ADR-003 Consequences, legacy-sync-rollback ADR-001") }
         assertEquals(true, settings.getBoolean(SCHEDULED_SYNC_ENABLED_KEY, false))
     }
 
