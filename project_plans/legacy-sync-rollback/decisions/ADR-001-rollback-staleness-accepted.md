@@ -25,9 +25,9 @@ Three rollback scenarios exist where the legacy key may no longer reflect the us
 
 | Scenario | Pre-migration | User changes (new app) | Rollback reads | Severity |
 |---|---|---|---|---|
-| A — Disable after migrate | `scheduled_sync_enabled=true`, interval=30 | Disables sync for graph G (the legacy flag is global, so rollback re-enables every graph with a remote) | `true` → sync re-enables | HIGH |
-| B — New graph, new app | Key absent (never set) | Enables sync via new settings UI | Key absent → sync disabled | MEDIUM |
-| C — Interval change | interval=30 | Changes to 60 min | interval=30 restored | LOW (already mitigated — see below) |
+| A — Disable after migrate | `scheduled_sync_enabled=true`, interval=30 | Disables sync for graph G (the legacy flag is global, so rollback re-enables every graph with a remote) | `true` → sync re-enables (old-build behaviour INFERRED) | HIGH |
+| B — New graph, new app | Key absent (never set) | Enables sync via new settings UI | Key absent → sync disabled (old-build behaviour INFERRED) | MEDIUM |
+| C — Interval change | interval=30 | Changes to 60 min | interval=30 restored | LOW (mitigated on the settings-UI path only — see below) |
 
 **Scenario C is already mitigated** on the settings-UI path: the `setIntervalMinutes` handler in
 `ui/GraphContentGitSyncSetup.kt` saves `poll_interval_minutes` to SQLite (`git_config` via
@@ -120,6 +120,8 @@ themselves rule out an enable-flag write-through. Reason 5 is a consistency argu
 
 ### Accepted risks
 
+The item owner, not this PR, must confirm this acceptance; merging the PR records it.
+
 This is an owner-level risk acceptance, not a proof that write-through is impossible: a controller-level
 `any{enabled}` write on disable would cover the single-graph and all-disabled cases (reason 1), at the cost
 of reversing the #642 owner decision. The reasons above weigh that cost against a rare, bounded rollback.
@@ -157,8 +159,9 @@ This risk is bounded by:
 back will find sync silently disabled. The user must re-enable it after rolling back. The
 re-upgrade preserves their new-app setting.
 
-**Scenario C (LOW): Already mitigated.** Interval changes are preserved on rollback because
-`setIntervalMinutes` dual-writes. No action needed.
+**Scenario C (LOW): Mitigated on the settings-UI path only.** Interval changes made through
+`setIntervalMinutes` are preserved on rollback because it dual-writes. Other callers of
+`controller.setSchedule`, and graphs with no `git_config` row, are not covered. Accepted as LOW.
 
 ### Mitigations included in this decision
 
@@ -169,8 +172,8 @@ re-upgrade preserves their new-app setting.
 
 2. **AC-6 test coverage**: A new test method in `GitSyncScheduleControllerTest` asserts that
    `scheduled_sync_enabled` is unchanged after `setEnabled("g1", false)` is called via the
-   controller path — explicitly covering the callsite that the REQ-9 test does not exercise. This
-   test documents and asserts the "original-values on rollback" property at the controller level.
+   controller path — explicitly covering the `setEnabled` callsite that the REQ-9 test does not exercise. It does not cover
+   other controller mutators (`setSchedule`, network settings) or the UI path.
 
 ### Not included (out of scope for this decision)
 
