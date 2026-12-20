@@ -100,6 +100,21 @@ class GitSyncScheduleControllerTest {
     }
 
     @Test
+    fun setEnabledFalse_should_leaveLegacyFlagUnchanged_When_MigratedThenDisabled() = runTest {
+        settings.putBoolean(SCHEDULED_SYNC_ENABLED_KEY, true)
+        val c = controller(scheduler(runsWhenClosed = false))
+        assertIs<TaskReadResult.Ok>(c.ensureMigrated("g1"))
+        assertTrue(c.read("g1").enabled, "migration should have seeded enabled=true")
+
+        val result = c.setEnabled("g1", false)
+
+        assertFalse(result!!.enabled, "setEnabled(false) must return disabled")
+        // REQ-9 via the controller path (the store-level test bypasses it); a write-through would fail here.
+        // See ADR-003 Consequences, legacy-sync-rollback ADR-001.
+        assertEquals(true, settings.getBoolean(SCHEDULED_SYNC_ENABLED_KEY, false), "legacy flag must stay true for rollback")
+    }
+
+    @Test
     fun ensureMigrated_should_NotSeed_When_GraphWasTombstoned() = runTest {
         settings.putBoolean(SCHEDULED_SYNC_ENABLED_KEY, true)
         store.tombstone(g1)

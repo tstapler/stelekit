@@ -16,7 +16,8 @@ import dev.stapler.stelekit.platform.Settings
  * Seeds `git-sync` from the legacy global `scheduled_sync_enabled` flag plus the graph's remote and
  * `poll_interval_minutes`: `enabled = flag && graphHasRemote` (ADR-003). Keeps jitter 0 and the legacy
  * interval (behaviour-preserving). Reads [Settings] directly so a throwing read is not swallowed into
- * "off" (which would record a marker and lose the user's choice). Legacy keys are never modified.
+ * "off" (which would record a marker and lose the user's choice). Legacy keys are never modified, so a
+ * rollback can read stale values: see ADR-003 Consequences and legacy-sync-rollback ADR-001.
  */
 class LegacyGitSyncMigration(
     private val settings: Settings,
