@@ -16,14 +16,16 @@ for a graph, `LegacyGitSyncMigration` seeds the new per-graph entry from:
 - `git_config.poll_interval_minutes` — per-graph SQLite value
 
 By design (REQ-9, enforced by `TaskSettingsStoreMigrationTest.read_should_leaveLegacyKeysUnchanged_When_MigrationRuns`),
-legacy keys are never modified after migration. Post-migration, only `TaskSettingsStore` is updated
-when the user changes sync settings.
+the legacy flag `scheduled_sync_enabled` is never modified after migration. Post-migration, only
+`TaskSettingsStore` is updated when the user changes sync settings. `poll_interval_minutes` is the
+exception: the UI still dual-writes it to SQLite (Scenario C), and ADR-003 keeps it only "for one
+release (rollback)", so rollback support is bounded to that release.
 
 Three rollback scenarios exist where the legacy key may no longer reflect the user's current intent:
 
 | Scenario | Pre-migration | User changes (new app) | Rollback reads | Severity |
 |---|---|---|---|---|
-| A — Disable after migrate | `scheduled_sync_enabled=true`, interval=30 | Disables sync for graph G | `true` → sync re-enables | HIGH |
+| A — Disable after migrate | `scheduled_sync_enabled=true`, interval=30 | Disables sync for graph G (the legacy flag is global, so rollback re-enables every graph with a remote) | `true` → sync re-enables | HIGH |
 | B — New graph, new app | Key absent (never set) | Enables sync via new settings UI | Key absent → sync disabled | MEDIUM |
 | C — Interval change | interval=30 | Changes to 60 min | interval=30 restored | LOW (already mitigated — see below) |
 
@@ -117,6 +119,10 @@ themselves rule out an enable-flag write-through. Reason 5 is a consistency argu
 ## Consequences
 
 ### Accepted risks
+
+This is an owner-level risk acceptance, not a proof that write-through is impossible: a controller-level
+`any{enabled}` write on disable would cover the single-graph and all-disabled cases (reason 1), at the cost
+of reversing the #642 owner decision. The reasons above weigh that cost against a rare, bounded rollback.
 
 **Scenario A (HIGH):** A user who had sync enabled before migration, disables it in the new app,
 and rolls back will find sync re-enabled. On Android, WorkManager would (INFERRED; the old build is not in this repo) re-enqueue a `PeriodicWorkRequest`
