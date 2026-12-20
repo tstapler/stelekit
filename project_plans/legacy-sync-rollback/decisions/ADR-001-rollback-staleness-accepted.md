@@ -26,8 +26,11 @@ Three rollback scenarios exist where the legacy key may no longer reflect the us
 | B — New graph, new app | Key absent (never set) | Enables sync via new settings UI | Key absent → sync disabled | MEDIUM |
 | C — Interval change | interval=30 | Changes to 60 min | interval=30 restored | LOW (already mitigated — see below) |
 
-**Scenario C is already mitigated**: `setIntervalMinutes` dual-writes `poll_interval_minutes` to
-both SQLite (`git_config` via `SqlDelightGitConfigRepository`) and `TaskSettingsStore`. The rolled-
+**Scenario C is already mitigated** on the settings-UI path: the `setIntervalMinutes` handler in
+`ui/GraphContentGitSyncSetup.kt` saves `poll_interval_minutes` to SQLite (`git_config` via
+`SqlDelightGitConfigRepository`) and also calls `controller.setSchedule` (`TaskSettingsStore`). The
+dual-write lives in the UI wiring, not in `GitSyncScheduleController`; any other caller of the
+controller does not get it. The rolled-
 back app reads the SQLite value directly, so the interval is current. Only the enable/disable state
 diverges.
 
@@ -88,9 +91,9 @@ in `setIntervalMinutes`.
 
 **5. Industry norm: migrate once, document rollback.**
 
-No OSS library implements bidirectional settings migration. iOS/macOS apps using version-scoped
-settings (the same pattern as SteleKit) accept rollback drift as a known gap. The Android
-developer guidance for `SharedPreferences` and `DataStore` migration does not address rollback.
+Settings migrations are conventionally one-way (migrate once, keep the old keys). This is a general
+observation from the research notes (`research/features.md`), not a surveyed claim; the decision
+rests on reasons 1-4.
 
 ---
 
