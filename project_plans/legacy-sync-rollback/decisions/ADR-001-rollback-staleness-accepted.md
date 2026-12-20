@@ -99,11 +99,18 @@ in the UI `setIntervalMinutes` handler (the SQLite write is unconditional; the s
 only when `minutes > 0`). The new controller-path test covers the controller only, not a
 write-through added in another caller such as the UI.
 
-**5. Convention: migrate once, document rollback (weakest reason).**
+**5. The project's own prior decision: migrate once, keep the old keys untouched (supporting).**
 
-Settings migrations are conventionally one-way (migrate once, keep the old keys). This is a general
-observation (cf. `research/ux.md` §1, whose examples are unsourced), not a surveyed claim; the decision
-rests on reasons 1-2.
+ADR-003 (`project_plans/background-task-scheduling/decisions/ADR-003-settings-store-and-legacy-migration.md`,
+Decision and Consequences) already fixed that legacy keys are retained unmodified for rollback and that
+rollback "re-reads the untouched global flag". Write-through would reverse that owner decision from #642,
+and this ADR has no new evidence that justifies reversing it. This reason cites only that in-repo
+decision; no external industry practice is claimed (an earlier draft's "industry norm" was unsourced
+and is withdrawn).
+
+**Scope of the reasons.** Reasons 1 and 2 are the substantive objections to a write-through for Scenario A.
+Reasons 3 (the invariant's intent) and 4 (poll interval, Scenario C) support the decision but do not by
+themselves rule out an enable-flag write-through. Reason 5 is a consistency argument, not a technical one.
 
 ---
 
