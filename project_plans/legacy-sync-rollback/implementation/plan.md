@@ -110,7 +110,7 @@ the shipping artifact.
 Phase 1 (ADR + comments) ──► Phase 2 (AC-6 test)
   Phase 1 has no dependencies on existing in-flight PRs.
   Phase 2 reads from files Phase 1 comments on, but comments do not change behaviour; Phase 2 can run in parallel.
-  Optional Story 2.1.1 (UX notice) depends on nothing in Phase 1 or Phase 2.
+  Optional Story 2.1.2 (UX notice) depends on nothing in Phase 1 or Phase 2.
 ```
 
 ---
@@ -121,7 +121,7 @@ Phase 1 (ADR + comments) ──► Phase 2 (AC-6 test)
 |-------|---------|-------|-----------|-------|
 | Phase 1: Policy and traceability | 2 | 2 | XS + XS | ADR already written; comments are 2–4 lines each |
 | Phase 2: AC-6 test | 1 | 1 | S | One new test method in existing file; no new imports needed |
-| Optional Phase 2 Story 2.1.1 | 1 | 2 | M | UI notice: one new composable block + one `AppSettings` boolean; excluded from baseline scope |
+| Optional Phase 2 Story 2.1.2 | 1 | 2 | M | UI notice: one new composable block + one `AppSettings` boolean; excluded from baseline scope |
 
 **Baseline scope (ACs 1–6, excluding optional UX story):** 3 tasks, XS + XS + S.
 
