@@ -60,12 +60,13 @@ diverges.
 | Last-write wins | Flag reflects last-changed graph | Disabling G2 while G1 is on sets flag `false`; rollback loses G1 |
 
 The rollback-faithful rule is `any { enabled }`, because the old app applied one flag to every graph
-with a remote. It would fix the single-graph and all-disabled cases of Scenario A (the common ones).
+with a remote. It would fix the single-graph and all-disabled cases of Scenario A (the simplest ones).
 It cannot express mixed state: a user with two graphs who disables only one still gets both
 re-enabled on rollback, exactly as today. So write-through would be a partial fix, not a harmful
 one. This decision therefore knowingly accepts a privacy exposure that a partial fix could shrink,
-in exchange for avoiding the added code, the atomicity gap (reason 2) and the coupling (reason 4)
-for a rare event. Reasons 1 and 2 bear directly on Scenario A; reasons 3-5 are supporting. (The
+in exchange for avoiding the added code, the atomicity gap (reason 2)
+for an event we believe is uncommon but have no data on. Only reasons 1 and 2 bear on Scenario A;
+reasons 3-5 are supporting context. (The
 `!any` row's failure is a lost all-off state, not a rollback failure.)
 
 **2. Partial-write atomicity gap.**
@@ -75,8 +76,9 @@ for a rare event. Reasons 1 and 2 bear directly on Scenario A; reasons 3-5 are s
 write and a legacy-flag write would be separate calls on the same backend. A process kill (Android OOM, cold WorkManager teardown) between the new-store write and the
 legacy-key write leaves the two out of step. The existing interval dual-write in the UI wiring has
 the same gap (SQLite, then store, no transaction); it is tolerable there because a stale interval
-is low severity, whereas a stale enable flag is the HIGH case, so a flag write-through would add
-exposure on the field where a lost write matters most.
+is low severity, whereas a stale enable flag is the HIGH case, so a flag write-through adds a new
+way for the two keys to disagree on the field that matters most (a lost write only returns it to
+the stale state this ADR already accepts, so this is a cost, not a regression).
 
 **3. The REQ-9 test did not guard the controller path (now closed).**
 
@@ -101,7 +103,7 @@ write-through added in another caller such as the UI.
 
 Settings migrations are conventionally one-way (migrate once, keep the old keys). This is a general
 observation (cf. `research/ux.md` §1, whose examples are unsourced), not a surveyed claim; the decision
-rests on reasons 1-4.
+rests on reasons 1-2.
 
 ---
 
@@ -113,14 +115,16 @@ rests on reasons 1-4.
 and rolls back will find sync re-enabled. On Android, WorkManager would (INFERRED; the old build is not in this repo) re-enqueue a `PeriodicWorkRequest`
 at the legacy interval, causing background network activity the user explicitly disabled. Severity is HIGH
 because of the privacy case, yet no user notice ships: the decision accepts it because rollback is
-rare, the state is recoverable by re-disabling, and the window is one release cycle (plan.md
-Unresolved Questions). In the
+rare, the user can re-disable after noticing (no notice tells them to; pushes already made are not
+undone), and the exposure window is the span between upgrade and rollback (plan.md Unresolved
+Questions). We have no data on rollback frequency; "rare" is an assumption. In the
 worst case — a user who disabled sync for privacy reasons — the rolled-back app may push notes to
 a remote the user intended to stop syncing to.
 
 This risk is bounded by:
 - The rollback window: the gap only matters if the user changes settings between upgrade and rollback.
-- The disable action: on rollback, the user can re-disable sync from the old app's settings UI.
+- The disable action: on rollback, the user can re-disable sync from the old app's settings UI
+  (INFERRED; the old build is not in this repo).
 - The re-upgrade path: after re-upgrading, the migration marker is permanent; the user's
   post-migration setting (`TaskSettingsStore` entry) is preserved, and `LegacyGitSyncMigration`
   is never called again for that graph. The stale legacy key does not propagate back.
@@ -128,7 +132,7 @@ This risk is bounded by:
 **Also not covered by the table (same class of staleness):**
 - A graph with no remote or a zero interval at migration gets no entry (`LegacyGitSyncMigration`
   returns null) and the legacy flag is untouched, so rollback behaves for it as before the upgrade.
-- Multiple graphs: the old single flag (INFERRED, old build not in this repo) re-enables every graph with a remote and a non-zero interval, including ones the
+- Multiple graphs (INFERRED for all old-build behaviour in this list): the old single flag re-enables every graph with a remote and a non-zero interval, including ones the
   new app left disabled.
 - Removed (tombstoned) graphs: the rolled-back app sees the flag and the SQLite config again.
 - Scenario B's "key absent" holds for a fresh install; a user whose flag was `false` and who enables
@@ -152,7 +156,7 @@ re-upgrade preserves their new-app setting.
 
 2. **AC-6 test coverage**: A new test method in `GitSyncScheduleControllerTest` asserts that
    `scheduled_sync_enabled` is unchanged after `setEnabled("g1", false)` is called via the
-   controller path — explicitly covering the callsite that the REQ-9 test currently misses. This
+   controller path — explicitly covering the callsite that the REQ-9 test does not exercise. This
    test documents and asserts the "original-values on rollback" property at the controller level.
 
 ### Not included (out of scope for this decision)

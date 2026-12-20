@@ -24,7 +24,7 @@
 | Scenario A | High-severity rollback case: user migrates with sync enabled, disables it in the new app, rolls back, finds sync unexpectedly re-enabled | Accepted risk per ADR-001; unexpected background sync and note replication to the remote |
 | Scenario B | Medium-severity rollback case: new user enables sync only in the new app; on rollback, legacy key is absent and sync silently lost | Accepted risk per ADR-001 |
 | Scenario C | Low-severity rollback case: user changes interval post-migration; on rollback, old interval would be restored | Already mitigated by dual-write in `setIntervalMinutes` |
-| Traceability comment | A `// See ADR-003 Consequences, legacy-sync-rollback ADR-001` comment added to `LegacyGitSyncMigration.kt` and the REQ-9 test to make the design intent discoverable without reading the requirements doc | Added without changing any behaviour |
+| Traceability comment | A cross-reference to ADR-003 Consequences and legacy-sync-rollback ADR-001, added as a KDoc sentence in `LegacyGitSyncMigration.kt` and in the REQ-9 assertion message to make the design intent discoverable without reading the requirements doc | Added without changing any behaviour |
 
 ---
 
@@ -36,8 +36,8 @@ Three approaches were evaluated before committing to the chosen path:
 for single-graph users without import-direction violations (interface lives in `git/`, not
 `jobs.schedule`). Key weakness: only a partial fix for multi-graph users (`any { enabled }` cannot express
 mixed per-graph state); partial-write atomicity gap
-between SharedPrefs and SQLite; REQ-9 test silently fails to guard the controller path so the
-invariant would be broken in production while CI stays green.
+between two `Settings` puts; the REQ-9 test did not guard the controller path (closed by the new
+controller-path test).
 
 **Option 2: Documentation-only with traceability comments and AC-6 test** *(chosen)* — Key strength:
 zero added coupling, REQ-9 invariant preserved, no new failure modes, follows the common
@@ -55,10 +55,10 @@ and EncryptedSharedPreferences key space; the old app binary cannot be modified 
 
 | Component | Pattern Chosen | Source | Alternative Rejected | Reason |
 |-----------|---------------|--------|---------------------|--------|
-| Rollback policy | Accepted staleness (documentation-only) | Convention; ADR-003 Consequences | Write-through via `LegacySyncWriteback` fun interface | Only partial multi-graph aggregation; atomicity gap; REQ-9 silently unguarded in controller path |
+| Rollback policy | Accepted staleness (documentation-only) | ADR-003 Consequences; common one-way-migration convention | Write-through via `LegacySyncWriteback` fun interface | Only partial multi-graph aggregation; atomicity gap; REQ-9 test did not guard the controller path (closed by the new test) |
 | Rollback policy | No new key families | `Settings` interface (no remove) | Bi-directional version-scoped keys | Old app cannot be modified; Settings has no remove; dual-key schema adds permanent complexity |
 | Test placement | New method in `GitSyncScheduleControllerTest` | Existing test file; avoids new class registration | New standalone `LegacyRollbackIntegrityTest` class | Adding to existing file requires no BUILD.bazel change and no `AllBusinessTests` / `AllJvmTests` registration |
-| Traceability | Inline comment `// See ADR-003 Consequences, legacy-sync-rollback ADR-001` | pitfalls.md §5 recommendation | No comment | Test comment "legacy key $key must stay for rollback (REQ-9)" already links to design intent; adding ADR cross-reference makes the full chain navigable |
+| Traceability | Cross-reference to ADR-003 Consequences and legacy-sync-rollback ADR-001 (KDoc sentence + REQ-9 assertion message) | pitfalls.md §5 recommendation | No comment | Test comment "legacy key $key must stay for rollback (REQ-9)" already links to design intent; adding ADR cross-reference makes the full chain navigable |
 
 ---
 
@@ -86,7 +86,7 @@ No runtime observability changes. The accepted staleness is a design property, n
 
 | Risk | Likelihood | Mitigation |
 |------|-----------|------------|
-| Traceability comment introduced in wrong file or points to wrong ADR | Low | Task 1.1.2a specifies exact file paths and exact comment text |
+| Cross-reference introduced in wrong file or points to wrong ADR | Low | Task 1.1.2a specifies exact file paths and exact comment text |
 | New test passes vacuously (asserts nothing about the actual legacy key) | Low | Task 2.1.1a specifies the exact assertion: `assertEquals(true, settings.getBoolean(SCHEDULED_SYNC_ENABLED_KEY, false))` after `setEnabled("g1", false)` |
 | ADR path misspelled, breaking cross-reference from code | Low | ADR file name in task matches the cross-reference comment exactly: `legacy-sync-rollback ADR-001` |
 
@@ -141,7 +141,7 @@ readers to find the requirements doc first. Satisfies AC-1, AC-2, AC-3.
 
 **Acceptance Criteria**:
 - AC-1: ADR is present at `project_plans/legacy-sync-rollback/decisions/ADR-001-rollback-staleness-accepted.md`
-- AC-2: Scenario A is explicitly accepted with rationale covering all five reasons against write-through
+- AC-2: Scenario A is explicitly accepted with rationale covering five recorded reasons (1-2 bear directly on Scenario A)
 - AC-3: REQ-9 test referenced as the enforcement point
 - AC-4: Marked N/A (write-through not chosen)
 - AC-5: No code changes in this story
