@@ -63,7 +63,9 @@ The rollback-faithful rule is `any { enabled }`, because the old app applied one
 with a remote. It would fix the single-graph and all-disabled cases of Scenario A (the common ones).
 It cannot express mixed state: a user with two graphs who disables only one still gets both
 re-enabled on rollback, exactly as today. So write-through would be a partial fix, not a harmful
-one; the cost is the added code and the failure modes in reasons 2 and 4, for a rare event. (The
+one. This decision therefore knowingly accepts a privacy exposure that a partial fix could shrink,
+in exchange for avoiding the added code, the atomicity gap (reason 2) and the coupling (reason 4)
+for a rare event. Reasons 1 and 2 bear directly on Scenario A; reasons 3-5 are supporting. (The
 `!any` row's failure is a lost all-off state, not a rollback failure.)
 
 **2. Partial-write atomicity gap.**
@@ -95,7 +97,7 @@ in the UI `setIntervalMinutes` handler (the SQLite write is unconditional; the s
 only when `minutes > 0`). The new controller-path test covers the controller only, not a
 write-through added in another caller such as the UI.
 
-**5. Industry norm: migrate once, document rollback.**
+**5. Convention: migrate once, document rollback (weakest reason).**
 
 Settings migrations are conventionally one-way (migrate once, keep the old keys). This is a general
 observation from the research notes (`research/features.md`), not a surveyed claim; the decision
@@ -124,9 +126,8 @@ This risk is bounded by:
   is never called again for that graph. The stale legacy key does not propagate back.
 
 **Also not covered by the table (same class of staleness):**
-- A graph with no remote or a zero interval migrates to no entry; if the user later enables sync in
-  the new app and rolls back, the global flag may still be `true` and the old app applies it to any
-  graph that has a remote.
+- A graph with no remote or a zero interval at migration gets no entry (`LegacyGitSyncMigration`
+  returns null) and the legacy flag is untouched, so rollback behaves for it as before the upgrade.
 - Multiple graphs: the old single flag re-enables every remote-bearing graph, including ones the
   new app left disabled.
 - Removed (tombstoned) graphs: the rolled-back app sees the flag and the SQLite config again.
@@ -169,7 +170,7 @@ not part of this ADR's deliverables. It is recorded as a follow-up opportunity i
 | AC | Status | Notes |
 |---|---|---|
 | AC-1: ADR documents chosen policy | Met | This document |
-| AC-2: Scenario A fixed or accepted | Met (accepted) | Rationale above; five reasons against write-through |
+| AC-2: Scenario A fixed or accepted | Met (accepted) | Rationale above; five reasons recorded (1-2 bear directly on Scenario A) |
 | AC-3: REQ-9 test passes or updated | Met (passes unchanged) | Documentation-only path; existing test correctly asserts original design intent |
 | AC-4: Global-flag aggregation defined | N/A | Write-through not chosen; no aggregation rule implemented |
 | AC-5: No new import-direction violations | Met | No new code in `jobs.schedule` |

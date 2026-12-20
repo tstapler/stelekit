@@ -21,7 +21,7 @@
 | `poll_interval_minutes` | Per-graph sync interval in `git_config` SQLite table; already dual-written by `setIntervalMinutes`, so rollback drift for Scenario C is already prevented | Not in scope for this plan |
 | `TaskEntry` | Serialized per-graph sync settings value stored in `TaskSettingsStore`: `TaskEntry(enabled, overrides?)` | Written by `GitSyncScheduleController.setEnabled/setSchedule/setNetwork` |
 | `SeedUnavailable` | Exception thrown by `LegacyGitSyncMigration.seed` when `GitLegacyConfigSource.read` returns `Unavailable`; prevents marker from being written so the read is retried | Never treated as "disabled" — the distinction is critical |
-| Scenario A | High-severity rollback case: user migrates with sync enabled, disables it in the new app, rolls back, finds sync unexpectedly re-enabled | Accepted risk per ADR-001; battery drain + unexpected note replication to remote |
+| Scenario A | High-severity rollback case: user migrates with sync enabled, disables it in the new app, rolls back, finds sync unexpectedly re-enabled | Accepted risk per ADR-001; unexpected background sync and note replication to the remote |
 | Scenario B | Medium-severity rollback case: new user enables sync only in the new app; on rollback, legacy key is absent and sync silently lost | Accepted risk per ADR-001 |
 | Scenario C | Low-severity rollback case: user changes interval post-migration; on rollback, old interval would be restored | Already mitigated by dual-write in `setIntervalMinutes` |
 | Traceability comment | A `// See ADR-003 Consequences, legacy-sync-rollback ADR-001` comment added to `LegacyGitSyncMigration.kt` and the REQ-9 test to make the design intent discoverable without reading the requirements doc | Added without changing any behaviour |
@@ -34,15 +34,15 @@ Three approaches were evaluated before committing to the chosen path:
 
 **Option 1: Write-through via `LegacySyncWriteback` fun interface** — Key strength: fixes Scenario A
 for single-graph users without import-direction violations (interface lives in `git/`, not
-`jobs.schedule`). Key weakness: semantically unsound for multi-graph users (any aggregation of a
-per-graph boolean into a single global boolean has a failure case); partial-write atomicity gap
+`jobs.schedule`). Key weakness: only a partial fix for multi-graph users (`any { enabled }` cannot express
+mixed per-graph state); partial-write atomicity gap
 between SharedPrefs and SQLite; REQ-9 test silently fails to guard the controller path so the
 invariant would be broken in production while CI stays green.
 
 **Option 2: Documentation-only with traceability comments and AC-6 test** *(chosen)* — Key strength:
-zero added coupling, REQ-9 invariant preserved, no new failure modes, matches industry norm
-("migrate once, document rollback"). Key weakness: Scenario A remains possible; battery drain and
-unexpected note replication are accepted risks.
+zero added coupling, REQ-9 invariant preserved, no new failure modes, follows the common
+"migrate once, document rollback" convention (not a surveyed claim). Key weakness: Scenario A remains possible; unexpected background sync and
+note replication are accepted risks.
 
 **Option 3: Bi-directional version-scoped keys** — Key strength: round-trip fidelity; rollback reads
 exact current state. Key weakness: requires changes to the already-shipped `TaskSettingsStore` schema
@@ -55,7 +55,7 @@ and EncryptedSharedPreferences key space; the old app binary cannot be modified 
 
 | Component | Pattern Chosen | Source | Alternative Rejected | Reason |
 |-----------|---------------|--------|---------------------|--------|
-| Rollback policy | Accepted staleness (documentation-only) | Industry norm; ADR-003 Consequences | Write-through via `LegacySyncWriteback` fun interface | No sound multi-graph aggregation; atomicity gap; REQ-9 silently unguarded in controller path |
+| Rollback policy | Accepted staleness (documentation-only) | Convention; ADR-003 Consequences | Write-through via `LegacySyncWriteback` fun interface | Only partial multi-graph aggregation; atomicity gap; REQ-9 silently unguarded in controller path |
 | Rollback policy | No new key families | `Settings` interface (no remove) | Bi-directional version-scoped keys | Old app cannot be modified; Settings has no remove; dual-key schema adds permanent complexity |
 | Test placement | New method in `GitSyncScheduleControllerTest` | Existing test file; avoids new class registration | New standalone `LegacyRollbackIntegrityTest` class | Adding to existing file requires no BUILD.bazel change and no `AllBusinessTests` / `AllJvmTests` registration |
 | Traceability | Inline comment `// See ADR-003 Consequences, legacy-sync-rollback ADR-001` | pitfalls.md §5 recommendation | No comment | Test comment "legacy key $key must stay for rollback (REQ-9)" already links to design intent; adding ADR cross-reference makes the full chain navigable |
