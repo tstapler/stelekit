@@ -47,7 +47,7 @@ import kotlin.test.assertEquals
 
 /**
  * Story 3.5.4a/b (UX-15): the style panel edits the selection or the tool defaults, shows Mixed, names colours.
- * Robolectric, Gradle-only for the same reason as `LayersPanelTest`.
+ * Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h1200dp-xhdpi")

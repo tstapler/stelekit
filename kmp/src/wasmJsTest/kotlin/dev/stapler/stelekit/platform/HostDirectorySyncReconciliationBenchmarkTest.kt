@@ -31,8 +31,8 @@ import kotlin.time.TimeSource
  * [buildFixtureFiles] the same way, or extract it further at that time.
  *
  * **Measured numbers (Task 3.4.3c) — PLACEHOLDER, needs real-browser confirmation.** Real-browser
- * execution (`CHROME_BIN=/usr/bin/google-chrome-stable ./gradlew :kmp:wasmJsBrowserTest`) could
- * not be obtained in this dispatch's sandbox: `wasmJsBrowserTest` requires
+ * execution (``bazel build //kmp:web_test_bundle` and e2e/tests/wasm-unit.spec.ts`) could
+ * not be obtained in this dispatch's sandbox: `//kmp:web_test_bundle` requires
  * `compileTestKotlinWasmJs` for the *entire* `kmp` module's test sources, and that compilation
  * fails on two pre-existing files unrelated to this epic —
  * `commonTest/.../transfer/FrameTransportSignatureTest.kt` (uses `kotlin.reflect.KFunction`/
@@ -44,7 +44,7 @@ import kotlin.time.TimeSource
  * cleanly on their own — `compileTestKotlinWasmJs`'s output shows zero errors in the
  * `dev.stapler.stelekit.platform` package once those two unrelated files are the only remaining
  * failures. Until that pre-existing breakage is fixed (out of this epic's scope) or these tests
- * are run with `kmp:wasmJsBrowserTest` on a checkout where it's already fixed, [FIRST_PASS_BUDGET]
+ * are run with `kmp://kmp:web_test_bundle` on a checkout where it's already fixed, [FIRST_PASS_BUDGET]
  * and [STEADY_STATE_BUDGET] below are conservative, unconfirmed placeholders — generous enough
  * that they should hold once real numbers are available, but they are not a substitute for an
  * actual measured run. A follow-up run must replace this comment with real numbers before Story
@@ -67,7 +67,7 @@ class HostDirectorySyncReconciliationBenchmarkTest {
         // (e.g. the pre-filter silently being bypassed, which would blow the steady-state budget
         // by roughly the first-pass budget).
         //
-        // FIRST_PASS_BUDGET measured, real-browser (headless Chrome via wasmJsBrowserTest, this
+        // FIRST_PASS_BUDGET measured, real-browser (headless Chrome via //kmp:web_test_bundle, this
         // dev machine): 8.47s and 11.11s across two consecutive runs, both already over the
         // previous 8s placeholder — confirming the class doc comment's own "PLACEHOLDER, needs
         // real-browser confirmation" note. No production hot-path code changed in this area (only

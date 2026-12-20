@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.1.2 (UX-102, UX-121, D-18; Task 3.1.2g): the strip composable with a fake exclusion port. The policy, the geometry, the
- * hit routing and the backstop are pure and run in `EdgePanPolicyTest`. Robolectric; Gradle-only like the other Compose host tests.
+ * hit routing and the backstop are pure and run in `EdgePanPolicyTest`. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-mdpi")

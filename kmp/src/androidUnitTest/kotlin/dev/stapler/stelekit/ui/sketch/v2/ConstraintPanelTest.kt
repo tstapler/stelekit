@@ -45,7 +45,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 4.2.3, Tasks 4.2.3a and 4.2.3b (UX-30, UX-31, UX-33, UX-34, UX-37, UX-83, UX-84): the Constraints tab, its status line,
- * the Constrain flyout and the conflict card. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * the Constrain flyout and the conflict card. Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

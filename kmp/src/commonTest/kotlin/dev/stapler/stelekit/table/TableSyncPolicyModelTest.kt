@@ -194,6 +194,27 @@ class TableSyncPolicyModelTest {
         assertEquals(SyncDecision.Rebuild(null), policy.classify(one)) // the commit's own emission, now read as external
     }
 
+    /** An undo whose emission the feed drops must not leave an expectation for a later undo of the same content to consume. */
+    @Test
+    fun classify_should_ReadRevertAsExternal_When_AnEarlierUndoOfTheSameContentWasConflatedAway() {
+        val policy = TableSyncPolicy()
+        val zero = table("0")
+        val one = table("1")
+        val two = table("2")
+        policy.registerLoaded(zero)
+        policy.classify(zero)
+        val first = policy.registerCommit(two)
+        assertEquals(SyncDecision.Echo, policy.classify(two))
+        policy.markDone(first)
+        policy.expectAdopt(zero) // undo; its emission never arrives
+        val second = policy.registerCommit(one)
+        assertEquals(SyncDecision.Echo, policy.classify(one))
+        policy.expectAdopt(zero) // undo again
+        assertEquals(SyncDecision.Adopt(zero), policy.classify(zero))
+        policy.markDone(second)
+        assertEquals(SyncDecision.Rebuild(null), policy.classify(one)) // an outside edit putting "1" back
+    }
+
     @Test
     fun feedInterleavings_should_NeverRegressOrLoseContent_When_ActionsAndEmissionsInterleave() = runTest {
         checkAll(Arb.list(Arb.int(0..99), 1..60)) { ops ->

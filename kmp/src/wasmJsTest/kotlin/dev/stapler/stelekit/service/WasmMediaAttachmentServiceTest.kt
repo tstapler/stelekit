@@ -75,7 +75,7 @@ private fun wasWritableAbortCalled(): Boolean = js("!!globalThis.__stelekitWrita
 
 /**
  * Real-OPFS round trip for [WasmMediaAttachmentService], run in headless Chromium via
- * `wasmJsBrowserTest` (see WasmBenchmarkTest.kt's doc comment — real browser APIs, not a mock).
+ * `//kmp:web_test_bundle` (see WasmBenchmarkTest.kt's doc comment — real browser APIs, not a mock).
  */
 class WasmMediaAttachmentServiceTest {
 

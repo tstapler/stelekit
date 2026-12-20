@@ -1,0 +1,35 @@
+# Binaryen version_125, the version the Kotlin 2.4.10 Gradle plugin downloads.
+[
+    config_setting(
+        name = name,
+        constraint_values = [
+            "@platforms//os:" + os,
+            "@platforms//cpu:" + cpu,
+        ],
+    )
+    for name, os, cpu in [
+        ("linux_x86_64", "linux", "x86_64"),
+        ("linux_aarch64", "linux", "aarch64"),
+        ("macos_x86_64", "macos", "x86_64"),
+        ("macos_arm64", "macos", "arm64"),
+    ]
+]
+
+_PLATFORMS = [
+    "linux_x86_64",
+    "linux_aarch64",
+    "macos_x86_64",
+    "macos_arm64",
+]
+
+alias(
+    name = "wasm_opt",
+    actual = select({":" + p: "@binaryen_%s//:bin/wasm-opt" % p for p in _PLATFORMS}),
+    visibility = ["//visibility:public"],
+)
+
+alias(
+    name = "dist",
+    actual = select({":" + p: "@binaryen_%s//:all" % p for p in _PLATFORMS}),
+    visibility = ["//visibility:public"],
+)

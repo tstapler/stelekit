@@ -778,7 +778,7 @@ ORDER BY depth, parent_uuid, position"""),
      *
      * This makes it impossible to add a new SELECT query without also auditing its query plan —
      * the test fails at CI time if you forget. Runs only when the `stelekit.sq.file` system
-     * property is set (i.e. via Gradle — not in IDE run configurations that omit it; those are
+     * property is set (i.e. via Bazel — not in IDE run configurations that omit it; those are
      * covered by the main scan test above).
      */
     /**

@@ -26,7 +26,6 @@ import org.robolectric.annotation.Config
  * Story 3.5 / Task 3.5a for the line-based console screen that shipped in U3: touch targets, labelled controls
  * and the layout at 360dp with font scale 2.0. TalkBack focus order and IME ergonomics are owner pass 12.1; the
  * block-summary semantics of the UX design need a block-based scrollback, which the screen does not have yet.
- * Gradle-only (Robolectric): not registered in `AllAndroidUnitTests`.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

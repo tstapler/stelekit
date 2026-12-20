@@ -1,9 +1,8 @@
 """
 Checked-in SQLDelight generated sources.
 
-Regeneration: run `./gradlew :kmp:generateCommonMainSteleDatabase` then
-  rsync -a kmp/build/generated/sqldelight/code/SteleDatabase/commonMain/ kmp/src/generated/sqldelight/
-after any change to kmp/src/commonMain/sqldelight/*.sq files.
+Regeneration: run scripts/ci/check-generated-sources.sh after any change to
+kmp/src/commonMain/sqldelight/*.sq files.
 
 See ADR-001 for rationale on checked-in vs. rule-generated strategy.
 """
@@ -15,10 +14,37 @@ kt_jvm_library(
     name = "sqldelight_generated_jvm",
     srcs = glob(["**/*.kt"]),
     deps = [
+        "@maven_desktop//:app_cash_sqldelight_runtime_jvm",
+        "@maven_desktop//:app_cash_sqldelight_coroutines_extensions_jvm",
+        "@maven_desktop//:app_cash_sqldelight_async_extensions_jvm",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+    ],
+    visibility = ["//kmp:__subpackages__"],
+)
+
+# The same sources against Android's Maven hub, so the APK gets no second copy of their dependencies.
+kt_jvm_library(
+    name = "sqldelight_generated_android",
+    srcs = glob(["**/*.kt"]),
+    deps = [
         "@maven//:app_cash_sqldelight_runtime_jvm",
         "@maven//:app_cash_sqldelight_coroutines_extensions_jvm",
         "@maven//:app_cash_sqldelight_async_extensions_jvm",
         "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
     ],
     visibility = ["//kmp:__subpackages__"],
+)
+
+# Sources for the Kotlin/Wasm compile (//kmp:web_klib).
+filegroup(
+    name = "wasm_srcs",
+    srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp:__pkg__"],
+)
+
+# Sources for the Kotlin/Native compile (//kmp/ios:kmp_klib).
+filegroup(
+    name = "ios_srcs",
+    srcs = glob(["**/*.kt"], allow_empty = False),
+    visibility = ["//kmp/ios:__pkg__"],
 )

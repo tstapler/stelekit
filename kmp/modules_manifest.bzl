@@ -536,6 +536,7 @@ KMP_MODULES = {
    "jvmCommonMain/kotlin/dev/stapler/stelekit/sections/SectionManifestTomlDecoder.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/BackupFiles.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/DriverFactory.jvm.kt",
+   "jvmMain/kotlin/dev/stapler/stelekit/db/FailureTrackingConnection.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/LibsqlSupport.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/PlatformUtils.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/db/PooledJdbcSqliteDriver.kt",
@@ -1638,7 +1639,7 @@ KMP_MODULES = {
    "ui_main"
   ],
   "srcs": [
-   "//kmp/src/commonMain/bazel_stubs:srcs",
+   "//kmp/src/generated/compose-resources:font_srcs",
    "commonMain/kotlin/dev/stapler/stelekit/sketch/v2/runtime/export/PngExporter.kt",
    "commonMain/kotlin/dev/stapler/stelekit/sketch/v2/runtime/export/SketchExportRunner.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/RememberSketchTextMetricsProvider.kt",
@@ -1872,6 +1873,7 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchEditorState.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchEditorV2Host.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchEditorV2Route.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchFontResources.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchNoticeQueue.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchOutlineModel.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchPointerAdapter.kt",
@@ -2073,10 +2075,9 @@ KMP_MODULES = {
    "jvmMain/kotlin/dev/stapler/stelekit/vault/JvmCryptoEngine.kt"
   ]
  },
- "gradle_only": {
+ "jmh": {
   "deps": [],
   "srcs": [
-   "commonMain/kotlin/dev/stapler/stelekit/ui/sketch/v2/SketchFontResources.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/benchmarks/AhoCorasickBenchmark.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/benchmarks/MarkdownEngineBenchmark.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/benchmarks/SearchBenchmark.kt"

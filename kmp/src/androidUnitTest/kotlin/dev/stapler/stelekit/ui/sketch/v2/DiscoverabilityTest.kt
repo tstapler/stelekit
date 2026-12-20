@@ -36,8 +36,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.6.8, Tasks 3.6.8a and 3.6.8b (UX-97, UX-109, UX-124; D-11): every tool is findable without a hidden gesture, the
- * first-run coach mark is offered once per device, and the hint line follows the input device. Robolectric; Gradle-only like
- * the other Compose host tests (see BUILD.bazel).
+ * first-run coach mark is offered once per device, and the hint line follows the input device. Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

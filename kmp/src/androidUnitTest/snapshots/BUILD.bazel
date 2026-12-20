@@ -1,0 +1,6 @@
+# Reference screenshots. Regenerate with scripts/screenshots.sh record.
+filegroup(
+    name = "images",
+    srcs = glob(["images/*.png"], allow_empty = True),
+    visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
+)

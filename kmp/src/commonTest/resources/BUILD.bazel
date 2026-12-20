@@ -1,6 +1,9 @@
-# Excalidraw v0.18.1 fixtures (Story 0.1.5) read by ExcalidrawFixtureImportTest; bundled by excalidraw_fixtures_as_resources.
+# Excalidraw v0.18.1 fixtures (Story 0.1.5): bundled by excalidraw_fixtures_as_resources, read by path in android_unit_tests.
 filegroup(
     name = "excalidraw_fixtures",
     srcs = glob(["excalidraw/*.excalidraw"]),
-    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+    visibility = [
+        "//kmp/src/androidUnitTest/kotlin:__pkg__",
+        "//kmp/src/businessTest/kotlin:__pkg__",
+    ],
 )

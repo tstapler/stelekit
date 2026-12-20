@@ -8,6 +8,7 @@ import arrow.core.Either
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
+import kotlin.random.Random
 
 /** Story 3.4.3: the pixel size comes from header bytes only, per format; svg and junk are unsupported. */
 class ImageHeaderProbeTest {
@@ -80,5 +81,17 @@ class ImageHeaderProbeTest {
     fun probe_should_NeverThrow_OnAnyPrefix() {
         val sources = listOf(png(9, 9), jpeg(9, 9), gif(9, 9), webpLossy(9, 9), webpLossless(9, 9), webpExtended(9, 9))
         for (full in sources) for (n in 0..full.size) ImageHeaderProbe.probe(full.copyOf(n))
+    }
+
+    // Hostile lengths and offsets, not only short input: on Kotlin/Wasm an unchecked read is a trap.
+    @Test
+    fun probe_should_NeverThrow_OnCorruptedHeaders() {
+        val random = Random(1)
+        val sources = listOf(png(9, 9), jpeg(9, 9), gif(9, 9), webpLossy(9, 9), webpLossless(9, 9), webpExtended(9, 9))
+        repeat(3_000) {
+            val bytes = sources[it % sources.size].copyOf()
+            repeat(1 + random.nextInt(4)) { bytes[random.nextInt(bytes.size)] = random.nextInt().toByte() }
+            ImageHeaderProbe.probe(bytes.copyOf(random.nextInt(bytes.size + 1)))
+        }
     }
 }

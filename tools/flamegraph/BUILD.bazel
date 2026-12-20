@@ -1,0 +1,11 @@
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary")
+
+# bazel run //tools/flamegraph -- --width 1800 --title T --colors mem --output out.svg in.collapsed
+# (paths must be absolute: bazel run starts in the runfiles tree).
+kt_jvm_binary(
+    name = "flamegraph",
+    srcs = ["src/main/kotlin/Flamegraph.kt"],
+    main_class = "FlamegraphKt",
+    visibility = ["//visibility:public"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
+)

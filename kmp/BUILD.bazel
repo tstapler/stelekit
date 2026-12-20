@@ -9,11 +9,18 @@ Developer commands:
   bazel test  //kmp:business_tests      # Run business-logic only tests (no UI)
   bazel mobile-install //kmp:android_app  # Install APK on connected device
 
-See CLAUDE.md for the full Gradle → Bazel command equivalence table.
+Commands: see CLAUDE.md.
 """
 
-load("@rules_android//rules:rules.bzl", "android_library")
+load("@bazel_rules_detekt//detekt:defs.bzl", "detekt_create_baseline", "detekt_test")
+load("@rules_shell//shell:sh_binary.bzl", "sh_binary")
+load("@rules_shell//shell:sh_test.bzl", "sh_test")
+load("@rules_android//rules:rules.bzl", "aar_import", "android_library")
+load("@rules_java//java:defs.bzl", "java_import")
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_BUSINESS_TESTS", "KMP_MODULE_JVM_TESTS")
+load("//kmp:modules.bzl", "kmp_recomposition_report")
+load("//third_party/rules_kotlin_wasm:defs.bzl", "kt_wasm_binary", "kt_wasm_klib", "kt_wasm_opt")
+load("//third_party/web_bundler:defs.bzl", "kt_wasm_web_bundle")
 
 # ── Android KMP resources ─────────────────────────────────────────────────────
 # res/ lives in the kmp/ Bazel package (no BUILD in src/androidMain/), so the
@@ -22,11 +29,84 @@ android_library(
     name = "kmp_android_resources",
     custom_package = "dev.stapler.stelekit",
     manifest = "src/androidMain/AndroidManifest.xml",
+    # Permissions, the BLE service and the FileProvider live here; the APK needs them merged.
+    exports_manifest = True,
     resource_files = glob(["src/androidMain/res/**"]),
+    # Mermaid's WebView page and script (without them the APK cannot render diagrams) and
+    # commonMain/composeResources where `Res` looks for them.
+    assets = [":android_assets"],
+    assets_dir = "android_assets",
     visibility = ["//kmp/src/androidMain/kotlin:__pkg__"],
 )
 
+# One generated assets directory for the two asset sources.
+_ANDROID_ASSETS = {
+    "src/androidMain/assets/": "android_assets/",
+    "src/commonMain/composeResources/": "android_assets/composeResources/stelekit.kmp.generated.resources/",
+}
+
+_ANDROID_ASSET_FILES = {
+    f: to + f[len(src):]
+    for src, to in _ANDROID_ASSETS.items()
+    for f in glob([src + "**"], allow_empty = False)
+}
+
+genrule(
+    name = "android_assets",
+    srcs = _ANDROID_ASSET_FILES.keys(),
+    outs = _ANDROID_ASSET_FILES.values(),
+    cmd = "\n".join([
+        "cp $(location %s) $(location %s)" % (src, out)
+        for src, out in _ANDROID_ASSET_FILES.items()
+    ]),
+)
+
+# rules_android takes prebuilt .so files only through an AAR; it picks the ABIs of --android_platforms.
+genrule(
+    name = "android_native_libs_aar",
+    srcs = glob(["src/androidMain/jniLibs/*/*.so"], allow_empty = False),
+    outs = ["android_native_libs.aar"],
+    cmd = """
+        d=$(@D)/aar_parts
+        mkdir -p $$d
+        printf '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="dev.stapler.stelekit.nativelibs"><uses-sdk android:minSdkVersion="26"/></manifest>' > $$d/AndroidManifest.xml
+        : > $$d/R.txt
+        printf 'PK\\005\\006\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000\\000' > $$d/classes.jar
+        args="AndroidManifest.xml=$$d/AndroidManifest.xml R.txt=$$d/R.txt classes.jar=$$d/classes.jar"
+        for f in $(SRCS); do args="$$args jni/$${f#*src/androidMain/jniLibs/}=$$f"; done
+        $(execpath @bazel_tools//tools/zip:zipper) c $@ $$args
+    """,
+    tools = ["@bazel_tools//tools/zip:zipper"],
+)
+
+aar_import(
+    name = "android_native_libs",
+    aar = ":android_native_libs_aar",
+    visibility = ["//kmp:__subpackages__"],
+)
+
 # ── JVM / Desktop ─────────────────────────────────────────────────────────────
+
+# commonMain/composeResources laid out where the generated `Res` reads them, as a classpath jar.
+genrule(
+    name = "jvm_compose_resources_jar",
+    srcs = glob(["src/commonMain/composeResources/**"], allow_empty = False),
+    outs = ["jvm_compose_resources.jar"],
+    cmd = """
+        args=""
+        for f in $(SRCS); do
+          args="$$args composeResources/stelekit.kmp.generated.resources/$${f#*src/commonMain/composeResources/}=$$f"
+        done
+        $(execpath @bazel_tools//tools/zip:zipper) c $@ $$args
+    """,
+    tools = ["@bazel_tools//tools/zip:zipper"],
+)
+
+java_import(
+    name = "jvm_compose_resources",
+    jars = [":jvm_compose_resources_jar"],
+    visibility = ["//kmp:__subpackages__"],
+)
 
 alias(
     name = "desktop_app",
@@ -34,11 +114,72 @@ alias(
     visibility = ["//visibility:public"],
 )
 
+# Installers: bazel run //kmp:package_desktop -- --type deb|rpm|dmg|msi|app-image --version X.Y.Z --out /abs/dir
+# jpackage runs on the host (needs a JDK 21+ and the native tools for the format); see kmp/package-desktop.sh.
+# icon.icns is built with sips/iconutil, so it is only a dependency on macOS; icon.ico is checked in.
+sh_binary(
+    name = "package_desktop",
+    srcs = ["package-desktop.sh"],
+    args = [
+        "--jar",
+        "$(rootpath //kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar)",
+        "--icon",
+        "$(rootpath //kmp/src/jvmMain/resources/icons:icon.png)",
+    ] + select({
+        "@platforms//os:macos": ["--icon-icns", "$(rootpath //kmp/src/jvmMain/resources/icons:icon_icns)"],
+        "@platforms//os:windows": ["--icon-ico", "$(rootpath //kmp/src/jvmMain/resources/icons:icon.ico)"],
+        "//conditions:default": [],
+    }),
+    data = [
+        "//kmp/src/jvmMain/kotlin:desktop_app_fat_deploy.jar",
+        "//kmp/src/jvmMain/resources/icons:icon.png",
+    ] + select({
+        "@platforms//os:macos": ["//kmp/src/jvmMain/resources/icons:icon_icns"],
+        "@platforms//os:windows": ["//kmp/src/jvmMain/resources/icons:icon.ico"],
+        "//conditions:default": [],
+    }),
+)
+
 alias(
     name = "sketch_cli",
     actual = "//kmp/src/jvmMain/kotlin:sketch_cli",
     visibility = ["//visibility:public"],
 )
+
+alias(
+    name = "run_sync",
+    actual = "//kmp/src/jvmMain/kotlin:run_sync",
+)
+
+alias(
+    name = "jvm_benchmark",
+    actual = "//kmp/src/jvmMain/kotlin:jvm_benchmark",
+)
+
+# Fails when the annotation processor stops registering a benchmark class.
+sh_test(
+    name = "jvm_benchmark_list_test",
+    size = "small",
+    srcs = ["jmh-list-test.sh"],
+    args = [
+        "$(rootpath //kmp/src/jvmMain/kotlin:jvm_benchmark)",
+        "$(rootpaths //kmp/src/jvmMain/kotlin:jmh_srcs)",
+    ],
+    data = [
+        "//kmp/src/jvmMain/kotlin:jmh_srcs",
+        "//kmp/src/jvmMain/kotlin:jvm_benchmark",
+    ],
+)
+
+# Library stats for a graph: bazel run //kmp:graph_stats -- /abs/path/to/graph
+alias(
+    name = "graph_stats",
+    actual = "//kmp/src/jvmTest/kotlin:graph_stats",
+    testonly = True,
+)
+
+# bazel build --config=recomposition //kmp:recomposition_report (.bazelrc says where the report goes)
+kmp_recomposition_report(name = "recomposition_report")
 
 # ── Android ───────────────────────────────────────────────────────────────────
 
@@ -54,6 +195,8 @@ test_suite(
     name = "jvm_tests",
     # Plus the jvmTest classes moved to per-module targets (scripts/kmp-module-tests-sync.py).
     tests = [
+        "//kmp/src/jvmTest/kotlin:jvm_scenario_tests",
+        "//kmp/src/jvmTest/kotlin:jvm_screenshot_tests",
         "//kmp/src/jvmTest/kotlin:jvm_tests",
         "//kmp/src/jvmTest/kotlin:mermaid_jvm_tests",
     ] + ["//kmp/modules:%s_jvm_tests" % m for m in sorted(KMP_MODULE_JVM_TESTS)],
@@ -78,7 +221,7 @@ exports_files(
 
 # Exposes the SQLDelight schema source so MigrationRunnerSchemaSyncTest can bundle it as a
 # classpath resource (Bazel path — see kmp/src/businessTest/kotlin/BUILD.bazel) instead of
-# relying on the Gradle-only -Dstelekit.sq.file system property.
+# relying on a system property.
 filegroup(
     name = "sqldelight_schema_source",
     srcs = ["src/commonMain/sqldelight/dev/stapler/stelekit/db/SteleDatabase.sq"],
@@ -86,49 +229,204 @@ filegroup(
 )
 
 # ── Web / WASM-JS ─────────────────────────────────────────────────────────────
-#
-# Kotlin/WASM is not yet supported by rules_kotlin (tracking: rules_kotlin#567).
-# This genrule wraps the Gradle wasmJsBrowserDistribution task so the web bundle
-# is addressable as a Bazel target today.  When rules_kotlin ships native WASM
-# support the genrule can be replaced with kt_wasm_library + bundler rules.
-#
-# The target runs without sandboxing (tags = ["local"]) because Gradle manages
-# its own dependency resolution and the hermetic Bazel sandbox would block it.
-# Gradle's own incremental cache provides action-level caching in the interim.
-#
 # Build: bazel build //kmp:web_app
 # Output: bazel-bin/kmp/web_dist.tar.gz  (unpack to serve the browser bundle)
-genrule(
-    name = "web_dist",
-    srcs = [],
-    outs = ["web_dist.tar.gz"],
-    cmd = """
-        WORKSPACE=$$(dirname $$(realpath gradlew)) && \
-        "$$WORKSPACE/gradlew" :kmp:wasmJsBrowserDistribution \
-          --project-dir "$$WORKSPACE" \
-          -PenableJs=true --no-daemon --quiet && \
-        tar -czf $(OUTS) -C "$$WORKSPACE/kmp/build/dist/wasmJs/productionExecutable" .
-    """,
-    tags = ["local"],
-    visibility = ["//visibility:public"],
-)
-
+# Built by Bazel alone: third_party/rules_kotlin_wasm compiles, third_party/web_bundler bundles.
 alias(
     name = "web_app",
     actual = ":web_dist",
     visibility = ["//visibility:public"],
 )
 
-# ── Detekt linting ────────────────────────────────────────────────────────────
-# Option A (plan.md §6.1.1): Detekt runs as a standalone CI step via the Gradle
-# wrapper — not a Bazel target — because Bazel caching does not benefit a fast
-# linter that already has its own incremental cache.
-#
-# CI invocation (in .github/workflows/ci.yml, existing job):
-#   ./gradlew :kmp:detekt
-#
-# The buildSrc custom ruleset (buildSrc.jar) is picked up automatically by the
-# Gradle detekt task. No Bazel rule needed for Detekt at this time (see plan ADR).
-#
-# If Detekt becomes a bottleneck, switch to Option B: genrule that downloads
-# the Detekt CLI JAR via rules_jvm_external and runs it against source directories.
+# ── Kotlin/Wasm (third_party/rules_kotlin_wasm) ───────────────
+# Same compiler options as the Kotlin Gradle plugin used.
+_WASM_OPTS = [
+    # Out-of-bounds array access throws instead of trapping (as the Kotlin Gradle plugin did).
+    "-Xwasm-enable-array-range-checks",
+    "-opt-in=kotlin.time.ExperimentalTime",
+    "-opt-in=kotlinx.coroutines.ExperimentalCoroutinesApi",
+    "-P",
+    "plugin:androidx.compose.compiler.plugins.kotlin:sourceInformation=true,plugin:androidx.compose.compiler.plugins.kotlin:traceMarkersEnabled=true",
+]
+
+genrule(
+    name = "wasm_version_info",
+    srcs = ["//:version.txt"],
+    outs = ["generated/WasmVersionInfo.kt"],
+    # git_commit is "dev" unless a release passes --define=git_commit=<sha> (.bazelrc), so a new
+    # commit alone does not rebuild the web binary.
+    cmd = "$(location //third_party/rules_kotlin_wasm:version_info.sh) $(location //:version.txt) '$(git_commit)' $@",
+    tools = ["//third_party/rules_kotlin_wasm:version_info.sh"],
+)
+
+kt_wasm_klib(
+    name = "web_klib",
+    srcs = [
+        ":wasm_version_info",
+        "//kmp/src/generated/compose-resources:wasm_srcs",
+        "//kmp/src/wasmJsMain/kotlin:web_srcs",
+    ],
+    common_srcs = [
+        "//kmp/src/commonMain/kotlin:web_srcs",
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:web_srcs",
+        "//kmp/src/generated/compose-resources:common_srcs",
+        "//kmp/src/generated/sqldelight:wasm_srcs",
+        "//kmp/src/generated/sqldelight-telemetry:wasm_srcs",
+    ],
+    kotlinc_opts = _WASM_OPTS + ["-Xir-per-module-output-name=stelekit-kmp"],
+    libraries = ["@kmp_wasm//:compile"],
+    module_name = "stelekit:kmp",
+    # manual: minutes and 6 GB, so not part of //...; the bazel-web CI job names it.
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+kt_wasm_binary(
+    name = "web_wasm_unoptimized",
+    klib = ":web_klib",
+    kotlinc_opts = _WASM_OPTS + [
+        "-source-map",
+        "-source-map-embed-sources",
+        "never",
+    ],
+    libraries = ["@kmp_wasm//:link"],
+    module_name = "stelekit:kmp",
+    output_name = "stelekit-kmp",
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+kt_wasm_opt(
+    name = "web_wasm",
+    out = "web/stelekit-kmp.wasm",
+    binary = ":web_wasm_unoptimized",
+    output_name = "stelekit-kmp",
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+# The shipped web bundle (//kmp:web_app), with the layout of Gradle's wasmJsBrowserDistribution.
+filegroup(
+    name = "web_compose_resources",
+    srcs = glob(["src/commonMain/composeResources/**"]),
+)
+
+kt_wasm_web_bundle(
+    name = "web_dist",
+    out = "web_dist.tar.gz",
+    binary = ":web_wasm_unoptimized",
+    compose_resources = [":web_compose_resources"],
+    demo_graph = ["//kmp/src/commonMain/resources:web_srcs"],
+    output_name = "stelekit-kmp",
+    resource_package = "stelekit.kmp.generated.resources",
+    skiko = "@skiko_wasm_runtime//:files",
+    static = ["//kmp/src/wasmJsMain/resources:web_srcs"],
+    tags = ["web"],
+    visibility = ["//visibility:public"],
+    wasm = ":web_wasm",
+)
+
+# ── wasmJsTest under Bazel: bundle run in a real browser by e2e/tests/wasm-unit.spec.ts ──
+kt_wasm_klib(
+    name = "web_test_klib",
+    srcs = glob(["src/wasmJsTest/kotlin/**/*.kt"]),
+    common_srcs = ["//kmp/src/commonTest/kotlin:web_srcs"],
+    friend = ":web_klib",
+    kotlinc_opts = _WASM_OPTS + ["-Xir-per-module-output-name=stelekit-kmp-test"],
+    libraries = ["@kmp_wasm//:test_compile"],
+    module_name = "stelekit:kmp_test",
+    tags = [
+        "manual",
+        "web",
+    ],
+    test = True,
+)
+
+kt_wasm_binary(
+    name = "web_test_binary",
+    dce = False,
+    friend = ":web_klib",
+    klib = ":web_test_klib",
+    kotlinc_opts = _WASM_OPTS + [
+        "-source-map",
+        "-source-map-embed-sources",
+        "never",
+    ],
+    libraries = ["@kmp_wasm//:test_link"],
+    module_name = "stelekit:kmp_test",
+    output_name = "stelekit-kmp-test",
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+kt_wasm_web_bundle(
+    name = "web_test_bundle",
+    out = "web_test_bundle.tar.gz",
+    binary = ":web_test_binary",
+    compose_resources = [":web_compose_resources"],
+    demo_graph = ["//kmp/src/commonMain/resources:web_srcs"],
+    from_node_modules = ["mocha/mocha.js"],
+    output_name = "stelekit-kmp-test",
+    overrides = ["//third_party/web_bundler:test-runner/index.html"],
+    resource_package = "stelekit.kmp.generated.resources",
+    skiko = "@skiko_wasm_runtime//:files",
+    static = ["//kmp/src/wasmJsMain/resources:web_srcs"],
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+exports_files(["config/detekt/detekt.yml"], visibility = ["//buildSrc:__pkg__"])
+
+# ── Detekt linting (ADR-008) ──────────────────────────────────────────────────
+# Lint: bazel test //kmp:detekt      Rewrite the baseline (from the repo root): bazel run //kmp:detekt_baseline
+# "output was not created" means detekt itself crashed (e.g. bad config).
+_DETEKT_SRCS = [
+    "//kmp/src/androidMain/kotlin:detekt_srcs",
+    "//kmp/src/commonMain/kotlin:detekt_srcs",
+    "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:detekt_srcs",
+    "//kmp/src/iosMain/kotlin:detekt_srcs",
+    "//kmp/src/jvmCommonMain/kotlin:detekt_srcs",
+    "//kmp/src/jvmMain/kotlin:detekt_srcs",
+]
+
+# Detekt does not resolve plugin dependencies, so every jar is listed.
+_DETEKT_PLUGINS = [
+    "//buildSrc:detekt_rules_jar",
+    "@detekt_maven//:io_nlopez_compose_rules_common_detekt",
+    "@detekt_maven//:io_nlopez_compose_rules_detekt",
+    # The Compose rules need a newer stdlib than the one bundled in the detekt CLI.
+    "@detekt_maven//:org_jetbrains_kotlin_kotlin_stdlib",
+]
+
+detekt_test(
+    name = "detekt",
+    size = "small",
+    srcs = _DETEKT_SRCS,
+    baseline = "config/detekt/baseline.xml",
+    build_upon_default_config = True,
+    cfgs = ["config/detekt/detekt.yml"],
+    html_report = True,
+    parallel = True,
+    plugins = _DETEKT_PLUGINS,
+)
+
+detekt_create_baseline(
+    name = "detekt_baseline",
+    srcs = _DETEKT_SRCS,
+    baseline = "config/detekt/baseline.xml",
+    build_upon_default_config = True,
+    cfgs = ["config/detekt/detekt.yml"],
+    parallel = True,
+    plugins = _DETEKT_PLUGINS,
+    tags = ["manual"],
+)

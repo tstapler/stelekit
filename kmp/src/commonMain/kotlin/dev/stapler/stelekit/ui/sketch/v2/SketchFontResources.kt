@@ -19,9 +19,6 @@ import stelekit.kmp.generated.resources.sketch_code
 import stelekit.kmp.generated.resources.sketch_hand_drawn
 import stelekit.kmp.generated.resources.sketch_normal
 
-// Gradle-only: this file uses the generated `Res` of Compose Multiplatform resources, which Bazel does not
-// generate. The Bazel build excludes it from `kt_srcs` and compiles `bazel_stubs/SketchFontResources.kt` instead.
-
 private val logger = Logger("SketchFonts")
 
 private val FONT_FILES = listOf("font/sketch_hand_drawn.ttf", "font/sketch_normal.otf", "font/sketch_code.otf")

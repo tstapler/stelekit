@@ -18,9 +18,8 @@ import org.junit.Rule
 import org.junit.Test
 
 /**
- * Roborazzi screenshot test — split out of [LlmProviderListScreenTest] because it has no Bazel
- * integration (kept in Gradle only, see `kmp/src/jvmTest/kotlin/BUILD.bazel`'s
- * `*ScreenshotTest.kt` exclusion glob).
+ * Screenshot part of [LlmProviderListScreenTest]; the `*ScreenshotTest.kt` name puts it in
+ * `//kmp/src/jvmTest/kotlin:jvm_screenshot_tests`.
  */
 class LlmProviderListScreenScreenshotTest {
 
@@ -42,7 +41,7 @@ class LlmProviderListScreenScreenshotTest {
      * before the async check resolves" — golden captures the exact first frame, pending forever
      * (gate never completed), so the screenshot is deterministic across runs.
      *
-     * To record: `./gradlew jvmTest -Proborazzi.test.record=true`
+     * To record: `scripts/screenshots.sh record desktop`
      */
     @Test
     fun initialRender_should_ShowCheckingAvailability() {
@@ -56,6 +55,6 @@ class LlmProviderListScreenScreenshotTest {
         }
         composeTestRule.waitForIdle()
 
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/llm_provider_list_checking_availability.png")
+        composeTestRule.onRoot().captureRoboImage("llm_provider_list_checking_availability.png")
     }
 }

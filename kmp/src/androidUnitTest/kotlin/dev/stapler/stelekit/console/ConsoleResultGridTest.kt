@@ -26,7 +26,7 @@ import org.robolectric.annotation.Config
 
 /**
  * Task 3.2f: the `sql` result grid on the console screen: row announcements, the row-cap footer, and the
- * Export CSV / EXPLAIN chips at 48dp. Gradle-only (Robolectric): not registered in `AllAndroidUnitTests`.
+ * Export CSV / EXPLAIN chips at 48dp.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

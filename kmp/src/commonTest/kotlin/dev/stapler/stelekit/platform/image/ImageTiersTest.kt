@@ -7,6 +7,7 @@ import dev.stapler.stelekit.db.sidecar.FakeFileSystem
 import dev.stapler.stelekit.model.EffectiveNotesPath
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotEquals
@@ -71,6 +72,18 @@ class ImageTiersTest {
         assertEquals(1, ExifOrientationReader.read(jpegWithOrientation(6, little = true).copyOf(14)))
         assertEquals(OrientationTransform(90, false), ExifOrientationReader.transformFor(6))
         assertTrue(ExifOrientationReader.transformFor(1).isIdentity)
+    }
+
+    @Test
+    fun exifOrientationReaderAnswersAnOrientationForAnyTruncatedOrCorruptedJpeg() {
+        val random = Random(1)
+        val full = jpegWithOrientation(6, little = true)
+        for (n in 0..full.size) assertTrue(ExifOrientationReader.read(full.copyOf(n)) in 1..8, "prefix $n")
+        repeat(3_000) {
+            val bytes = full.copyOf()
+            repeat(1 + random.nextInt(5)) { bytes[2 + random.nextInt(bytes.size - 2)] = random.nextInt().toByte() }
+            assertTrue(ExifOrientationReader.read(bytes) in 1..8, bytes.joinToString())
+        }
     }
 
     private fun jpegWithOrientation(value: Int, little: Boolean): ByteArray {
@@ -140,6 +153,23 @@ class ImageTiersTest {
         assertNotNull(result.thumbnail)
         assertEquals(result.thumbnail, ImageTierResolver.pick(ImageTier.THUMBNAIL, original, result))
         assertEquals(original, ImageTierResolver.pick(ImageTier.DISPLAY, original, result))
+    }
+
+    @Test
+    fun anEmptyDerivativeLeftByAnInterruptedWriteIsRegenerated() = runTest {
+        val fs = fsWithOriginal()
+        val thumb = ImageDerivativePaths.pathFor(graph, original, ImageTier.THUMBNAIL)!!
+        val display = ImageDerivativePaths.pathFor(graph, original, ImageTier.DISPLAY)!!
+        fs.writeFileBytes(thumb, ByteArray(0))
+        fs.writeFileBytes(display, ByteArray(0))
+        val scaler = CountingDownscaler { listOf(byteArrayOf(1, 1), byteArrayOf(2)) }
+        val service = ImageDerivativeService(scaler, Dispatchers.Unconfined)
+
+        assertEquals(ImageDerivativeSet.NONE, service.existing(fs, graph, original))
+        service.ensure(fs, graph, original)
+
+        assertEquals(listOf<Byte>(2), fs.readFileBytes(thumb)!!.toList())
+        assertEquals(1, scaler.calls)
     }
 
     @Test

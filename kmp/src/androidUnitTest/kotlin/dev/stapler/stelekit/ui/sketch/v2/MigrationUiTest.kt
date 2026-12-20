@@ -55,7 +55,6 @@ import kotlin.test.assertTrue
 /**
  * Story 1.4.6 composables over Robolectric (no display needed): the first-write dialog, the enable confirmation, the failure
  * dialog, the consent sheet, the mode radiogroup, and the no-editor and pending screens (UX-64, UX-76, UX-90, UX-134, UX-138).
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

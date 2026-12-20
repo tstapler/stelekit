@@ -78,7 +78,7 @@ class TablePhoneRenderTest {
         rule.waitForIdle()
         rule.mainClock.advanceTimeBy(STATS_PERIOD_MS + 100)
         rule.waitForIdle()
-        rule.onAllNodes(isRoot()).onFirst().captureRoboImage("build/outputs/roborazzi/table-phone-$name.png")
+        rule.onAllNodes(isRoot()).onFirst().captureRoboImage("table-phone-$name.png")
     }
 
     private fun density() = rule.density.density

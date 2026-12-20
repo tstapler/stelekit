@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-/** Help and search: typing finds tools and actions, a topic opens with its text, Replay starts its tour. Robolectric; Gradle-only (see BUILD.bazel). */
+/** Help and search: typing finds tools and actions, a topic opens with its text, Replay starts its tour. Robolectric. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w480dp-h900dp-mdpi")

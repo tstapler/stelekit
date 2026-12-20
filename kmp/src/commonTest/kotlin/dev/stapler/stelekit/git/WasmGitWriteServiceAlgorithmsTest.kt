@@ -116,7 +116,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.1.1-A: blob → tree → commit ordering + payload shape ───────────────────────────
 
     @Test
-    fun `TC-3_1_1-A buildGitHubCommit issues exactly one blob, one tree, one commit call in order for a single dirty write`() {
+    fun `TC-3_1_1-A buildGitHubCommit issues exactly one blob one tree one commit call in order for a single dirty write`() {
         val log = CallLog()
         val dirty = mapOf("pages/Foo.md" to DirtyEntry(DirtyOp.WRITE, 1L))
 
@@ -264,7 +264,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.1.2-A: ref-PATCH request shape on the happy path ────────────────────────────────
 
     @Test
-    fun `TC-3_1_2-A push() PATCHes the ref to the staged commit sha with force=false when there is nothing to merge`() {
+    fun `TC-3_1_2-A push PATCHes the ref to the staged commit sha with force=false when there is nothing to merge`() {
         val requestLog = mutableListOf<RefPatchRequest>()
         val clearCalls = mutableListOf<String>()
         val staged = PendingCommit.Staged(commitSha = "c0ffee1", treeSha = "7ea5e11")
@@ -279,7 +279,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.1.2-B: 409/422 → MergeConflict, dirty set left untouched ────────────────────────
 
     @Test
-    fun `TC-3_1_2-B a 409-422 on the ref PATCH maps to MergeConflict, not a generic push failure, and the dirty set is not cleared`() {
+    fun `TC-3_1_2-B a 409-422 on the ref PATCH maps to MergeConflict not a generic push failure and the dirty set is not cleared`() {
         for (conflictStatus in listOf(409, 422)) {
             val requestLog = mutableListOf<RefPatchRequest>()
             val clearCalls = mutableListOf<String>()
@@ -299,7 +299,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     }
 
     @Test
-    fun `TC-3_1_2-B a generic 500 on the ref PATCH maps to PushFailed, distinct from MergeConflict`() {
+    fun `TC-3_1_2-B a generic 500 on the ref PATCH maps to PushFailed distinct from MergeConflict`() {
         val requestLog = mutableListOf<RefPatchRequest>()
         val clearCalls = mutableListOf<String>()
         val staged = PendingCommit.Staged(commitSha = "c0ffee1", treeSha = "7ea5e11")
@@ -382,7 +382,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.2.1-B: resolveActionType create-vs-update boundary ─────────────────────────────
 
     @Test
-    fun `TC-3_2_1-B resolveActionType chooses create for a path absent from the base-tree snapshot, update otherwise`() {
+    fun `TC-3_2_1-B resolveActionType chooses create for a path absent from the base-tree snapshot update otherwise`() {
         assertEquals("create", modelledResolveActionType(existedAtBase = false))
         assertEquals("update", modelledResolveActionType(existedAtBase = true))
 
@@ -406,7 +406,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     private fun modelledFetchGitLabTreePaths(treeEntries: List<String>): Set<String> = treeEntries.toSet()
 
     @Test
-    fun `BLOCKER-2 a dirty WRITE path absent from the real base-tree membership set resolves to create, not update, even though dirty_keys (the old broken existingPaths source) would have called it update`() {
+    fun `BLOCKER-2 a dirty WRITE path absent from the real base-tree membership set resolves to create not update even though dirty_keys the old broken existingPaths source would have called it update`() {
         val dirty = mapOf("pages/NewPage.md" to DirtyEntry(DirtyOp.WRITE, 1L))
 
         // Old broken behavior (the BLOCKER-2 bug): existingPaths derived from dirty.keys is
@@ -470,7 +470,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.2.2-A/B: partitionConflicts applied to GitLab compare diffs ─────────────────────
 
     @Test
-    fun `TC-3_2_2-A partitionConflicts applied to GitLab compare diffs returns non-conflicting for disjoint paths, matching GitHub's contract`() {
+    fun `TC-3_2_2-A partitionConflicts applied to GitLab compare diffs returns non-conflicting for disjoint paths matching GitHub's contract`() {
         val result = modelledPartitionConflicts(
             localPaths = setOf("pages/Foo.md"),
             remotePaths = setOf("pages/Bar.md"),
@@ -481,7 +481,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     }
 
     @Test
-    fun `TC-3_2_2-B partitionConflicts applied to GitLab compare diffs returns MergeConflict for an overlapping path, identical shape to GitHub's`() {
+    fun `TC-3_2_2-B partitionConflicts applied to GitLab compare diffs returns MergeConflict for an overlapping path identical shape to GitHub's`() {
         val result = modelledPartitionConflicts(
             localPaths = setOf("pages/Foo.md"),
             remotePaths = setOf("pages/Foo.md"),
@@ -563,7 +563,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     }
 
     @Test
-    fun `TC-3_3_1-B partitionConflicts full-overlap, partial-overlap, and empty-set boundary cases`() {
+    fun `TC-3_3_1-B partitionConflicts full-overlap partial-overlap and empty-set boundary cases`() {
         val fullOverlap = modelledPartitionConflicts(
             localPaths = setOf("pages/Foo.md", "pages/Bar.md"),
             remotePaths = setOf("pages/Foo.md", "pages/Bar.md"),
@@ -771,7 +771,7 @@ class WasmGitWriteServiceAlgorithmsTest {
         }
 
     @Test
-    fun `TC-3_3_2-B deleted-locally-but-edited-remotely - LOCAL keeps it deleted, REMOTE resurrects it via fetch+write, regardless of prior deleted state`() {
+    fun `TC-3_3_2-B deleted-locally-but-edited-remotely - LOCAL keeps it deleted REMOTE resurrects it via fetch+write regardless of prior deleted state`() {
         for (wasDeletedLocally in listOf(true, false)) {
             assertEquals(
                 ResolutionAction.NO_OP,
@@ -824,7 +824,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.4.1-A: 429 then 200 succeeds after one retry, honoring Retry-After ──────────────
 
     @Test
-    fun `TC-3_4_1-A retry double - 429 then 200 succeeds after one retry, honoring Retry-After`() = runTest {
+    fun `TC-3_4_1-A retry double - 429 then 200 succeeds after one retry honoring Retry-After`() = runTest {
         var callCount = 0
         val (status, retryAfter) = modelledRetryableRequest { attempt ->
             callCount++
@@ -839,7 +839,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.4.1-B: 4 consecutive 429/403-with-Retry-After exhaust the budget → RateLimited ──
 
     @Test
-    fun `TC-3_4_1-B retry double - 4 consecutive 429 responses exhaust the retry budget and classify as RateLimited, never PushFailed`() = runTest {
+    fun `TC-3_4_1-B retry double - 4 consecutive 429 responses exhaust the retry budget and classify as RateLimited never PushFailed`() = runTest {
         var callCount = 0
         val (status, retryAfter) = modelledRetryableRequest { _ ->
             callCount++
@@ -878,7 +878,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.4.3-A/C (Story 3.4.3/Task 3.4.3c): 401/403-without-Retry-After → CredentialExpired ──
 
     @Test
-    fun `TC-3_4_3-A a 403 without Retry-After maps to CredentialExpired, distinct from the 403-with-Retry-After rate-limit case`() {
+    fun `TC-3_4_3-A a 403 without Retry-After maps to CredentialExpired distinct from the 403-with-Retry-After rate-limit case`() {
         val credentialExpired = modelledMapHttpFailure(403, null) {
             DomainError.GitError.PushFailed("must never be reached")
         }
@@ -892,7 +892,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     }
 
     @Test
-    fun `TC-3_4_3-C a 401 response (missing or rejected token) maps to CredentialExpired, not a generic step failure`() {
+    fun `TC-3_4_3-C a 401 response missing or rejected token maps to CredentialExpired not a generic step failure`() {
         val result = modelledMapHttpFailure(401, null) {
             DomainError.GitError.PushFailed("generic failure — must not be surfaced for a 401")
         }
@@ -934,7 +934,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     // ── TC-3.5.1-A: success/auto-merged outcome log content ─────────────────────────────────
 
     @Test
-    fun `TC-3_5_1-A success outcome log double contains outcome, file count, and commit sha`() {
+    fun `TC-3_5_1-A success outcome log double contains outcome file count and commit sha`() {
         val message = modelledPushSuccessLog(fileCount = 3, commitSha = "c0ffee1")
 
         assertTrue(message.contains("success"))
@@ -967,7 +967,7 @@ class WasmGitWriteServiceAlgorithmsTest {
     }
 
     @Test
-    fun `TC-3_5_1-B a generic failure log names the failing step and DomainError subtype, never the raw HTTP response body`() {
+    fun `TC-3_5_1-B a generic failure log names the failing step and DomainError subtype never the raw HTTP response body`() {
         val leakedBody = "<html><body>rate-limited — echoing your Authorization header back</body></html>"
         val err = DomainError.GitError.PushFailed("PATCH ref failed: HTTP 500")
         val message = modelledTerminalFailureLog(step = "ref-update", err = err)

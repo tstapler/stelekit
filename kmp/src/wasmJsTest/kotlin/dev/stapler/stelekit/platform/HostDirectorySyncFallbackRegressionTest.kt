@@ -33,10 +33,10 @@ private fun restoreDirectoryPicker(original: JsAny?): Unit = js("window.showDire
  * introduces zero risk for browsers outside its scope" requirement (requirements.md, design/ux.md
  * Surface 3's `NotApplicable` row). Forces [showDirectoryPickerSupported] to `false` for the
  * duration of each test via a real interop-level monkey-patch (see [hideDirectoryPicker]'s doc
- * comment), restored in a `finally` so later tests in the same Karma page session are unaffected.
+ * comment), restored in a `finally` so later tests in the same mocha page session are unaffected.
  *
  * Runs against the real wasmJs `PlatformFileSystem`/[HostDirectorySync] actuals in headless
- * Chrome via `wasmJsBrowserTest`, matching this source set's established real-interop testing
+ * Chrome via `//kmp:web_test_bundle`, matching this source set's established real-interop testing
  * convention (`PlatformFileSystemDirtyTrackingIntegrationTest.kt`,
  * `HostDirectorySyncHandleRetentionTest.kt`) rather than injecting a mock traversal function.
  */

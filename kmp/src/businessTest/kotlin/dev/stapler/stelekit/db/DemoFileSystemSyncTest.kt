@@ -12,18 +12,16 @@ import kotlin.test.fail
 
 /**
  * Asserts that every .md file in demo-graph/pages/ appears as a key in the
- * generated DemoFileSystem.kt. Catches silent omissions in the Gradle generation
- * task (wrong path separator, missing file, etc.).
+ * generated DemoFileSystem.kt. Catches silent omissions in //tools/codegen
+ * (wrong path separator, missing file, etc.).
  *
- * Requires :kmp:generateDemoFileSystem to have run before this test executes.
- * The jvmTest task is wired to dependsOn(generateDemoFileSystem) in build.gradle.kts.
  * Under Bazel, DemoFileSystem.kt is bundled as a classpath resource via the BUILD.
  */
 class DemoFileSystemSyncTest {
 
     /**
      * Lists the names of all .md files in demo-graph/pages/ from the classpath.
-     * Handles both file:// (Gradle) and jar:// (Bazel) resource URLs.
+     * Handles both file:// and jar:// resource URLs.
      */
     private fun listMdFileNames(): List<String> {
         val url = javaClass.classLoader.getResource("demo-graph/pages")
@@ -53,27 +51,7 @@ class DemoFileSystemSyncTest {
         javaClass.classLoader.getResourceAsStream("DemoFileSystem.kt")
             ?.bufferedReader()
             ?.readText()
-            ?: run {
-                // Gradle fallback: walk up from the classpath resource directory.
-                val url = javaClass.classLoader.getResource("demo-graph/pages")
-                    ?: fail("demo-graph/pages not found on classpath")
-                check(url.protocol == "file") {
-                    "Cannot locate DemoFileSystem.kt: resource is in a JAR but not exposed as a classpath resource. " +
-                    "Ensure DemoFileSystem.kt is bundled via the BUILD file."
-                }
-                var dir = File(url.toURI())
-                while (dir != dir.parentFile) {
-                    val candidate = dir.resolve(
-                        "src/commonMain/kotlin/dev/stapler/stelekit/platform/DemoFileSystem.kt"
-                    )
-                    if (candidate.exists()) return@run candidate.readText()
-                    dir = dir.parentFile
-                }
-                fail(
-                    "Generated DemoFileSystem.kt not found — run :kmp:generateDemoFileSystem first.\n" +
-                    "Search started from: $dir"
-                )
-            }
+            ?: fail("DemoFileSystem.kt is not a classpath resource; bundle it in the BUILD file.")
     }
 
     @Test
@@ -89,7 +67,7 @@ class DemoFileSystemSyncTest {
             missing.isEmpty(),
             "These demo-graph pages are missing from the generated DemoFileSystem.kt:\n" +
             missing.joinToString("\n") { "  pages/$it" } +
-            "\nRun :kmp:generateDemoFileSystem to regenerate."
+            "\nRun scripts/ci/check-generated-sources.sh to regenerate."
         )
     }
 }

@@ -63,8 +63,7 @@ class CloudDescriptionStorageTest {
     @Test
     fun schema_should_HaveNoAiDescriptionColumnAndNoNewMigrationEntry_And_MlTagsSourceAcceptCloudClaude_When_SqAndMigrationRunnerAudited() = runBlocking<Unit> {
         val schema = javaClass.classLoader.getResourceAsStream("SteleDatabase.sq")?.bufferedReader()?.readText()
-            ?: System.getProperty("stelekit.sq.file")?.let { java.io.File(it).readText() }
-            ?: error("SteleDatabase.sq not on the classpath and stelekit.sq.file unset")
+            ?: error("SteleDatabase.sq not on the classpath")
         val migrations = WiringInputs.productionSources.getValue("commonMain/dev/stapler/stelekit/db/MigrationRunner.kt")
 
         assertFalse("ai_description" in schema + migrations)

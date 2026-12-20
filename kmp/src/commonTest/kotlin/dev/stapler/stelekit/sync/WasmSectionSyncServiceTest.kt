@@ -249,7 +249,7 @@ class WasmSectionSyncServiceTest {
     }
 
     @Test
-    fun `TC-6_4-G network error (null response) immediately returns null`() = runTest {
+    fun `TC-6_4-G network error null response immediately returns null`() = runTest {
         val result = modelledGithubFetch { _ -> null }
         assertNull(result, "network error (null status) must immediately return null without retrying")
     }

@@ -36,14 +36,14 @@ class TableBaselineRenderTest {
     fun baseline_should_WrapALongCell_OnAPhone() {
         show(LONG_CELL_TABLE)
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/table-baseline-wrap.png")
+        rule.onRoot().captureRoboImage("table-baseline-wrap.png")
     }
 
     @Test
     fun baseline_should_ScrollALongCell_WhenOverflowIsScroll() {
         show(LONG_CELL_TABLE, TableDisplayPrefs(numericRightAlign = false, overflow = TableOverflow.SCROLL))
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/table-baseline-scroll.png")
+        rule.onRoot().captureRoboImage("table-baseline-scroll.png")
     }
 
     @Test
@@ -57,7 +57,7 @@ class TableBaselineRenderTest {
             """.trimIndent(),
         )
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/table-baseline-align.png")
+        rule.onRoot().captureRoboImage("table-baseline-align.png")
     }
 
     companion object {

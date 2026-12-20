@@ -1,6 +1,7 @@
 self-hosted-runner:
   # Labels of self-hosted runner in array of strings.
-  labels: []
+  # macos-26-intel is GitHub-hosted but unknown to the pinned actionlint.
+  labels: [macos-26-intel]
 
 # Configuration variables in array of strings defined in your repository or
 # organization. `null` means disabling configuration variables check.

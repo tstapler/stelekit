@@ -48,7 +48,7 @@ import kotlin.test.assertTrue
  * asserts the ratio then exceeds [RATIO_BUDGET], proving the probe can fail. The same slow path
  * runs for the whole scenario when `annotateMutation=perDrawMeasure`, giving a red CI run.
  *
- * Run: ./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=dev.stapler.stelekit.performance.sketch.SketchCanvasBenchmarkTest
+ * Run: bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.performance.sketch.SketchCanvasBenchmarkTest
  */
 @RunWith(AndroidJUnit4::class)
 class SketchCanvasBenchmarkTest {
@@ -119,6 +119,9 @@ class SketchCanvasBenchmarkTest {
             // Unique text defeats the measurer cache, so every frame pays full layout cost.
             Modifier.fillMaxSize().drawWithContent {
                 repeat(SLOW_MEASURES_PER_FRAME) { measurer.measure("mutation ${counter[0]++}") }
+                // Measure cost scales with host speed (1.24x on a fast CI emulator); a fixed stall does not.
+                val until = System.nanoTime() + SLOW_DRAW_STALL_MS * NANOS_PER_MS
+                while (System.nanoTime() < until) Unit
                 drawContent()
             }
         }
@@ -153,6 +156,8 @@ class SketchCanvasBenchmarkTest {
         const val DIRECTION_FLIP_EVERY = 50
         const val FRAME_PERIOD_MS = 16L
         const val SLOW_MEASURES_PER_FRAME = 200
+        const val SLOW_DRAW_STALL_MS = 30L
+        const val NANOS_PER_MS = 1_000_000L
         const val GRID_COLUMNS = 20
         const val CELL_INCHES = 6
     }

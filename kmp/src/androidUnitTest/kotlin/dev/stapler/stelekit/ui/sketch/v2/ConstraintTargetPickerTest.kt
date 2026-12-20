@@ -53,7 +53,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 /**
- * Task 4.2.6b (UX-98): the armed picker on a screen. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * Task 4.2.6b (UX-98): the armed picker on a screen. Robolectric.
  * Two lines meet at (10, 0); markers sit at 10 dp per unit, offset by 50 dp so every marker is inside the canvas.
  */
 @OptIn(ExperimentalTestApi::class)

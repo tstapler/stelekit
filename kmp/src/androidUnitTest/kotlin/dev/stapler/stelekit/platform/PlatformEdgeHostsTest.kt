@@ -41,7 +41,7 @@ class PlatformEdgeHostsTest {
         }
     }
 
-    /** FLAG_CANCELED is API 33+: pinned so the Bazel run (which has no robolectric.properties) exercises the same SDK as Gradle. */
+    /** FLAG_CANCELED is API 33+: pinned so the Bazel run (which has no robolectric.properties) exercises the same SDK as an IDE run. */
     @Config(sdk = [34])
     @Test
     fun framework_should_FlagAPalmCancel_Only_WhenTheCancelCarriesFlagCanceled() {

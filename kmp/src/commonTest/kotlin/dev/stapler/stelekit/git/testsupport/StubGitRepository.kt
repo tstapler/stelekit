@@ -25,7 +25,7 @@ import dev.stapler.stelekit.git.model.GitConfig
  * (`object : StubGitRepository() { override fun ... }`) repeated, byte-for-byte, across
  * `jvmTest`, `androidUnitTest`, and `businessTest` before this extraction. Lives in `commonTest`
  * because that's the only source set all three reach: `businessTest` and `androidUnitTest` both
- * `dependsOn(commonTest)`, and `jvmTest.dependsOn(businessTest)` (see `kmp/build.gradle.kts`).
+ * `dependsOn(commonTest)`, and `jvmTest.dependsOn(businessTest)`.
  */
 open class StubGitRepository : GitRepository {
     override suspend fun isGitRepo(path: String): Boolean = error("not implemented in stub")

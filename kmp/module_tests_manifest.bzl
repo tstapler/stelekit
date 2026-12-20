@@ -20,6 +20,8 @@ KMP_MODULE_TESTS = {
   "srcs": [
    "dev/stapler/stelekit/error/DomainErrorStorageErrorTest.kt",
    "dev/stapler/stelekit/parsing/BlockParserTest.kt",
+   "dev/stapler/stelekit/parsing/InlineEmphasisSpec.kt",
+   "dev/stapler/stelekit/parsing/InlineParseWithRangesSpec.kt",
    "dev/stapler/stelekit/parsing/ParsingPropertyTest.kt",
    "dev/stapler/stelekit/table/CellDraftTest.kt",
    "dev/stapler/stelekit/table/GridNavigatorTest.kt",
@@ -177,6 +179,10 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/parser/ReproduceIssueTest.kt",
    "dev/stapler/stelekit/parser/ReproductionTest.kt",
    "dev/stapler/stelekit/parser/TimestampParserTest.kt",
+   "dev/stapler/stelekit/parsing/BlockConstructsSpec.kt",
+   "dev/stapler/stelekit/parsing/BlockParserTest.kt",
+   "dev/stapler/stelekit/parsing/InlineLinksSpec.kt",
+   "dev/stapler/stelekit/parsing/OutlinerExtensionsSpec.kt",
    "dev/stapler/stelekit/parsing/OutlinerParserTest.kt",
    "dev/stapler/stelekit/parsing/TableBlockContentShapeTest.kt",
    "dev/stapler/stelekit/util/TestUtils.kt"
@@ -242,6 +248,7 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/merge/SelectionFilterTest.kt",
    "dev/stapler/stelekit/merge/StagedPageTest.kt",
    "dev/stapler/stelekit/projectbridge/FusionSettingsAndSuggestionsTest.kt",
+   "dev/stapler/stelekit/projectbridge/ParkedSidecarWriteTest.kt",
    "dev/stapler/stelekit/projectbridge/RegistryEditingTest.kt"
   ],
   "suite": "AllSketchRuntimeModuleTests"
@@ -1320,8 +1327,10 @@ KMP_MODULE_BUSINESS_TESTS = {
    "dev.stapler.stelekit.ui.GitSyncCoordinatorCoalesceTest",
    "dev.stapler.stelekit.ui.GitSyncCoordinatorJobsTest",
    "dev.stapler.stelekit.ui.GitSyncCoordinatorTest",
+   "dev.stapler.stelekit.ui.GraphLoadDeferredUntilUnlockTest",
    "dev.stapler.stelekit.ui.MemoryPressureListenersTest",
    "dev.stapler.stelekit.ui.NotesPathAccessorsTest",
+   "dev.stapler.stelekit.ui.OnboardingCompletionTest",
    "dev.stapler.stelekit.ui.PullCopyFlowControllerTest",
    "dev.stapler.stelekit.ui.PullCopyViewModelTest",
    "dev.stapler.stelekit.ui.StelekitViewModelNavigationTest",
@@ -1352,8 +1361,10 @@ KMP_MODULE_BUSINESS_TESTS = {
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorCoalesceTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorJobsTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/GraphLoadDeferredUntilUnlockTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/MemoryPressureListenersTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/NotesPathAccessorsTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/OnboardingCompletionTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyFlowControllerTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyViewModelTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/StelekitViewModelNavigationTest.kt",
@@ -1386,8 +1397,10 @@ KMP_MODULE_BUSINESS_TESTS = {
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorCoalesceTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorJobsTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/GitSyncCoordinatorTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/GraphLoadDeferredUntilUnlockTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/MemoryPressureListenersTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/NotesPathAccessorsTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/ui/OnboardingCompletionTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyFlowControllerTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/PullCopyViewModelTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/ui/StelekitViewModelNavigationTest.kt",
@@ -1932,13 +1945,13 @@ KMP_MODULE_JVM_TESTS = {
    "dev.stapler.stelekit.repository.CacheInvalidationTest",
    "dev.stapler.stelekit.repository.CountAllBlocksTest",
    "dev.stapler.stelekit.repository.ExactTitleMatchTest",
-   "dev.stapler.stelekit.repository.FtsMergeHotPathRegressionTest",
    "dev.stapler.stelekit.repository.FtsRebuildTest",
    "dev.stapler.stelekit.repository.PagePropertyParityTest",
    "dev.stapler.stelekit.repository.PaginationEnforcementTest",
    "dev.stapler.stelekit.repository.QueryRepositoryReactivityTest",
    "dev.stapler.stelekit.repository.SaveBlocksChunkingTest",
    "dev.stapler.stelekit.repository.SearchLatencyTest",
+   "dev.stapler.stelekit.repository.SequentialSaveConnectionHealthTest",
    "dev.stapler.stelekit.repository.SqlDelightBacklinkRepositoryTest",
    "dev.stapler.stelekit.repository.SqlDelightBlockRepositoryOutdentTest",
    "dev.stapler.stelekit.repository.SqlDelightBlockRepositoryWarmPathTest",
@@ -2014,13 +2027,13 @@ KMP_MODULE_JVM_TESTS = {
    "jvmTest/kotlin/dev/stapler/stelekit/repository/CacheInvalidationTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/CountAllBlocksTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/ExactTitleMatchTest.kt",
-   "jvmTest/kotlin/dev/stapler/stelekit/repository/FtsMergeHotPathRegressionTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/FtsRebuildTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/PagePropertyParityTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/PaginationEnforcementTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/QueryRepositoryReactivityTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SaveBlocksChunkingTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SearchLatencyTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/repository/SequentialSaveConnectionHealthTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SqlDelightBacklinkRepositoryTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SqlDelightBlockRepositoryOutdentTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SqlDelightBlockRepositoryWarmPathTest.kt",
@@ -2083,13 +2096,13 @@ KMP_MODULE_JVM_TESTS = {
    "jvmTest/kotlin/dev/stapler/stelekit/repository/CacheInvalidationTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/CountAllBlocksTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/ExactTitleMatchTest.kt",
-   "jvmTest/kotlin/dev/stapler/stelekit/repository/FtsMergeHotPathRegressionTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/FtsRebuildTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/PagePropertyParityTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/PaginationEnforcementTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/QueryRepositoryReactivityTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SaveBlocksChunkingTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SearchLatencyTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/repository/SequentialSaveConnectionHealthTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SqlDelightBacklinkRepositoryTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SqlDelightBlockRepositoryOutdentTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/repository/SqlDelightBlockRepositoryWarmPathTest.kt",
@@ -2133,6 +2146,7 @@ KMP_MODULE_JVM_TESTS = {
    "dev.stapler.stelekit.db.ImageSidecarIndexerTest",
    "dev.stapler.stelekit.db.ImageSidecarManagerTest",
    "dev.stapler.stelekit.db.JvmDriverConnectionPropsTest",
+   "dev.stapler.stelekit.db.PooledDriverFailedStatementTest",
    "dev.stapler.stelekit.db.SanitizationTest",
    "dev.stapler.stelekit.db.UrlLinkRepairServiceTest",
    "dev.stapler.stelekit.integration.PipelineReproductionTest",
@@ -2162,6 +2176,7 @@ KMP_MODULE_JVM_TESTS = {
    "jvmTest/kotlin/dev/stapler/stelekit/db/ImageSidecarIndexerTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/ImageSidecarManagerTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/JvmDriverConnectionPropsTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/db/PooledDriverFailedStatementTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/SanitizationTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/UrlLinkRepairServiceTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/integration/PipelineReproductionTest.kt",
@@ -2189,6 +2204,7 @@ KMP_MODULE_JVM_TESTS = {
    "jvmTest/kotlin/dev/stapler/stelekit/db/ImageSidecarIndexerTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/ImageSidecarManagerTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/JvmDriverConnectionPropsTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/db/PooledDriverFailedStatementTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/SanitizationTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/db/UrlLinkRepairServiceTest.kt",
    "jvmTest/kotlin/dev/stapler/stelekit/integration/PipelineReproductionTest.kt",
@@ -2432,14 +2448,17 @@ KMP_MODULE_JVM_TESTS = {
  },
  "ui_sketch": {
   "classes": [
-   "dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest"
+   "dev.stapler.stelekit.ui.annotate.DisabledTintContrastTest",
+   "dev.stapler.stelekit.ui.sketch.v2.ComposeTextMetricsProviderTest"
   ],
   "srcs": [
-   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt"
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt"
   ],
   "suite": "AllUiSketchModuleJvmTests",
   "tests": [
-   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt"
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/annotate/DisabledTintContrastTest.kt",
+   "jvmTest/kotlin/dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt"
   ]
  }
 }

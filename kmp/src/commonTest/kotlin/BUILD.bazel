@@ -42,9 +42,9 @@ kt_jvm_library(
     # in both associates and deps, so it must NOT also appear in deps here.
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     deps = [
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -75,9 +75,9 @@ kt_jvm_library(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     deps = [
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:io_arrow_kt_arrow_core_jvm",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
+        "@maven_desktop//:io_arrow_kt_arrow_core_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_core_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -112,7 +112,7 @@ kt_jvm_library(
     ],
     testonly = True,
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
-    deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
     visibility = ["//kmp/src:__subpackages__"],
 )
 
@@ -221,6 +221,8 @@ kt_jvm_library(
         "dev/stapler/stelekit/platform/V2StorageStatusTest.kt",
         "dev/stapler/stelekit/platform/SidecarLiveSetTest.kt",
         "dev/stapler/stelekit/platform/Utf8PrefixTest.kt",
+        "dev/stapler/stelekit/platform/sensor/SensorDataPropagationTest.kt",
+        "dev/stapler/stelekit/service/DroppedFileBytesTest.kt",
         "dev/stapler/stelekit/platform/diagnostics/ExitRecordFormatterTest.kt",
         "dev/stapler/stelekit/platform/diagnostics/LogRedactorTest.kt",
         "dev/stapler/stelekit/platform/diagnostics/ProcStatParserTest.kt",
@@ -545,10 +547,10 @@ kt_jvm_library(
         ":sketch_chrome_fixture",
         ":git_testsupport",
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:io_kotest_kotest_property_jvm",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:io_kotest_kotest_property_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -566,9 +568,9 @@ kt_jvm_library(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     deps = [
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -601,7 +603,7 @@ kt_jvm_library(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     deps = [
         "//kmp/src/jvmMain/kotlin:jvm_main_lib",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
     ],
     visibility = ["//kmp/src:__subpackages__"],
 )
@@ -630,7 +632,7 @@ kt_jvm_library(
     testonly = True,
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     visibility = ["//kmp/src/jvmTest/kotlin:__pkg__"],
-    deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
 )
 
 # Same source for android_unit_tests entry-point tests.
@@ -642,6 +644,45 @@ kt_android_library(
     kotlinc_opts = "//:kmp_android_kotlinc_opts",
     visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
     deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
+)
+
+# Fixtures (no test suites of their own) shared by the Android UI host tests.
+kt_android_library(
+    name = "ui_testsupport_android",
+    srcs = [
+        "dev/stapler/stelekit/sketch/excalidraw/ExcalidrawTestData.kt",
+        "dev/stapler/stelekit/sketch/v2/ArchitectureScenario.kt",
+        "dev/stapler/stelekit/sketch/v2/ArchitectureScenarioGolden.kt",
+        "dev/stapler/stelekit/sketch/v2/DeterminismSpikeFont.kt",
+        "dev/stapler/stelekit/sketch/v2/DrawListJson.kt",
+        "dev/stapler/stelekit/sketch/v2/DeterminismSpikeSupport.kt",
+        "dev/stapler/stelekit/sketch/v2/FixedAdvanceTextMetricsProvider.kt",
+        "dev/stapler/stelekit/sketch/v2/ScenePainterFixture.kt",
+        "dev/stapler/stelekit/sketch/v2/ScriptedSidecarStore.kt",
+        "dev/stapler/stelekit/sketch/v2/V2ClassSeamProbe.kt",
+        "dev/stapler/stelekit/sketch/v2/V2EditorRig.kt",
+        "dev/stapler/stelekit/sketch/v2/W6Kit.kt",
+        "dev/stapler/stelekit/sketch/v2/tools/ToolSceneSupport.kt",
+        "dev/stapler/stelekit/ui/sketch/v2/ImportExportFakes.kt",
+        "dev/stapler/stelekit/ui/sketch/v2/NoticeTestSupport.kt",
+    ],
+    custom_package = "dev.stapler.stelekit.testsupport",
+    testonly = True,
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    associates = ["//kmp/src/androidMain/kotlin:android_main"],
+    visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
+    deps = [
+        ":fake_file_system_android",
+        ":sketch_chrome_fixture_android",
+        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven//:junit_junit",
+    ],
 )
 
 # FakeFileSystem only (no @Test classes) for android_unit_tests entry-point tests; common_test_fixtures is JVM-only.
@@ -661,5 +702,62 @@ kt_android_library(
 # The transfer module's commonTest sources, for //kmp/modules:transfer_tests (W9 G7: a per-module test target).
 exports_files(
     glob(["dev/**/*.kt"]),
-    visibility = ["//kmp/modules:__pkg__"],
+    visibility = [
+        "//kmp/modules:__pkg__",
+        "//kmp/src/jvmTest/kotlin:__pkg__",
+    ],
+)
+
+# Every common test compiled against Android's `actual`s, for //kmp/src/androidUnitTest/kotlin:common_tests.
+kt_android_library(
+    name = "common_tests_android_lib",
+    srcs = glob(["**/*.kt"]) + ["//kmp/modules:AllCommonAndroidTests.kt"],
+    custom_package = "dev.stapler.stelekit.commontests",
+    testonly = True,
+    kotlinc_opts = "//:kmp_android_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    associates = ["//kmp/src/androidMain/kotlin:android_main"],
+    tags = ["manual"],
+    visibility = ["//kmp/src/androidUnitTest/kotlin:__pkg__"],
+    deps = [
+        "@maven//:com_squareup_okio_okio_fakefilesystem_jvm",
+        "@maven//:io_kotest_kotest_assertions_core_jvm",
+        "@maven//:io_kotest_kotest_property_jvm",
+        "@maven//:io_ktor_ktor_client_mock_jvm",
+        "@maven//:junit_junit",
+        "@maven//:org_jetbrains_kotlin_kotlin_reflect",
+        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+# Every common test, for the wasmJs test compile (//kmp:web_test_klib).
+filegroup(
+    name = "web_srcs",
+    srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp:__pkg__"],
+)
+
+# Every common test, for the Kotlin/Native test binary (//kmp/ios:kmp_tests).
+filegroup(
+    name = "ios_test_srcs",
+    srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp/ios:__pkg__"],
+)
+
+# FixtureGraphSeeds.kt, compiled into the instrumented test APK (also listed in the instrumented lib's srcs).
+filegroup(
+    name = "fixture_graph_seeds",
+    srcs = ["dev/stapler/stelekit/fixtures/FixtureGraphSeeds.kt"],
+    visibility = ["//kmp/src/androidInstrumentedTest/kotlin:__pkg__"],
+)
+
+# Read by TestRegistrationAuditTest.
+exports_files(
+    ["BUILD.bazel"],
+    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
 )

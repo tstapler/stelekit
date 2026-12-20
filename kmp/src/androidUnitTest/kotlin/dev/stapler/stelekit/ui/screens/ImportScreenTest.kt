@@ -6,7 +6,9 @@ package dev.stapler.stelekit.ui.screens
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +41,10 @@ import dev.stapler.stelekit.model.EffectiveNotesPath
 @RunWith(RobolectricTestRunner::class)
 @Config(qualifiers = "w411dp-h1600dp-xxhdpi")
 class ImportScreenTest {
+    private companion object {
+        const val WAIT_MS = 5_000L
+    }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
 
     @After
@@ -87,7 +93,11 @@ class ImportScreenTest {
     /** Types into the paste field and waits for the 300ms-debounced scan to finish. */
     private fun typeContent(vm: ImportViewModel, text: String) {
         composeTestRule.onNodeWithText("Paste your content here").performTextInput(text)
-        composeTestRule.waitUntil(5_000) { vm.state.value.rawText == text && !vm.state.value.isScanning }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.rawText == text && !vm.state.value.isScanning }
+        // The screen can lag the view model, and a click on a still-disabled button is silently ignored.
+        composeTestRule.waitUntil(WAIT_MS) {
+            SemanticsProperties.Disabled !in composeTestRule.onNodeWithText("Next: Review links").fetchSemanticsNode().config
+        }
     }
 
     @Test
@@ -128,10 +138,10 @@ class ImportScreenTest {
         val vm = vm(fetcher = FixedFetcher(FetchResult.Failure.Timeout))
         show(vm)
         composeTestRule.onNodeWithText("From URL").performClick()
-        composeTestRule.waitUntil(5_000) { vm.state.value.activeTab == ImportTab.URL }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.activeTab == ImportTab.URL }
         composeTestRule.onNodeWithText("Enter URL").performTextInput("https://example.com/a")
         composeTestRule.onNodeWithText("Fetch").performClick()
-        composeTestRule.waitUntil(5_000) { vm.state.value.fetchError == FetchResult.Failure.Timeout }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.fetchError == FetchResult.Failure.Timeout }
     }
 
     @Test
@@ -141,7 +151,7 @@ class ImportScreenTest {
         composeTestRule.onNodeWithText("From URL").performClick()
         composeTestRule.onNodeWithText("Enter URL").performTextInput("https://example.com/b")
         composeTestRule.onNodeWithText("Fetch").performClick()
-        composeTestRule.waitUntil(5_000) { vm.state.value.rawText == "Fetched body text" }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.rawText == "Fetched body text" }
         assertEquals("Fetched Title", vm.state.value.pageName)
     }
 
@@ -162,8 +172,9 @@ class ImportScreenTest {
         val vm = vm(matcher = AhoCorasickMatcher(mapOf("alpha" to "Alpha")))
         show(vm)
         typeContent(vm, "I met alpha yesterday")
-        composeTestRule.waitUntil(5_000) { vm.state.value.matchedPageNames.isNotEmpty() }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.matchedPageNames.isNotEmpty() }
         composeTestRule.onNodeWithText("Next: Review links").performClick()
+        composeTestRule.onNodeWithText("Review links").assertExists()
         composeTestRule.onNodeWithText("Alpha").assertExists()
     }
 
@@ -175,7 +186,7 @@ class ImportScreenTest {
         typeContent(vm, "Some content")
         composeTestRule.onNodeWithText("Next: Review links").performClick()
         composeTestRule.onNodeWithText("Import page").performClick()
-        composeTestRule.waitUntil(5_000) { vm.state.value.pageNameError == "Page name is required" }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.pageNameError == "Page name is required" }
         assertTrue(saver.saved.isEmpty())
     }
 
@@ -189,9 +200,9 @@ class ImportScreenTest {
         typeContent(vm, "Some content")
         composeTestRule.onNodeWithText("Next: Review links").performClick()
         composeTestRule.onNodeWithText("Import page").performClick()
-        composeTestRule.waitUntil(5_000) { saver.saved.isNotEmpty() }
+        composeTestRule.waitUntil(WAIT_MS) { saver.saved.isNotEmpty() }
         assertEquals("Imported Page", saver.saved.single().name)
-        composeTestRule.waitUntil(5_000) { dismissed > 0 }
+        composeTestRule.waitUntil(WAIT_MS) { dismissed > 0 }
         assertEquals(1, dismissed)
     }
 
@@ -205,8 +216,12 @@ class ImportScreenTest {
         val vm = vm(matcher = AhoCorasickMatcher(mapOf("zzz" to "Zzz")), enricher = enricher)
         show(vm)
         typeContent(vm, "Some content about topics")
-        composeTestRule.waitUntil(5_000) { vm.state.value.claudeStatus == ClaudeStatus.Done }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.claudeStatus == ClaudeStatus.Done }
         composeTestRule.onNodeWithText("Next: Review links").performClick()
+        // The view model reporting Done does not mean the screen has drawn the suggestions yet.
+        composeTestRule.waitUntil(WAIT_MS) {
+            composeTestRule.onAllNodesWithText("Suggested new pages (10)").fetchSemanticsNodes().isNotEmpty()
+        }
         composeTestRule.onNodeWithText("Suggested new pages (10)").assertExists()
         composeTestRule.onNodeWithText("AI-enhanced").assertExists()
         composeTestRule.onNodeWithText("Show 2 more").performClick()
@@ -215,6 +230,6 @@ class ImportScreenTest {
         composeTestRule.onNodeWithText("Cancel").performClick()
         composeTestRule.onNodeWithText("Accept All").performClick()
         composeTestRule.onNodeWithText("OK").performClick()
-        composeTestRule.waitUntil(5_000) { vm.state.value.topicSuggestions.any { it.accepted } }
+        composeTestRule.waitUntil(WAIT_MS) { vm.state.value.topicSuggestions.any { it.accepted } }
     }
 }

@@ -57,7 +57,7 @@ private fun idbPutHandlePromise(db: JsAny, key: String, handle: JsAny): kotlin.j
 )
 
 private fun idbGetHandlePromise(db: JsAny, key: String): kotlin.js.Promise<JsAny?> = js(
-    "new Promise(function(res) { var tx = db.transaction('handles', 'readonly'); var req = tx.objectStore('handles').get(key); req.onsuccess = function() { res(req.result || null); }; req.onerror = function() { res(null); }; })",
+    "new Promise(function(res, rej) { var tx = db.transaction('handles', 'readonly'); var req = tx.objectStore('handles').get(key); req.onsuccess = function() { res(req.result || null); }; req.onerror = function() { rej(req.error || new Error('Saved folder lookup failed')); }; tx.onabort = function() { rej(tx.error || new Error('Saved folder lookup aborted')); }; })",
 )
 
 private fun idbDeleteHandlePromise(db: JsAny, key: String): kotlin.js.Promise<JsAny> = js(
@@ -87,15 +87,9 @@ internal suspend fun idbPutHandle(db: JsAny, key: String, handle: JsAny) {
     }
 }
 
-/** Read path — returns null on failure or when the key is absent, never throws. */
-internal suspend fun idbGetHandle(db: JsAny, key: String): JsAny? = try {
+/** Read path — null means absent; failures propagate so startup cannot silently lose a link. */
+internal suspend fun idbGetHandle(db: JsAny, key: String): JsAny? =
     idbGetHandlePromise(db, key).await()
-} catch (e: CancellationException) {
-    throw e
-} catch (e: Throwable) {
-    println("[SteleKit] IndexedDB get failed for key=$key: ${e.message}")
-    null
-}
 
 /**
  * Delete path — log-and-continue on failure, matching [idbPutHandle]'s convention. Used by
@@ -142,6 +136,11 @@ internal suspend fun queryHandlePermission(handle: JsAny, mode: String = "readwr
     println("[SteleKit] queryPermission failed: ${e.message}")
     "denied"
 }
+
+internal fun beginHandlePermissionRequest(handle: JsAny): kotlin.js.Promise<kotlin.js.JsString> = js("""(() => {
+    try { return Promise.resolve(handle.requestPermission({mode: 'readwrite'})).catch(() => 'denied'); }
+    catch (_) { return Promise.resolve('denied'); }
+})()""")
 
 internal suspend fun requestHandlePermission(handle: JsAny, mode: String = "readwrite"): String = try {
     jsStringValue(requestPermissionPromise(handle, mode).await())

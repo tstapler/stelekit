@@ -100,12 +100,25 @@ class LibraryViewModel(
                 val running = isRunning(p)
                 _state.update { it.copy(indexing = running) }
                 if (wasRunning && p is AssetIndexProgress.Finished) {
-                    logger.info("Library reload after index walk finished (${p.total} files)")
-                    reload()
+                    logger.info("Library refresh after index walk finished (${p.total} files)")
+                    reloadIfWalkAddedItems()
                     loadTags()
                 }
                 wasRunning = running
             }
+        }
+    }
+
+    /**
+     * A walk that found nothing new must not throw the list back to its first page (the Library rescans on
+     * every open, including a Back from the editor), so reload only when the count for the query changed.
+     */
+    private fun reloadIfWalkAddedItems() {
+        val query = _state.value.query
+        val shown = _state.value.totalCount
+        scope.launch {
+            val now = repository.countLibrary(query).getOrNull()
+            if (now == null || now != shown) reload()
         }
     }
 

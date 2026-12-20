@@ -42,7 +42,7 @@ internal fun createWasmJsHostLinkStep(hostDirectorySync: HostDirectorySync): Hos
  * suspend lambda — production call sites pass `graphManager::onGraphLocationDetermined` — rather
  * than taking a [GraphManager] directly, so this function stays unit-testable with a recording
  * fake; no wasmJsTest in this codebase constructs a real [GraphManager]/SQL driver today (it needs
- * a Web Worker-backed OPFS driver Karma's headless Chrome environment isn't set up for), and this
+ * a Web Worker-backed OPFS driver mocha's headless Chrome environment isn't set up for), and this
  * function's own logic — "persist only after a successful detach" — doesn't need one to verify.
  */
 internal suspend fun unlinkHostDirectoryAndPersist(

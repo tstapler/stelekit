@@ -22,6 +22,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertTrue
 
 /**
@@ -29,9 +30,11 @@ import kotlin.test.assertTrue
  * own Scaffold must not apply the system-bar insets a second time, or a blank band opens above the
  * calibration badge (the "dead space" in the backlog screenshot).
  *
- * Goldens: `./gradlew :kmp:recordRoborazziDebug` writes the screenshot to the Roborazzi output dir.
+ * Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
+// Without native graphics Roborazzi draws the semantics tree, hashes included, not the screen.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [34], qualifiers = "w411dp-h891dp-xhdpi")
 class AnnotationEditorInsetsLayoutTest {
     @get:Rule

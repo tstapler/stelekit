@@ -26,7 +26,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Story 4.5e (deferred from PR-B): the inline conflict banner, Resolve chip, Back rung 1 and the held-commit gate. Gradle-only (Compose host). */
+/** Story 4.5e (deferred from PR-B): the inline conflict banner, Resolve chip, Back rung 1 and the held-commit gate. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

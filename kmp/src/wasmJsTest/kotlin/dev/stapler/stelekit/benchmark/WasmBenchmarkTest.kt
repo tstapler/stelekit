@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  * on the wasmJs target.
  *
  * No database, no FileSystem, no browser APIs — pure data structure tests.
- * These run in headless Chromium via wasmJsBrowserTest (puppeteer-backed).
+ * These run in headless Chromium via //kmp:web_test_bundle (puppeteer-backed).
  */
 class WasmBenchmarkTest {
 

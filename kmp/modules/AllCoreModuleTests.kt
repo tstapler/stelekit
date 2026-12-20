@@ -2,6 +2,8 @@ package dev.stapler.stelekit.modules
 
 import dev.stapler.stelekit.error.DomainErrorStorageErrorTest
 import dev.stapler.stelekit.parsing.BlockParserTest
+import dev.stapler.stelekit.parsing.InlineEmphasisSpec
+import dev.stapler.stelekit.parsing.InlineParseWithRangesSpec
 import dev.stapler.stelekit.parsing.ParsingPropertyTest
 import dev.stapler.stelekit.table.CellDraftTest
 import dev.stapler.stelekit.table.GridNavigatorTest
@@ -46,6 +48,8 @@ import org.junit.runners.Suite
 @Suite.SuiteClasses(
     DomainErrorStorageErrorTest::class,
     BlockParserTest::class,
+    InlineEmphasisSpec::class,
+    InlineParseWithRangesSpec::class,
     ParsingPropertyTest::class,
     CellDraftTest::class,
     GridNavigatorTest::class,

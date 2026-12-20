@@ -68,6 +68,7 @@ internal fun rememberGraphContentViewModelStack(
     effectiveFileSystem: dev.stapler.stelekit.platform.FileSystem,
     graphIoStack: GraphContentGraphIoStack,
     clipboardProvider: ClipboardProvider,
+    graphLoadDeferred: () -> Boolean = { false },
 ): GraphContentViewModelStack {
     val repos = deps.repos
 
@@ -97,7 +98,7 @@ internal fun rememberGraphContentViewModelStack(
     val onSectionsLoaded = remember(repos) {
         dev.stapler.stelekit.sections.platformSectionSyncCallback(repos.pageRepository)
     }
-    val seed = ViewModelSeedInputs(blockStateManager, exportService, onSectionsLoaded, viewModelScope)
+    val seed = ViewModelSeedInputs(blockStateManager, exportService, onSectionsLoaded, viewModelScope, graphLoadDeferred)
 
     val viewModel = rememberStelekitViewModel(deps, effectiveFileSystem, graphIoStack, seed) { viewModelRef = it }
 
@@ -137,6 +138,7 @@ private class ViewModelSeedInputs(
     val exportService: ExportService,
     val onSectionsLoaded: (suspend (dev.stapler.stelekit.sections.SectionManifest, Map<String, dev.stapler.stelekit.sections.SectionState>) -> Unit)?,
     val viewModelScope: kotlinx.coroutines.CoroutineScope,
+    val graphLoadDeferred: () -> Boolean,
 )
 
 @Composable
@@ -192,6 +194,7 @@ private fun buildViewModelDependencies(
         jobTracker = deps.jobTracker,
         localChangesCountFlow = deps.webSyncDeps.localChangesCountFlow,
         activeGraphIdProvider = { graphManager.getActiveGraphId()?.value },
+        graphLoadDeferred = seed.graphLoadDeferred,
         initialGraphPathProvider = {
             graphManager.getActiveGraphInfo()?.takeIf { !it.isDemo }?.effectiveNotesPath?.value
         },

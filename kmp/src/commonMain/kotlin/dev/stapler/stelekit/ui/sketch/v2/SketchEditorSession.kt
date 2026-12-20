@@ -34,6 +34,7 @@ import dev.stapler.stelekit.sketch.v2.diagnostics.InMemoryDiagnosticsPort
 import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetLoad
 import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetLoader
 import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetSaver
+import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetSaverConfig
 import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetSaverPorts
 import dev.stapler.stelekit.sketch.v2.runtime.persist.SheetTarget
 import dev.stapler.stelekit.sketch.v2.runtime.session.ClassicNoticeLedger
@@ -159,6 +160,8 @@ class V2EditorDeps(
     val keymap: KeymapEnv = KeymapEnv(isMac = false, isWeb = false),
     val touchPresent: Boolean = false,
     val limits: SceneLimits = SceneLimits.Default,
+    /** Autosave timing; screenshot tests hold it off so the save indicator does not depend on test speed. */
+    val saverConfig: SheetSaverConfig = SheetSaverConfig(),
     val log: SketchLog = SketchLog(),
     val onboarding: OnboardingSequencer? = null,
     /** Waits until a saved sheet reaches storage (the web root's OPFS queue); immediate elsewhere. */
@@ -289,6 +292,7 @@ class V2EditorOpener(
                     deps.repos, target.store, deps.slugLock, port, log = deps.log, writeActor = deps.writeActor,
                     durability = deps.durability, lifecycle = deps.lifecycle, mergeOnConflict = true,
                 ),
+                config = deps.saverConfig,
                 limits = deps.limits,
                 context = context,
             )

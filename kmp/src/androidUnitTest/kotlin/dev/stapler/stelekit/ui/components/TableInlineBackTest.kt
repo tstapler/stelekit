@@ -33,7 +33,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
-/** Story 4.4e: the inline Back and Esc ladder, rungs 2 to 6 (rung 1, the conflict banner, is PR-C). Gradle-only (Compose host). */
+/** Story 4.4e: the inline Back and Esc ladder, rungs 2 to 6 (rung 1, the conflict banner, is PR-C). */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

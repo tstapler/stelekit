@@ -28,6 +28,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -72,6 +73,7 @@ class StelekitViewModelSyncStateTest {
 
     // ── TC-4.3.2-A: Idle + nonzero count → LocalChangesPending ─────────────────
 
+    // runBlocking: StelekitViewModel runs on its own real-dispatcher scope that virtual time cannot drive
     @Test
     fun `TC-4_3_2-A syncState combine emits LocalChangesPending when raw state is Idle and count greater than zero`() = runBlocking {
         val countFlow = MutableStateFlow(0)
@@ -91,7 +93,7 @@ class StelekitViewModelSyncStateTest {
     }
 
     @Test
-    fun `TC-4_3_2-A syncState stays Idle when count is zero`() = runBlocking {
+    fun `TC-4_3_2-A syncState stays Idle when count is zero`() = runTest {
         val countFlow = MutableStateFlow(0)
         val vm = makeViewModel(
             activeGitSyncService = MutableStateFlow(null),
@@ -103,6 +105,7 @@ class StelekitViewModelSyncStateTest {
 
     // ── TC-4.3.2-B: in-progress state is never overridden ──────────────────────
 
+    // runBlocking: StelekitViewModel runs on its own real-dispatcher scope that virtual time cannot drive
     @Test
     fun `TC-4_3_2-B syncState combine never overrides an in-progress state with LocalChangesPending`() = runBlocking {
         // GitRepository whose status() reports local changes but stageSubdir() fails —

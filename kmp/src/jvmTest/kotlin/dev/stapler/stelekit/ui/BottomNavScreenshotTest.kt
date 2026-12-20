@@ -36,7 +36,7 @@ import org.junit.Test
  * label text without requiring an Android device or emulator.
  *
  * To record new golden images run:
- *   ./gradlew jvmTest -Proborazzi.test.record=true
+ *   scripts/screenshots.sh record desktop
  */
 class BottomNavScreenshotTest {
 
@@ -130,7 +130,7 @@ class BottomNavScreenshotTest {
 
     // ---------------------------------------------------------------------------
     // Screenshot tests — require recording on first run:
-    //   ./gradlew jvmTest -Proborazzi.test.record=true
+    //   scripts/screenshots.sh record desktop
     // ---------------------------------------------------------------------------
 
     @Test
@@ -138,7 +138,7 @@ class BottomNavScreenshotTest {
         renderBottomNav(currentScreen = Screen.Journals, themeMode = StelekitThemeMode.LIGHT)
         composeTestRule.waitForIdle()
         composeTestRule.onRoot()
-            .captureRoboImage("build/outputs/roborazzi/bottom_nav_light_journals.png")
+            .captureRoboImage("bottom_nav_light_journals.png")
     }
 
     @Test
@@ -146,7 +146,7 @@ class BottomNavScreenshotTest {
         renderBottomNav(currentScreen = Screen.Journals, themeMode = StelekitThemeMode.DARK)
         composeTestRule.waitForIdle()
         composeTestRule.onRoot()
-            .captureRoboImage("build/outputs/roborazzi/bottom_nav_dark_journals.png")
+            .captureRoboImage("bottom_nav_dark_journals.png")
     }
 
     @Test
@@ -154,6 +154,6 @@ class BottomNavScreenshotTest {
         renderBottomNav(currentScreen = Screen.AllPages(), themeMode = StelekitThemeMode.LIGHT)
         composeTestRule.waitForIdle()
         composeTestRule.onRoot()
-            .captureRoboImage("build/outputs/roborazzi/bottom_nav_light_pages.png")
+            .captureRoboImage("bottom_nav_light_pages.png")
     }
 }

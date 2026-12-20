@@ -118,7 +118,7 @@ class WiringCompletenessTest {
 
     @Test
     fun plantedOrphan_should_FailUnderBazelSandbox_When_RunViaBazelTestBusinessTests() {
-        // Runs on whichever loader is active (disk under Gradle, classpath jars under Bazel): a
+        // Runs on whichever loader is active (disk in an IDE run, classpath jars under Bazel): a
         // seam implementation planted next to the real sources, and constructed by no root, must fail.
         val roots = WiringRoots.resolve(WiringInputs.productionSources).requireComplete()
         val planted = WiringInputs.productionSources + ("commonMain/dev/stapler/stelekit/PlantedOrphanPlugin.kt" to

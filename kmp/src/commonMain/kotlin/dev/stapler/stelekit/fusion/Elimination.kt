@@ -152,7 +152,7 @@ internal class Elimination(private val constraints: List<Constraint>) {
                 row.provenance,
             )
         }
-        for ((variable, other) in pivots.entries.toList()) {
+        for ((variable, other) in pivots.toList()) {
             val factor = other.coeffs[pivotVar] ?: continue
             pivots[variable] = combine(other, row, factor)
         }

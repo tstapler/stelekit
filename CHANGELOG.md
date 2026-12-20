@@ -1,5 +1,109 @@
 # Changelog
 
+## [0.127.14](https://github.com/tstapler/stelekit/compare/v0.127.13...v0.127.14) (2026-12-13)
+
+
+### Bug Fixes
+
+* **build:** build unzip from source on Windows instead of using a host unzip ([#843](https://github.com/tstapler/stelekit/issues/843)) ([f33ee39](https://github.com/tstapler/stelekit/commit/f33ee39dc5b97d0ed572e7b6ee97cc39ea2c53b7))
+* **ci:** klib lock download retries; emulator app-heap guard ([#848](https://github.com/tstapler/stelekit/issues/848)) ([d836367](https://github.com/tstapler/stelekit/commit/d836367096e9c52027634cc0304fc8efb7ca3f1a))
+
+## [0.127.13](https://github.com/tstapler/stelekit/compare/v0.127.12...v0.127.13) (2026-12-11)
+
+
+### Bug Fixes
+
+* **ci:** make the Bazel coverage gate fail closed ([#828](https://github.com/tstapler/stelekit/issues/828)) ([02f83f4](https://github.com/tstapler/stelekit/commit/02f83f41aa919333a058de8ed2819d0e3ba0d019))
+
+## [0.127.12](https://github.com/tstapler/stelekit/compare/v0.127.11...v0.127.12) (2026-12-11)
+
+
+### Bug Fixes
+
+* **bench:** match Gradle JVM flags and fail on empty Bazel benchmark output ([#829](https://github.com/tstapler/stelekit/issues/829)) ([fcb546e](https://github.com/tstapler/stelekit/commit/fcb546e8e2148756c899da397ee96ca208bd60b6))
+* **build:** stop the Bazel instrumented-test runner reporting false greens ([#827](https://github.com/tstapler/stelekit/issues/827)) ([4970a45](https://github.com/tstapler/stelekit/commit/4970a45b0b467ed456ce99a8aa0cd65f0ca261f2))
+* **desktop:** follow-ups to Bazel dmg/msi packaging ([#822](https://github.com/tstapler/stelekit/issues/822)) ([#826](https://github.com/tstapler/stelekit/issues/826)) ([a5ebdc6](https://github.com/tstapler/stelekit/commit/a5ebdc64239d3e525cf6c5edfc50ace7aa7210a4))
+
+## [0.127.11](https://github.com/tstapler/stelekit/compare/v0.127.10...v0.127.11) (2026-12-09)
+
+
+### Bug Fixes
+
+* Library delete and thumbnails, onboarding and vault loading, asset run marker ([#818](https://github.com/tstapler/stelekit/issues/818)) ([e291b04](https://github.com/tstapler/stelekit/commit/e291b04139a7c063b549b75ac7686c31e3d95174))
+
+## [0.127.10](https://github.com/tstapler/stelekit/compare/v0.127.9...v0.127.10) (2026-12-08)
+
+
+### Bug Fixes
+
+* **assets:** stop rebuilding the asset stack on every recomposition ([#816](https://github.com/tstapler/stelekit/issues/816)) ([674a13a](https://github.com/tstapler/stelekit/commit/674a13a902efe412118699852c3614711644d33f))
+
+## [0.127.9](https://github.com/tstapler/stelekit/compare/v0.127.8...v0.127.9) (2026-12-08)
+
+
+### Bug Fixes
+
+* **onboarding:** load the graph when onboarding finishes without picking a folder ([#812](https://github.com/tstapler/stelekit/issues/812)) ([fea5ddd](https://github.com/tstapler/stelekit/commit/fea5ddde97e391fd784b57e311285105d4db7c42))
+
+## [0.127.8](https://github.com/tstapler/stelekit/compare/v0.127.7...v0.127.8) (2026-12-04)
+
+
+### Bug Fixes
+
+* **release:** build the Android release APK with Gradle again ([#807](https://github.com/tstapler/stelekit/issues/807)) ([fe6af42](https://github.com/tstapler/stelekit/commit/fe6af422b78402fbb67de4aac6cc3cdd004a2558))
+
+## [0.127.7](https://github.com/tstapler/stelekit/compare/v0.127.6...v0.127.7) (2026-12-04)
+
+
+### Bug Fixes
+
+* **android:** keep the model download when a graph's tasks are paused or removed ([#803](https://github.com/tstapler/stelekit/issues/803)) ([ceb838a](https://github.com/tstapler/stelekit/commit/ceb838ad8c303ac6f5d2a943922617398919cabb))
+* **web:** preserve user activation for mounted folder reconnect ([98ed2dd](https://github.com/tstapler/stelekit/commit/98ed2dd20368b441478faff038e1f77b0175b94a))
+
+## [0.127.6](https://github.com/tstapler/stelekit/compare/v0.127.5...v0.127.6) (2026-12-02)
+
+
+### Bug Fixes
+
+* **web:** warn instead of blocking boot when the linked folder can't be read ([#799](https://github.com/tstapler/stelekit/issues/799)) ([9cfd318](https://github.com/tstapler/stelekit/commit/9cfd318761ca91d404c2601b4a1d0f069a52cf4d))
+
+## [0.127.5](https://github.com/tstapler/stelekit/compare/v0.127.4...v0.127.5) (2026-12-01)
+
+
+### Bug Fixes
+
+* **db:** keep a failed statement from breaking later saves on desktop ([#796](https://github.com/tstapler/stelekit/issues/796)) ([60c59c2](https://github.com/tstapler/stelekit/commit/60c59c2097bd824f9484f8a1dd51c253f28d2945))
+
+## [0.127.4](https://github.com/tstapler/stelekit/compare/v0.127.3...v0.127.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* **db:** stop saves failing after a rejected FTS statement poisons a connection ([#793](https://github.com/tstapler/stelekit/issues/793)) ([a5e9c51](https://github.com/tstapler/stelekit/commit/a5e9c51b3efb881fd0abcaee24294fbdf212cae4))
+
+## [0.127.3](https://github.com/tstapler/stelekit/compare/v0.127.2...v0.127.3) (2026-12-01)
+
+
+### Bug Fixes
+
+* **android:** run every Android unit test under Bazel; fix two bugs that exposed ([#786](https://github.com/tstapler/stelekit/issues/786)) ([c0bf1e9](https://github.com/tstapler/stelekit/commit/c0bf1e9ddc6a9d6366fa7ad27281dfb928e67349))
+* **sketch:** stop phone chrome overlapping itself, the title bar and a drawing ([#790](https://github.com/tstapler/stelekit/issues/790)) ([a29a326](https://github.com/tstapler/stelekit/commit/a29a3265c16e4c52ad466d68e5aed7767b20ba8f))
+* **table:** do not ignore an outside edit after a dropped undo emission ([#789](https://github.com/tstapler/stelekit/issues/789)) ([bed4317](https://github.com/tstapler/stelekit/commit/bed43170e1d0431aada89ceba8855d1a7e14853a))
+
+## [0.127.2](https://github.com/tstapler/stelekit/compare/v0.127.1...v0.127.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **bazel:** rebuild //kmp:web_app when its sources change ([#776](https://github.com/tstapler/stelekit/issues/776)) ([23c9015](https://github.com/tstapler/stelekit/commit/23c90150d64fd22810fb435134884c4a27b74350))
+* **scheduling:** follow-up to [#771](https://github.com/tstapler/stelekit/issues/771) — accurate runBlocking reasons and two cancel-safety fixes ([#774](https://github.com/tstapler/stelekit/issues/774)) ([aa3d31d](https://github.com/tstapler/stelekit/commit/aa3d31d71d62a8bece0f71f0dd7c71d60ba87b49))
+* **scheduling:** remove runBlocking from sync scheduler and make scheduling tests deterministic ([#771](https://github.com/tstapler/stelekit/issues/771)) ([5e67595](https://github.com/tstapler/stelekit/commit/5e67595d93450309f95abd43cbd36687e101a94e))
+* **web:** bound linked-folder reconnection at startup ([6e97a3c](https://github.com/tstapler/stelekit/commit/6e97a3cfa2a0dc412dd2d59297e0dd3712646179))
+* **web:** keep sketch writes parked during a git sync ([#783](https://github.com/tstapler/stelekit/issues/783)) ([4877708](https://github.com/tstapler/stelekit/commit/4877708b2a4708f817494f71aa9c936961b5a41a))
+* **web:** Mermaid rendering and two other web-only bugs; run the whole web test suite ([#782](https://github.com/tstapler/stelekit/issues/782)) ([051a78c](https://github.com/tstapler/stelekit/commit/051a78c3bf7ea1c82ebceb05bfaea85a01913913))
+* **web:** report startup stages while loading ([6b73053](https://github.com/tstapler/stelekit/commit/6b73053ed4cfda3238a52d8cc72dd8cb032dc01f))
+* **web:** survive an unreadable folder link after boot; repair main's web tests ([#785](https://github.com/tstapler/stelekit/issues/785)) ([788972d](https://github.com/tstapler/stelekit/commit/788972db50ed2e2a36a71d28a0b144e809205aef))
+
 ## [0.127.1](https://github.com/tstapler/stelekit/compare/v0.127.0...v0.127.1) (2026-11-26)
 
 

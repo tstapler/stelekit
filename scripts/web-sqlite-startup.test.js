@@ -8,12 +8,26 @@ const vm = require('node:vm');
 const root = path.join(__dirname, '../kmp/src/wasmJsMain/kotlin/dev/stapler/stelekit');
 const source = name => fs.readFileSync(path.join(root, name), 'utf8');
 function inlineJs(file, name) {
-  const text = source(file).split(`fun ${name}(`)[1];
+  const text = source(file).split(`fun ${name}(`)[1]?.split(/\n(?:private |internal )?(?:suspend )?fun /)[0];
   assert.ok(text, `Missing ${name}`);
   const match = text.match(/js\(\s*"""([\s\S]*?)"""\s*\)/);
-  assert.ok(match, `Missing inline JS in ${name}`);
-  return match[1];
+  if (match) return match[1];
+  const single = text.match(/js\(\s*("(?:[^"\\]|\\.)*")/);
+  assert.ok(single, `Missing inline JS in ${name}`);
+  return JSON.parse(single[1]);
 }
+test('mounted folder reconnect starts the graph-bound native request before launching completion', () => {
+  const main = source('browser/Main.kt');
+  const callback = main.split('onReconnectHostDirectory = {')[1]?.split('onContinueWithoutHostDirectory =')[0];
+  assert.ok(callback);
+  const begin = callback.indexOf('beginHostDirectoryAccessRequest(opfsFileSystem.currentGraphId())');
+  const launch = callback.indexOf('scope.launch');
+  assert.ok(begin >= 0 && launch > begin);
+  assert.ok(callback.includes('completeHostDirectoryAccessRequest(request)'));
+  assert.ok(callback.includes('showReconnectUnavailable()'));
+  assert.ok(!callback.includes('requestHostDirectoryAccess('));
+});
+
 function harness(postError) {
   const listeners = new Map();
   const timers = new Set();
@@ -93,6 +107,7 @@ test('boot failure wiring preserves stored graph pointers and offers retry, not 
   assert.doesNotMatch(failure, /GraphBackend.IN_MEMORY|DemoFileSystem\(\)/);
   assert.match(main, /Fatal startup error:[\s\S]*?showBootError\(\)/);
   assert.match(source('browser/BootRefusal.kt'), /fun showBootError\(/);
+  assert.match(source('browser/BootRefusal.kt'), /Browser storage could not be opened/);
 });
 test('held graph lock can be released and reacquired after failed initialization', async () => {
   let held = false;
@@ -124,4 +139,147 @@ test('failed driver creation closes worker and releases its releasable graph loc
   assert.match(factory, /check\(opened.actualBackend != "memory"\)/);
   assert.match(source('db/WasmOpfsSqlDriver.kt'), /internal fun terminate\(\)\s*=\s*terminateSqliteWorker\(worker\)/);
   assert.match(source('db/WasmOpfsSqlDriver.kt'), /override fun close\(\) \{\}/);
+});
+
+function bootStageHarness() {
+  const html = fs.readFileSync(path.join(__dirname, '../kmp/src/wasmJsMain/resources/index.html'), 'utf8');
+  const scripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(match => match[1]);
+  const stageScript = scripts.find(script => script.includes('window.__stelekit_set_boot_stage ='));
+  assert.ok(stageScript, 'stage reporter must be installed before kmp.js starts');
+  assert.ok(html.indexOf(stageScript) < html.indexOf('<script src="kmp.js">'));
+  const timerScript = scripts.find(script => script.includes('function hasCanvas()'));
+  const status = { textContent: '' };
+  const intervals = new Map();
+  let now = 0;
+  const window = {};
+  const context = vm.createContext({
+    window, Date: { now: () => now },
+    document: { body: {}, getElementById: () => status },
+    setInterval(fn, ms) { intervals.set(ms, fn); return ms; },
+    clearInterval(id) { intervals.delete(id); }, setTimeout(fn) { fn(); },
+  });
+  vm.runInContext(stageScript, context);
+  vm.runInContext(timerScript, context);
+  return {
+    window, status,
+    stage(stage) { vm.runInNewContext(inlineJs('browser/Main.kt', 'markBootStage'), { window, stage }); },
+    tick(ms) { now = ms; intervals.get(1000)?.(); },
+  };
+}
+
+test('actual boot stage bridge updates status immediately and timer reports local startup stalls', () => {
+  const h = bootStageHarness();
+  assert.equal(h.window.__stelekit_boot_stage, 'app-loading');
+  for (const [stage, label] of [
+    ['credentials-loading', /credentials/i], ['credential-migration', /migrat/i],
+    ['filesystem-loading', /files/i], ['host-reconnecting', /folder/i],
+    ['host-saved-handle-lookup', /saved.*folder/i],
+    ['host-folder-permission-check', /folder.*permission/i],
+    ['database-opening', /database/i], ['compose-mounting', /interface/i],
+  ]) {
+    h.stage(stage);
+    assert.equal(h.window.__stelekit_boot_stage, stage);
+    assert.match(h.status.textContent, label);
+  }
+  h.tick(21000);
+  assert.match(h.status.textContent, /interface.*taking longer than expected/i);
+  assert.doesNotMatch(h.status.textContent, /slow connection|cached after|download/i);
+  h.stage('compose-mounted');
+  assert.doesNotMatch(h.status.textContent, /taking longer/);
+  h.tick(22000);
+  assert.doesNotMatch(h.status.textContent, /taking longer/);
+});
+
+test('stage rendering rejects unknown values and never overwrites safe boot refusal text', () => {
+  const h = bootStageHarness();
+  h.window.__stelekit_set_boot_stage('private graph name');
+  assert.equal(h.window.__stelekit_boot_stage, 'app-loading');
+  assert.doesNotMatch(h.status.textContent, /private graph name/);
+  h.window.__stelekit_boot_error = true;
+  h.status.textContent = 'Safe boot refusal';
+  h.stage('database-opening');
+  h.tick(95000);
+  assert.equal(h.status.textContent, 'Safe boot refusal');
+  delete h.window.__stelekit_set_boot_stage;
+  h.stage('filesystem-loading');
+  assert.equal(h.window.__stelekit_boot_stage, 'filesystem-loading');
+  h.window.__stelekit_set_boot_stage = () => { throw new Error('DOM unavailable'); };
+  assert.doesNotThrow(() => h.stage('filesystem-ready'));
+});
+
+test('linked-folder boot deadline degrades to a reconnect prompt instead of refusing to boot', () => {
+  const main = source('browser/Main.kt');
+  const boundary = main.split('internal suspend fun reconnectLinkedFolderAtBoot(')[1]?.split('@OptIn')[0];
+  assert.ok(boundary, 'boot reconnect must have its own bounded boundary');
+  assert.match(boundary, /sync\.reconnectOrPrompt\(graphId, timeoutMs, reportStage\)/);
+  assert.match(boundary, /HostReconnectStage\.SavedHandleLookup -> "host-saved-handle-lookup"/);
+  assert.match(boundary, /HostReconnectStage\.FolderPermissionCheck -> "host-folder-permission-check"/);
+  const boot = main.split('markBootStage("host-reconnecting")')[1].split('markBootStage("host-reconnected")')[0];
+  assert.doesNotMatch(boot, /showBootError|return@launch/);
+  const sync = source('platform/HostDirectorySync.kt');
+  const prompt = sync.split('suspend fun reconnectOrPrompt(')[1].split('private fun promptAfterFailedReconnect')[0];
+  assert.match(prompt, /withTimeout\(timeoutMs\)/);
+  assert.match(prompt, /catch \(e: TimeoutCancellationException\)\s*\{\s*promptAfterFailedReconnect/);
+  assert.match(prompt, /catch \(e: Throwable\)\s*\{\s*promptAfterFailedReconnect/);
+  const lookup = source('platform/HostDirectorySync.kt').split('private suspend fun defaultLookupPersistedHandle')[1].split('internal var lookupPersistedHandle')[0];
+  assert.doesNotMatch(lookup, /catch \(e: Throwable\)[\s\S]*?\n\s*null/);
+});
+
+test('saved-handle read failures reject rather than masquerading as an absent link', async () => {
+  const request = {};
+  const promise = vm.runInNewContext(inlineJs('platform/HostDirectoryInterop.kt', 'idbGetHandlePromise'), {
+    db: { transaction() { return { objectStore() { return { get() { return request; } }; } }; } }, key: 'saved',
+  });
+  const rejected = assert.rejects(promise, /read failed/);
+  request.error = new Error('read failed');
+  request.onerror();
+  await rejected;
+});
+
+test('saved-handle reads retain successful and missing-key semantics and reject transaction aborts', async () => {
+  for (const value of ['saved-envelope', null]) {
+    const request = {};
+    const tx = { objectStore() { return { get() { return request; } }; } };
+    const promise = vm.runInNewContext(inlineJs('platform/HostDirectoryInterop.kt', 'idbGetHandlePromise'), {
+      db: { transaction() { return tx; } }, key: 'saved',
+    });
+    request.result = value;
+    request.onsuccess();
+    assert.equal(await promise, value);
+  }
+  const tx = { objectStore() { return { get() { return {}; } }; } };
+  const promise = vm.runInNewContext(inlineJs('platform/HostDirectoryInterop.kt', 'idbGetHandlePromise'), {
+    db: { transaction() { return tx; } }, key: 'saved',
+  });
+  const rejected = assert.rejects(promise, /aborted/);
+  tx.onabort();
+  await rejected;
+});
+
+test('startup stage markers bracket awaited work in normal and ephemeral boot paths', () => {
+  const [normal, ephemeral] = source('browser/Main.kt').split('private suspend fun runEphemeralSession(');
+  function bracket(text, before, call, after) {
+    assert.ok(text.includes(call), `missing ${call}`);
+    const position = text.indexOf(call);
+    assert.ok(text.slice(0, position).trimEnd().endsWith(`markBootStage("${before}")`), `missing ${before} before ${call}`);
+    assert.ok(text.slice(position + call.length).trimStart().startsWith(`markBootStage("${after}")`), `missing ${after} after ${call}`);
+  }
+  for (const text of [normal, ephemeral]) {
+    bracket(text, 'credentials-loading', 'CredentialStore.preload()', 'credentials-ready');
+    assert.match(text, /markBootStage\("compose-mounting"\)[\s\S]*?ComposeViewport\(document.body!!\)\s*\{\s*SideEffect\s*\{\s*markBootStage\("compose-mounted"\)/);
+  }
+  bracket(normal, 'credential-migration', 'migrateLegacyGitCredential(graphId)', 'credential-migrated');
+  bracket(normal, 'filesystem-loading', 'opfsFileSystem.preload(opfsGraphPath)', 'filesystem-ready');
+  bracket(ephemeral, 'filesystem-loading', 'fileSystem.preload(graphPath)', 'filesystem-ready');
+  const gate = normal.indexOf('awaitLinkedFolderRecovery(opfsFileSystem.hostDirectorySync)');
+  assert.ok(gate > normal.indexOf('reconnectLinkedFolderAtBoot(opfsFileSystem.hostDirectorySync, graphId)'));
+  const databaseOpen = normal.indexOf('driverFactory.createDriverAsync(graphId)', gate);
+  const graphCreation = normal.indexOf('val graphManager = GraphManager(', gate);
+  const editableApp = normal.indexOf('StelekitApp(', gate);
+  assert.ok(databaseOpen > gate, 'recovery must precede opening the persistent database');
+  assert.ok(graphCreation > gate, 'recovery must precede creating the graph manager');
+  assert.ok(editableApp > gate, 'recovery must precede mounting the editable app');
+  assert.ok(normal.indexOf('markBootStage("host-reconnected")') > gate);
+  bracket(normal, 'database-opening', 'driverFactory.createDriverAsync(graphId)', 'database-ready');
+  bracket(ephemeral, 'database-opening', 'driverFactory.createEphemeralDriverAsync()', 'database-ready');
 });

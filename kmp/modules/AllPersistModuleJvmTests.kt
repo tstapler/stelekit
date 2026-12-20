@@ -17,6 +17,7 @@ import dev.stapler.stelekit.db.GraphLoaderNonPageFileTest
 import dev.stapler.stelekit.db.ImageSidecarIndexerTest
 import dev.stapler.stelekit.db.ImageSidecarManagerTest
 import dev.stapler.stelekit.db.JvmDriverConnectionPropsTest
+import dev.stapler.stelekit.db.PooledDriverFailedStatementTest
 import dev.stapler.stelekit.db.SanitizationTest
 import dev.stapler.stelekit.db.UrlLinkRepairServiceTest
 import dev.stapler.stelekit.integration.PipelineReproductionTest
@@ -47,6 +48,7 @@ import org.junit.runners.Suite
     ImageSidecarIndexerTest::class,
     ImageSidecarManagerTest::class,
     JvmDriverConnectionPropsTest::class,
+    PooledDriverFailedStatementTest::class,
     SanitizationTest::class,
     UrlLinkRepairServiceTest::class,
     PipelineReproductionTest::class,

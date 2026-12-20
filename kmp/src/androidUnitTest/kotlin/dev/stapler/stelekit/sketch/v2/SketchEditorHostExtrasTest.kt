@@ -56,7 +56,7 @@ import kotlin.test.assertTrue
 /**
  * Task 6.2.0d: the host over a real sheet draws two shapes, adds a constraint through the Constrain menu and the target picker,
  * sets its dimension in the label editor (one solve through `SolveRunner`), exports SVG through the dialog and imports a real
- * `.excalidraw` fixture. Robolectric. Gradle-only: composes @Composable lambdas and needs the commonTest rig (see BUILD.bazel).
+ * `.excalidraw` fixture. Robolectric.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h640dp-xhdpi")

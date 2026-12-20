@@ -6,7 +6,7 @@ description: Good first issues, branch naming, test requirements, and PR process
 Good first issues are labeled `good-first-issue` on [GitHub](https://github.com/tstapler/stelekit/issues?q=label%3Agood-first-issue). Build and run the JVM tests before starting:
 
 ```bash
-./gradlew jvmTest
+bazel test //kmp:jvm_tests
 ```
 
 ## What to work on
@@ -33,7 +33,7 @@ Tests in `jvmTest` may use Roborazzi for screenshot assertions. Add screenshot b
 Run the full suite before opening a PR:
 
 ```bash
-./gradlew allTests
+bazel test //...
 ```
 
 ## PR process

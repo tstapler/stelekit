@@ -19,6 +19,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
@@ -80,7 +81,7 @@ class ResolveGateKeyFailureTest {
     private fun repoKey(): String = checkNotNull(RepoOpGate.keyForOrNull("${gitDir.absolutePath}/.git") { File(it).canonicalFile.path })
 
     @Test
-    fun resolveGateKey_should_FailClosedAndMakeNoGitCall_When_ConfigReadThrowsTwice() = runBlocking<Unit> {
+    fun resolveGateKey_should_FailClosedAndMakeNoGitCall_When_ConfigReadThrowsTwice() = runTest {
         val git = RecordingRepository { repoKey() }
         val configs = FlakyConfigRepository(config, failures = 2) { IllegalStateException("db exploded") }
         val gate = RepoOpGate()
@@ -97,7 +98,7 @@ class ResolveGateKeyFailureTest {
     }
 
     @Test
-    fun resolveGateKey_should_FailClosed_When_ConfigReadReturnsLeftTwice() = runBlocking<Unit> {
+    fun resolveGateKey_should_FailClosed_When_ConfigReadReturnsLeftTwice() = runTest {
         val git = RecordingRepository { repoKey() }
         val configs = FlakyConfigRepository(config, failures = 2) { null }
         val svc = service(configs, git)
@@ -111,7 +112,7 @@ class ResolveGateKeyFailureTest {
     }
 
     @Test
-    fun resolveGateKey_should_Resolve_When_OnlyTheFirstReadFails() = runBlocking<Unit> {
+    fun resolveGateKey_should_Resolve_When_OnlyTheFirstReadFails() = runTest {
         val git = RecordingRepository { repoKey() }
         val configs = FlakyConfigRepository(config, failures = 1) { IllegalStateException("transient") }
         val svc = service(configs, git)
@@ -121,7 +122,7 @@ class ResolveGateKeyFailureTest {
     }
 
     @Test
-    fun resolveGateKey_should_FailClosedAndMakeNoGitCall_When_GitDirCannotBeCanonicalised() = runBlocking<Unit> {
+    fun resolveGateKey_should_FailClosedAndMakeNoGitCall_When_GitDirCannotBeCanonicalised() = runTest {
         val git = RecordingRepository { null }
         val svc = service(StubConfigRepository(Either.Right(config)), git)
 
@@ -132,7 +133,7 @@ class ResolveGateKeyFailureTest {
     }
 
     @Test
-    fun resolveGateKey_should_FailClosedAndMakeNoGitCall_When_CanonicalisationThrows() = runBlocking<Unit> {
+    fun resolveGateKey_should_FailClosedAndMakeNoGitCall_When_CanonicalisationThrows() = runTest {
         val git = RecordingRepository { throw java.io.IOException("canonicalisation failed") }
         val svc = service(StubConfigRepository(Either.Right(config)), git)
 
@@ -140,6 +141,7 @@ class ResolveGateKeyFailureTest {
         assertEquals(emptyList(), git.calls)
     }
 
+    // runBlocking: this test times or races work on real dispatchers; virtual time would not wait for it
     @Test
     fun resolveGateKey_should_Coalesce_When_ServiceIsRunningAndConfigBecomesUnreadable() = runBlocking<Unit> {
         val git = GateAwareFakeGitRepository(gitDir)
@@ -147,21 +149,21 @@ class ResolveGateKeyFailureTest {
         val svc = service(configs, git)
         git.blockAt(FakeGitOp.Commit)
         val first = scope.async { svc.sync("g") }
-        withTimeout(20_000) { git.awaitBlocked() }
+        withTimeout(20_000) { git.awaitBlocked() } // real-clock hang guard: awaits real threads
         configs.failures = Int.MAX_VALUE
         val stateBefore = svc.syncState.value
 
-        val second = withTimeout(20_000) { svc.sync("g") }
+        val second = withTimeout(20_000) { svc.sync("g") } // real-clock hang guard: awaits real threads
 
         assertEquals(DomainError.GitError.SyncInProgress(SyncOrigin.UiPress), second.leftOrNull())
         assertEquals(stateBefore, svc.syncState.value, "a coalesced call must not overwrite the running sync's state")
         git.releaseBlocked()
-        withTimeout(20_000) { first.await() }
+        withTimeout(20_000) { first.await() } // real-clock hang guard: awaits real threads
         svc.shutdown()
     }
 
     @Test
-    fun resolveGateKey_should_RethrowCancellation_When_ConfigReadIsCancelled() = runBlocking<Unit> {
+    fun resolveGateKey_should_RethrowCancellation_When_ConfigReadIsCancelled() = runTest {
         val git = RecordingRepository { repoKey() }
         val configs = FlakyConfigRepository(config, failures = 1) { CancellationException("cancelled") }
         val svc = service(configs, git)

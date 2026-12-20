@@ -108,7 +108,7 @@ class InlineLinksSpec {
     }
 
     @Test
-    fun `wiki-link - page name with spaces and colon (namespace colon)`() {
+    fun `wiki-link - page name with spaces and colon namespace colon`() {
         val result = parse("[[Category:Articles]]")
         val link = result.filterIsInstance<WikiLinkNode>().single()
         assertEquals("Category:Articles", link.target)
@@ -131,7 +131,7 @@ class InlineLinksSpec {
     // -------------------------------------------------------------------------
 
     @Test
-    fun `wiki-link alias - alias is parsed correctly (BUG)`() {
+    fun `wiki-link alias - alias is parsed correctly BUG`() {
         // Bug: the pipe and alias text are captured as part of target instead of
         // being split into WikiLinkNode.alias.  Both assertions below currently fail.
         val result = parse("[[Logseq|the app]]")
@@ -147,7 +147,7 @@ class InlineLinksSpec {
     }
 
     @Test
-    fun `wiki-link alias - single-word alias (BUG)`() {
+    fun `wiki-link alias - single-word alias BUG`() {
         val result = parse("[[HomePage|Home]]")
         val link = result.filterIsInstance<WikiLinkNode>().single()
         assertEquals("HomePage", link.target, "Bug: target swallows alias segment")
@@ -155,7 +155,7 @@ class InlineLinksSpec {
     }
 
     @Test
-    fun `wiki-link alias - namespace page with alias (BUG)`() {
+    fun `wiki-link alias - namespace page with alias BUG`() {
         val result = parse("[[parent/child|Child Page]]")
         val link = result.filterIsInstance<WikiLinkNode>().single()
         assertEquals("parent/child", link.target, "Bug: namespace target corrupted by alias")
@@ -163,7 +163,7 @@ class InlineLinksSpec {
     }
 
     @Test
-    fun `wiki-link alias - alias does not bleed into surrounding text (BUG)`() {
+    fun `wiki-link alias - alias does not bleed into surrounding text BUG`() {
         // Even while the alias bug exists, the surrounding text should not be corrupted.
         val result = parse("See [[Logseq|the app]] here")
         val links = result.filterIsInstance<WikiLinkNode>()

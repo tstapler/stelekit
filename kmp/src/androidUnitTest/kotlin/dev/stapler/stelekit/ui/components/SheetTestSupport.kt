@@ -50,7 +50,8 @@ internal class SheetFixture(
 
     /** [realCommands] installs the real clipboard, structure and sort commands in place of the recording sink. */
     fun show(
-        parse: (String) -> ParsedSheet = ::parseSheet,
+        /** A test's own parser, for watching the opening state; show() then returns without waiting for the table. */
+        parse: ((String) -> ParsedSheet)? = null,
         readOnly: Boolean = false,
         realCommands: Boolean = false,
         sizeClass: dev.stapler.stelekit.ui.WindowSizeClass? = null,
@@ -72,7 +73,7 @@ internal class SheetFixture(
                         SheetBodyContent(
                             s,
                             sink = if (realCommands) dev.stapler.stelekit.ui.components.sheet.NoOpSheetCommandSink else sink,
-                            parse = parse,
+                            parse = parse ?: ::parseSheet,
                             onState = { state = it },
                             clipboardPort = clipboard,
                             nowMs = nowMs,
@@ -88,6 +89,7 @@ internal class SheetFixture(
                 }
             },
         )
+        if (parse == null) awaitTable()
     }
 
     /** Mounts the body in the activity window, without the host's `Dialog`, so pixels can be captured. */
@@ -106,7 +108,11 @@ internal class SheetFixture(
                 }
             }
         }
+        awaitTable()
     }
+
+    /** Large tables are parsed off the UI thread, which waitForIdle does not wait for. */
+    private fun awaitTable() = rule.waitUntil(10_000) { rule.onAllNodes(hasTestTag("openingTable")).fetchSemanticsNodes().isEmpty() }
 
     val s: SheetState get() = state!!
 

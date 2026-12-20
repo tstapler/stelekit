@@ -1,0 +1,6 @@
+# Budget files read by benchmark gates (tests walk up from the runfiles root to find them).
+filegroup(
+    name = "budgets",
+    srcs = glob(["budgets/*.json"]),
+    visibility = ["//kmp/src/jvmTest/kotlin:__pkg__"],
+)

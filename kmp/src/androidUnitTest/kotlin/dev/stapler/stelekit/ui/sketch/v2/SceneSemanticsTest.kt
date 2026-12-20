@@ -54,7 +54,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.6.2 (UX-44, UX-45, UX-108, UX-117): the semantics layer over the canvas, the skip link and the region keys.
- * Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

@@ -25,13 +25,271 @@ jobs:
     outputs:
       code: ${{ steps.paths.outputs.code }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0  # merge-base diff against the PR base
       - id: paths
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: python3 scripts/ci/changed-paths.py --base "$BASE_SHA"
+
+  # ── Desktop installers (jpackage, kmp/package-desktop.sh) ──────────────────
+  bazel-desktop-package:
+    name: Bazel desktop installers
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb xauth unzip
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Cache appimagetool
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bin/appimagetool
+          key: appimagetool-${{ hashFiles('scripts/ci/fetch-appimagetool.sh') }}
+
+      - name: Fetch appimagetool
+        run: scripts/ci/fetch-appimagetool.sh "$HOME/.local/bin/appimagetool"
+
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
+      - name: Use the committed version
+        run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
+
+      - name: Package deb, rpm and AppImage
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: |
+            set -euo pipefail  # the action runs this with plain `bash -c`
+            APPIMAGETOOL="$HOME/.local/bin/appimagetool" BAZEL_FLAGS=--config=remote-cache \
+              scripts/ci/package-linux-release.sh "$VERSION" "$RUNNER_TEMP/release-linux"
+
+      - name: Smoke-test the installed deb
+        run: |
+          # The postinst registers a menu entry; the runner image lacks the directories any desktop install has.
+          sudo mkdir -p /etc/xdg/menus /usr/share/desktop-directories /usr/share/applications
+          sudo apt-get install -y "$RUNNER_TEMP"/release-linux/*.deb  # also checks Depends and the maintainer scripts
+          scripts/ci/smoke-desktop-app.sh /opt/stelekit/bin/stelekit
+
+      - name: Smoke-test the AppImage
+        run: scripts/ci/smoke-desktop-app.sh "$RUNNER_TEMP"/release-linux/*.AppImage
+
+      # Download these to compare a packaging change with the last release's files.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: linux-release-candidate
+          path: ${{ runner.temp }}/release-linux/SteleKit-*
+          retention-days: 7
+
+      - name: Check the rpm contents
+        run: |
+          rpm -qpi "$RUNNER_TEMP"/release-linux/*.rpm > "$RUNNER_TEMP/rpm-info.txt"
+          grep -q '^Name *: *stelekit' "$RUNNER_TEMP/rpm-info.txt"
+          mkdir "$RUNNER_TEMP/rpm-x" && cd "$RUNNER_TEMP/rpm-x"
+          rpm2cpio "$RUNNER_TEMP"/release-linux/*.rpm | cpio -idm --quiet
+          test -x opt/stelekit/bin/stelekit
+          test -s opt/stelekit/lib/app/stelekit.cfg
+          test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
+
+  # ── macOS dmg / Windows msi (the same scripts release.yml runs) ─────────────
+  bazel-desktop-package-macos:
+    name: Bazel desktop dmg (macOS)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is).
+      - name: Use the committed version
+        run: echo "VERSION=v$(cat version.txt)" >> "$GITHUB_ENV"
+
+      - name: Package dmg (ad-hoc signed)
+        uses: nick-fields/retry@v4
+        with:
+          shell: bash
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: scripts/ci/package-desktop-release.sh "$VERSION" "$RUNNER_TEMP/release-macos"
+
+      - name: Smoke-test the dmg
+        run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-macos/*.dmg
+
+      - name: Install the dev variant (scripts/install-dev.sh)
+        run: |
+          scripts/install-dev.sh
+          app="$HOME/Applications/stelekit-dev.app"
+          test "$(plutil -extract CFBundleIdentifier raw "$app/Contents/Info.plist")" = dev.stapler.stelekit.dev
+          "$app/Contents/MacOS/stelekit-dev" sketch help
+
+      - name: Compare contents with the latest release dmg
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          list() { # <dmg> <mountpoint> <listing>
+            local attached=
+            for _ in 1 2 3; do
+              if hdiutil attach "$1" -mountpoint "$2" -nobrowse -quiet; then attached=1; break; fi
+              sleep 5
+            done
+            [ -n "$attached" ] || { echo "::error::could not attach $1"; exit 1; }
+            (cd "$2" && find . -type f -exec stat -f '%z %N' {} + | sort -k2) > "$3"
+            hdiutil detach "$2" -quiet || hdiutil detach "$2" -force
+            [ -s "$3" ] || { echo "::error::empty listing for $1"; exit 1; }
+          }
+          mkdir -p "$RUNNER_TEMP/cmp"
+          cd "$RUNNER_TEMP/cmp"
+          # Not simply the latest release: it is published some time before its assets are uploaded.
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            --jq 'map(select((.draft or .prerelease | not) and any(.assets[]; .name | endswith("macos.dmg"))))[0].tag_name // empty')
+          [ -n "$tag" ] || { echo "::error::no recent release has a macos.dmg asset"; exit 1; }
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*macos.dmg' -O release.dmg
+          list release.dmg /tmp/m-rel release.txt
+          list "$RUNNER_TEMP/release-macos/SteleKit-$VERSION-macos.dmg" /tmp/m-new candidate.txt
+          ls -l release.dmg "$RUNNER_TEMP"/release-macos/*.dmg
+          echo "--- native libs, release vs candidate"
+          grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' release.txt || true
+          echo "---"
+          grep -iE '\.(dylib|jnilib)$|skiko|stelekit\.jar|\.icns' candidate.txt || true
+          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true  # informational
+          echo "files only in one side: $(wc -l < names.diff) lines (names.diff artifact)"
+          cp release.txt candidate.txt names.diff "$RUNNER_TEMP/release-macos/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: macos-release-candidate
+          path: ${{ runner.temp }}/release-macos/*
+          retention-days: 7
+
+  bazel-desktop-package-windows:
+    name: Bazel desktop msi (Windows)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: windows-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      BAZELISK_SKIP_WRAPPER: "true"  # tools/bazel is a shell script that bazelisk cannot exec on Windows
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      # Shaped like a real release tag (v0.x.y, which jpackage cannot take as is). One patch above the committed
+      # version, so the upgrade test below installs a newer msi over a released one.
+      - name: Use the next patch version
+        run: |
+          IFS=. read -r major minor patch < <(tr -d '\r' < version.txt)  # CRLF checkout on Windows
+          echo "VERSION=v$major.$minor.$((patch + 1))" >> "$GITHUB_ENV"
+
+      - name: Package msi
+        uses: nick-fields/retry@v4
+        with:
+          shell: bash
+          timeout_minutes: 40
+          max_attempts: 2
+          retry_wait_seconds: 30
+          command: scripts/ci/package-desktop-release.sh "$VERSION" "$RUNNER_TEMP/release-windows"
+
+      - name: Install the msi and smoke-test
+        run: scripts/ci/smoke-desktop-installer.sh "$RUNNER_TEMP"/release-windows/*.msi
+
+      # v0.127.12 is the last msi built with Gradle: existing installs must upgrade, not install side by side.
+      - name: Upgrade a Gradle-built install
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v0.127.12 -R "$GITHUB_REPOSITORY" -p '*windows.msi' -O "$RUNNER_TEMP/gradle-release.msi"
+          scripts/ci/test-msi-upgrade.sh "$RUNNER_TEMP/gradle-release.msi" "$RUNNER_TEMP"/release-windows/*.msi "$VERSION"
+
+      - name: Compare contents with the latest release msi
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cmp="$RUNNER_TEMP/cmp"; mkdir -p "$cmp"; cd "$cmp"
+          # Not simply the latest release: it is published some time before its assets are uploaded.
+          tag=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" \
+            --jq 'map(select((.draft or .prerelease | not) and any(.assets[]; .name | endswith("windows.msi"))))[0].tag_name // empty')
+          [ -n "$tag" ] || { echo "::error::no recent release has a windows.msi asset"; exit 1; }
+          gh release download "$tag" -R "$GITHUB_REPOSITORY" -p '*windows.msi' -O release.msi
+          cand="$RUNNER_TEMP/release-windows/SteleKit-$VERSION-windows.msi"
+          for f in release candidate; do
+            src=release.msi; [ $f = candidate ] && src=$cand
+            msiexec //a "$(cygpath -w "$(realpath "$src")")" //qn TARGETDIR="$(cygpath -w "$cmp/$f")"
+            (cd "$f" && find . -type f -printf '%s %p\n' | sort -k2) > $f.txt
+            [ -s $f.txt ] || { echo "::error::empty listing for $src"; exit 1; }
+          done
+          ls -l release.msi "$cand"
+          echo "--- native libs, release vs candidate"
+          grep -iE '/app/.*\.(dll|dat)$|\.(exe|ico)$|skiko|stelekit\.jar' release.txt || true
+          echo "---"
+          grep -iE '/app/.*\.(dll|dat)$|\.(exe|ico)$|skiko|stelekit\.jar' candidate.txt || true
+          diff <(awk '{print $2}' release.txt) <(awk '{print $2}' candidate.txt) > names.diff || true  # informational
+          cp release.txt candidate.txt names.diff "$RUNNER_TEMP/release-windows/"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: windows-release-candidate
+          path: ${{ runner.temp }}/release-windows/*
+          retention-days: 7
 
   # ── JVM / Desktop tests ────────────────────────────────────────────────────
   bazel-jvm:
@@ -44,14 +302,14 @@ jobs:
     # test-kmp-jvm comment for the incident this guards against).
     timeout-minutes: 75
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs (not job-scoped): their action graphs
@@ -84,12 +342,12 @@ jobs:
         # android.googlesource.com — see release.yml's test-kmp-jvm comment).
         # A retry resumes from the shared disk/repository cache set up above
         # rather than rebuilding from scratch.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 12
           max_attempts: 2
           retry_wait_seconds: 30
-          command: set -o pipefail; bazel build //kmp:desktop_app --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-jvm-build.log"
+          command: set -o pipefail; bazel build //kmp:desktop_app //kmp:run_sync //kmp:graph_stats //kmp:jvm_benchmark --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-jvm-build.log"
 
       - name: Run JVM tests
         # --flaky_test_attempts=3: same real-GraalJS timing flake as the
@@ -98,7 +356,7 @@ jobs:
         # nick-fields/retry (outer) absorbs transient external-fetch failures;
         # --flaky_test_attempts (inner) absorbs individual flaky test timing —
         # different failure classes, both worth keeping.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 20
           max_attempts: 2
@@ -140,14 +398,14 @@ jobs:
     # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
@@ -155,6 +413,9 @@ jobs:
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Check every Maven repository is pinned
+        run: scripts/ci/check-maven-pinned.sh
 
       - name: Install git-lfs
         # GitAttributesDifferentialTest compares the .gitattributes matcher with `git check-attr` and
@@ -167,7 +428,7 @@ jobs:
       - name: Run business-logic tests
         # nick-fields/retry absorbs transient Bazel external-repository fetch
         # failures — see bazel-jvm's "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 20
           max_attempts: 2
@@ -183,7 +444,7 @@ jobs:
             git status --porcelain -- kmp/modules  # a new generated suite is untracked, which diff misses
             test -z "$(git status --porcelain -- kmp/modules)"
             # -jvm_module_tests: the <module>_jvm_tests targets run in bazel-jvm, through //kmp:jvm_tests.
-            bazel test //kmp:business_tests //kmp/modules:all --build_tests_only \
+            bazel test //kmp:business_tests //kmp:jvm_benchmark_list_test //kmp/modules:all --build_tests_only \
               --test_tag_filters=-jvm_module_tests \
               --config=remote-cache \
               --test_env=LFS_DIFFERENTIAL_REQUIRED=true \
@@ -202,6 +463,134 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-business-test.log
 
+  # ── Incremental coverage over the changed lines (scripts/ci/bazel-diff-coverage.py) ─────────────────────
+  # One job per test tier, then the gate. A core-file change selects nearly every test and nothing is cached
+  # for it (the change invalidates exactly the selected tests). Worst case seen: JVM 25 min, Android 21 min.
+  bazel-coverage-tests:
+    name: Bazel coverage tests
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        tier: [jvm, android]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # merge-base against the PR base branch
+
+      - uses: ./.github/actions/setup-coverage
+        with:
+          base-ref: ${{ github.base_ref }}
+
+      - name: Run the selected tests under the JaCoCo agent
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          TIER: ${{ matrix.tier }}
+          BAZEL_FLAGS: --config=remote-cache
+          # .bazelrc caps --config=android at 2 jobs for the APK's dex actions; unit tests run none.
+          BAZEL_ANDROID_FLAGS: --jobs=4
+        run: >
+          xvfb-run --auto-servernum
+          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --tier "$TIER" --out "$HOME/bazel-diff-coverage"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bazel-coverage-${{ matrix.tier }}
+          path: ~/bazel-diff-coverage/*.xml
+          retention-days: 7
+
+  bazel-diff-coverage:
+    name: Bazel incremental coverage (changed lines)
+    needs: [changes, bazel-coverage-tests]
+    # Also runs, and fails, if `changes` failed: a skipped gate would read as a pass.
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && (needs.changes.result != 'success' || needs.changes.outputs.code == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Require the test jobs to have passed
+        env:
+          RESULT: ${{ needs.bazel-coverage-tests.result }}
+        run: test "$RESULT" = success || { echo "::error::coverage test jobs ended with $RESULT"; exit 1; }
+
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: bazel-coverage-*
+          path: ~/bazel-diff-coverage
+          merge-multiple: true
+
+      - name: Install uv (runs diff-cover)
+        run: |
+          pipx install uv==0.8.0
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Fetch PR base branch
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: git fetch --no-tags origin "$BASE_REF:refs/remotes/origin/$BASE_REF"
+
+      - name: Gate the changed lines (80%)
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --gate --out "$HOME/bazel-diff-coverage"
+
+      - name: Post diff-coverage summary
+        if: always()
+        run: |
+          f="$HOME/bazel-diff-coverage/diff-coverage.md"
+          if [ -f "$f" ]; then cat "$f" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bazel-diff-coverage-reports
+          path: |
+            ~/bazel-diff-coverage/index.html
+            ~/bazel-diff-coverage/diff-coverage.md
+          retention-days: 7
+
+  # Report-only: PIT scores whole classes, so a one-line change to a large class is judged on mutants it
+  # never touched. Separate job so it never delays the gate.
+  bazel-mutation:
+    name: Bazel mutation score (report-only)
+    needs: changes
+    if: github.event_name == 'pull_request' && needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-coverage
+        with:
+          base-ref: ${{ github.base_ref }}
+
+      - name: PIT on the changed classes
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          MUTATE_TIMEOUT: 25m
+          BAZEL_FLAGS: --config=remote-cache
+        run: >
+          xvfb-run --auto-servernum
+          scripts/ci/bazel-diff-coverage.py --base "origin/$BASE_REF" --mutation --out "$HOME/bazel-diff-coverage"
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: bazel-mutation-report
+          path: ~/bazel-diff-coverage/pitest/
+          if-no-files-found: ignore
+          retention-days: 7
+
   # ── Android build ──────────────────────────────────────────────────────────
   bazel-android:
     name: Bazel Android build
@@ -216,12 +605,12 @@ jobs:
       contents: read
       pull-requests: write  # benchdiff's sticky memory comment
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - name: Set up JDK 21 + Android SDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -231,7 +620,7 @@ jobs:
         # the legacy SDK Tools package, which Google has removed from the SDK repository
         # entirely (fails with "Failed to find package 'tools'" regardless of action version).
         # Override to just the package actually needed here.
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools"
 
@@ -241,7 +630,7 @@ jobs:
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
@@ -253,17 +642,17 @@ jobs:
           # main pushes save the same repository/external keys, which PRs can read.
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - uses: tstapler/gha-actions/mem-sampler@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+      - uses: tstapler/gha-actions/mem-sampler@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
 
       - name: Bazel profile (trace + memory profile + resource flags)
         id: bazel-profile
-        uses: tstapler/gha-actions/bazel-profile@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+        uses: tstapler/gha-actions/bazel-profile@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
 
       - name: Build Android APK
         # nick-fields/retry absorbs transient Bazel external-repository fetch
         # failures (e.g. rules_android's com_android_dex 503) — see bazel-jvm's
         # "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 55
           max_attempts: 2
@@ -273,10 +662,25 @@ jobs:
             mem-sampler --out ci-mem-head/metrics.json --label android-build -- \
               bash -c 'set -o pipefail; bazel build //kmp:android_app --config=android --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-build.log"'
 
+      - name: Check APK contents
+        run: scripts/ci/check-apk-contents.sh bazel-bin/androidApp/android_app.apk
+
+      - name: Check Android has no desktop libraries
+        run: |
+          deps=$(bazel query 'deps(//androidApp:android_app_lib)')
+          if grep -E '^@maven_desktop//|^@maven//:.*(_desktop$|skiko|io_coil_.*_jvm$)' <<<"$deps"; then exit 1; fi
+
+      - uses: actions/upload-artifact@v7
+        if: success()
+        with:
+          name: debug-apk
+          path: bazel-bin/androidApp/android_app.apk
+          retention-days: 7
+
       # Main saves its numbers; PRs diff against the latest main run. Advisory only.
       - name: Report CI memory
         if: always()
-        uses: tstapler/gha-actions/mem-sampler/report@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+        uses: tstapler/gha-actions/mem-sampler/report@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
         with:
           metrics: ci-mem-head/metrics.json
           title: CI memory (Bazel Android build, 16 GB runner)
@@ -284,7 +688,7 @@ jobs:
 
       - name: Bazel profile report
         if: always()
-        uses: tstapler/gha-actions/bazel-profile/report@b365b0a976467f8e22798bb60162bd1de27f6be6 # v0.1.2
+        uses: tstapler/gha-actions/bazel-profile/report@81d97c8c6a909a3e12f64d0043644cb76c3cfb84 # v0.2.0
         with:
           profile-path: ${{ steps.bazel-profile.outputs.profile-path }}
           name: bazel-android-build-profile
@@ -301,15 +705,15 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
-    timeout-minutes: 60
+    # Two 30-minute attempts below, plus setup.
+    timeout-minutes: 70
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - uses: ./.github/actions/ci-resource-monitor
 
       - name: Set up JDK 21 + Android SDK
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
@@ -319,7 +723,7 @@ jobs:
         # the legacy SDK Tools package, which Google has removed from the SDK repository
         # entirely (fails with "Failed to find package 'tools'" regardless of action version).
         # Override to just the package actually needed here.
-        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699 # v4.0.1
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
           packages: "platform-tools"
 
@@ -329,7 +733,7 @@ jobs:
       - uses: ./.github/actions/setup-bcp
 
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
@@ -342,18 +746,25 @@ jobs:
         # nick-fields/retry absorbs transient Bazel external-repository fetch
         # failures (--config=android pulls rules_android, same as bazel-android's
         # build step) — see bazel-jvm's "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+        uses: nick-fields/retry@v4
         with:
-          timeout_minutes: 22
+          # A cold build of the test sources alone takes about 15 minutes.
+          timeout_minutes: 30
           max_attempts: 2
           retry_wait_seconds: 30
           command: |
             set -o pipefail
-            bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests \
+            status=0
+            bazel test //kmp/src/androidUnitTest/kotlin:android_unit_tests //androidApp:android_app_unit_tests \
               --config=android \
               --config=remote-cache \
               --test_output=errors \
-              --experimental_ui_max_stdouterr_bytes=4194304 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-tests.log"
+              --experimental_ui_max_stdouterr_bytes=4194304 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-android-tests.log" || status=$?
+            # The output can exceed the print limit and a retry overwrites test.log, so name the failures now.
+            if [ "$status" -ne 0 ]; then
+              grep -aE '^[0-9]+\) ' bazel-testlogs/kmp/src/androidUnitTest/kotlin/android_unit_tests/test.log bazel-testlogs/androidApp/android_app_unit_tests/test.log || true
+            fi
+            exit "$status"
 
       - name: Collect Android unit test logs
         if: always()
@@ -363,79 +774,190 @@ jobs:
           targets-dir: kmp
           bazel-flags: --config=android
 
+      - name: Collect androidApp unit test logs
+        if: always()
+        uses: ./.github/actions/bazel-test-artifacts
+        with:
+          name: bazel-android-app-unit-test-logs
+          targets-dir: androidApp
+          bazel-flags: --config=android
+
       - name: CI job report
         if: always()
         uses: ./.github/actions/ci-job-report
         with:
           log-files: ${{ runner.temp }}/bazel-android-tests.log
 
-  # ── WASM/JS web build ─────────────────────────────────────────────────────
-  # rules_kotlin does not yet support Kotlin/WASM natively (rules_kotlin#567).
-  # //kmp:web_app is a genrule that delegates to Gradle's wasmJsBrowserDistribution.
-  # Gradle's own incremental cache is preserved via the gradle-home cache key.
-  bazel-web:
-    name: Bazel web (WASM/JS via Gradle genrule)
+  # ── Instrumented tests on an emulator ──────────────────────────────────────
+  # rules_android 0.7.3 has no android_instrumentation_test, so third_party/android_instrumented
+  # installs the APKs with adb and runs `am instrument`.
+  bazel-android-emulator:
+    name: Bazel Android emulator tests
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
-    # Bumped from 30 to cover the retry wrapping below — see bazel-jvm's comment.
-    timeout-minutes: 55
+    timeout-minutes: 90
+    permissions:
+      checks: write  # the test-results check run
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/ci-resource-monitor
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           java-version: "21"
           distribution: "temurin"
 
-      - name: Set up Node.js
-        uses: actions/setup-node@v6
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
         with:
-          node-version: "24"
+          packages: "platform-tools"
 
-      # Restore everywhere, save only from main (see the save step below): the key embeds github.sha,
-      # so saving on PRs wrote a fresh ~1.3 GB entry per run that no other PR can read.
-      - name: Restore Gradle home
-        id: gradle-web-cache
-        uses: actions/cache/restore@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
-        with:
-          path: ~/.gradle
-          key: gradle-web-${{ runner.os }}-${{ hashFiles('kmp/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}-${{ github.sha }}
-          restore-keys: |
-            gradle-web-${{ runner.os }}-${{ hashFiles('kmp/build.gradle.kts', 'settings.gradle.kts', 'gradle.properties') }}-
-            gradle-web-${{ runner.os }}-
+      - name: Install host tools required by aar_import
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
 
+      - name: Enable KVM for hardware acceleration
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
       - name: Set up Bazel
-        uses: bazel-contrib/setup-bazel@0.19.0
+        uses: bazel-contrib/setup-bazel@0.19.2
         with:
-          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
+          bazelisk-version: ""
           disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
-      - name: Build web bundle
-        # nick-fields/retry absorbs transient Bazel external-repository fetch
-        # failures — see bazel-jvm's "Build JVM target" step comment.
-        uses: nick-fields/retry@v3
+      - name: Build the app and test APKs
+        run: |
+          bazel build --config=android --config=remote-cache \
+            //androidApp:android_app_for_test //androidApp:android_app_instrumented_apk \
+            //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_apk
+
+      - name: Run instrumented tests on the emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
+          disable-animations: true
+          script: |
+            bazel test --config=android-device --config=remote-cache --flaky_test_attempts=2 //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+            python3 scripts/ci/check-flaky-attempts.py bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests
+            bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+
+      # Real copies: the report action does not follow the bazel-testlogs symlink.
+      - name: Collect test results
+        if: always()
+        run: |
+          mkdir -p instrumented-results
+          for t in androidApp/android_app_instrumented_tests kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests; do
+            f="bazel-testlogs/$t/test.xml"
+            if [ -f "$f" ]; then cp "$f" "instrumented-results/$(basename "$t").xml"; fi
+          done
+
+      - name: Publish smoke test report
+        uses: mikepenz/action-junit-report@v6
+        if: always()
+        with:
+          report_paths: 'instrumented-results/*.xml'
+          fail_on_failure: true
+          require_tests: true
+          check_name: Android Smoke Test Results
+
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-android-emulator-logs
+          path: |
+            bazel-testlogs/androidApp/android_app_instrumented_tests/
+            bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests/
+            instrumented-logcat.txt
+          retention-days: 14
+
+  # ── WASM/JS web build ─────────────────────────────────────────────────────
+  # //kmp:web_app, built by Bazel alone (third_party/rules_kotlin_wasm, third_party/web_bundler).
+  bazel-web:
+    name: Bazel web (build + browser tests)
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    # Pinned: Playwright 1.59 cannot install chromium on ubuntu-latest on ubuntu-latest.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/ci-resource-monitor
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Check the web targets declare every source file
+        run: scripts/ci/check-web-srcs.sh
+
+      - name: Build the web app and its tests
+        uses: nick-fields/retry@v4
         with:
           timeout_minutes: 22
           max_attempts: 2
           retry_wait_seconds: 30
-          command: set -o pipefail; bazel build //kmp:web_app --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-web-build.log"
+          command: set -o pipefail; bazel build //kmp:web_app //kmp:web_test_bundle --config=remote-cache 2>&1 | sed -u /Download.from.*404.Not.Found/d | tee "$RUNNER_TEMP/bazel-web-build.log"
 
-      - name: Save Gradle home
-        if: success() && github.event_name != 'pull_request'
-        uses: actions/cache/save@5a3ec84eff668545956fd18022155c47e93e2684 # v4.2.3
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          path: ~/.gradle
-          key: ${{ steps.gradle-web-cache.outputs.cache-primary-key }}
+          bun-version: 1.4.4 # keep in sync with MODULE.bazel
+
+      - name: Install e2e deps and Chromium
+        working-directory: e2e
+        run: |
+          bun install --frozen-lockfile
+          bunx playwright install --with-deps chromium
+
+      - name: Run browser tests against the bundle
+        run: |
+          mkdir -p "$RUNNER_TEMP/web-dist"
+          tar -xzf bazel-bin/kmp/web_dist.tar.gz -C "$RUNNER_TEMP/web-dist"
+          cd e2e
+          # Mermaid's architecture diagrams need the nested cose-base, and no browser test draws one.
+          grep -qlr 'cytoscape-fcose/node_modules/cose-base' "$RUNNER_TEMP/web-dist" --include='*.js.map'
+          # startup-sqlite.spec.ts tests the worker boot code from source, not this bundle.
+          DEMO_DIST="$RUNNER_TEMP/web-dist" bunx playwright test tests/demo.spec.ts tests/startup-sqlite.spec.ts
+
+      # The whole of commonTest and wasmJsTest.
+      - name: Run wasmJs unit tests against the Bazel build
+        env:
+          WASM_UNIT_GREP: "."
+        run: |
+          test -n "$WASM_UNIT_GREP"  # unset, the spec skips itself and the step would pass
+          mkdir -p "$RUNNER_TEMP/web-test-dist"
+          tar -xzf bazel-bin/kmp/web_test_bundle.tar.gz -C "$RUNNER_TEMP/web-test-dist"
+          cd e2e
+          DEMO_DIST="$RUNNER_TEMP/web-test-dist" bunx playwright test tests/wasm-unit.spec.ts
+
+      - name: Upload Playwright report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-web-playwright-report
+          path: e2e/playwright-report/
+          retention-days: 14
 
       - name: CI job report
         if: always()
@@ -445,8 +967,70 @@ jobs:
 
       - name: Upload web distribution artifact
         if: github.event_name == 'push'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: web-dist
           path: bazel-bin/kmp/web_dist.tar.gz
+          retention-days: 7
+
+  # ── Detekt (ADR-008) ────────────────────────────────────────────────────────
+  # The lint gate.
+  bazel-detekt:
+    name: Bazel Detekt
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history needed for the baseline-ratchet merge-base diff below
+
+      - uses: ./.github/actions/setup-bcp
+
+      - name: Set up Bazel
+        uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
+          # Shared across the Bazel jobs — see comment on bazel-jvm's setup step.
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: ${{ github.event_name != 'pull_request' }}
+
+      - name: Run Detekt
+        run: bazel test //kmp:detekt --config=remote-cache --config=ci --test_output=errors
+
+      # Hermetic; here because this job is the quickest that runs bazel test.
+      - name: Test the instrumented-test runner
+        if: always()
+        run: bazel test //third_party/android_instrumented:parse_test --config=remote-cache --config=ci --test_output=errors
+
+      - name: Test the custom Detekt rules
+        if: always()
+        run: bazel test //buildSrc:detekt_rules_test --config=remote-cache --config=ci --test_output=errors
+
+      - name: Detekt baseline ratchet (no new grandfathered findings)
+        # Only meaningful against a PR's target branch; a push to main has no base to diff.
+        if: always() && github.event_name == 'pull_request'
+        run: |
+          MERGE_BASE=$(git merge-base HEAD "${{ github.event.pull_request.base.sha }}")
+          BASE_COUNT=$(git show "$MERGE_BASE:kmp/config/detekt/baseline.xml" 2>/dev/null | grep -c '<ID>' || true)
+          HEAD_COUNT=$(grep -c '<ID>' kmp/config/detekt/baseline.xml || true)
+          echo "baseline.xml findings — merge-base: $BASE_COUNT, HEAD: $HEAD_COUNT"
+          if [ "$HEAD_COUNT" -gt "$BASE_COUNT" ]; then
+            echo "::error::kmp/config/detekt/baseline.xml grew from $BASE_COUNT to $HEAD_COUNT findings. Re-running detektBaseline to silence a new violation instead of fixing it is not allowed — fix the violation, or if it's a deliberate exception, adjust kmp/config/detekt/detekt.yml instead."
+            exit 1
+          fi
+
+      - name: Check Detekt covers every source file
+        if: always()
+        run: scripts/ci/check-detekt-srcs.sh
+
+      - name: Upload Detekt report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-detekt-report
+          path: bazel-bin/kmp/detekt_detekt_report.*
           retention-days: 7

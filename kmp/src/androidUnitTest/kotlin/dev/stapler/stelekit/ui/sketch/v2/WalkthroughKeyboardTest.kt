@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 /**
  * ux.md sections 10, 17 and 22 (Story 3.6.8, Task 3.6.8e): the walkthrough popover is a region in the tab order directly after
  * its anchor, F6 and Shift+F6 leave it for a region with the tour still shown, and Esc ends it only when no row above it in the
- * one Esc order applies. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel). It asserts focus moves
+ * one Esc order applies. Robolectric. It asserts focus moves
  * in a compose host; it does not claim what a screen reader announces.
  */
 @OptIn(ExperimentalTestApi::class)

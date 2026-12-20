@@ -30,7 +30,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 2.1.3, Task 2.1.3b: dragging one element of a 500-element scene recomposes the live layer and never the static
- * one (a pan does not recompose either layer). Robolectric; Gradle-only like the other Compose host tests.
+ * one (a pan does not recompose either layer). Robolectric.
  */
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @RunWith(RobolectricTestRunner::class)

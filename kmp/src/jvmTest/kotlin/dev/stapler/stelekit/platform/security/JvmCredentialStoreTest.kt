@@ -16,7 +16,7 @@ class JvmCredentialStoreTest {
     /**
      * Reflectively mutates the JVM's cached process environment so [System.getenv] observes the
      * override for the remainder of the test. Requires `--add-opens=java.base/java.lang=ALL-UNNAMED`
-     * (already set for the `jvmTest` task in `kmp/build.gradle.kts`). Test-only — production code
+     * (set in the `jvm_flags` of the jvmTest targets). Test-only — production code
      * never mutates its own environment.
      *
      * On modern JDKs `ProcessEnvironment.theEnvironment` is a `HashMap<Variable, Value>` (POSIX-only

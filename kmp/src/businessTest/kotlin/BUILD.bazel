@@ -19,8 +19,8 @@ java_library(
 )
 
 # Bundles SteleDatabase.sq as a classpath resource ("SteleDatabase.sq") so
-# MigrationRunnerSchemaSyncTest can read it under Bazel without the Gradle-only
-# -Dstelekit.sq.file system property.
+# MigrationRunnerSchemaSyncTest can read it under Bazel, where the
+# -Dstelekit.sq.file system property is not set.
 java_library(
     name = "sqldatabase_schema_as_resource",
     resources = ["//kmp:sqldelight_schema_source"],
@@ -164,7 +164,36 @@ kt_jvm_library(
     srcs = ["//kmp/src/commonTest/kotlin:observable_effect_source"],
     testonly = True,
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
-    deps = ["@maven//:org_jetbrains_kotlin_kotlin_stdlib"],
+    deps = ["@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib"],
+)
+
+# The BUILD files and module suites TestRegistrationAuditTest reads, as "test-registration/..." resources.
+genrule(
+    name = "test_registration_inputs",
+    srcs = [
+        "//kmp/modules:module_suite_sources",
+        "//kmp/src/androidUnitTest/kotlin:BUILD.bazel",
+        "//kmp/src/commonTest/kotlin:BUILD.bazel",
+        "//kmp/src/jvmTest/kotlin:BUILD.bazel",
+    ],
+    outs = [
+        "test-registration/androidUnitTest.bazel",
+        "test-registration/commonTest.bazel",
+        "test-registration/jvmTest.bazel",
+        "test-registration/module-suites.txt",
+    ],
+    cmd = """
+        cp $(location //kmp/src/androidUnitTest/kotlin:BUILD.bazel) $(location test-registration/androidUnitTest.bazel)
+        cp $(location //kmp/src/commonTest/kotlin:BUILD.bazel) $(location test-registration/commonTest.bazel)
+        cp $(location //kmp/src/jvmTest/kotlin:BUILD.bazel) $(location test-registration/jvmTest.bazel)
+        cat $(locations //kmp/modules:module_suite_sources) > $(location test-registration/module-suites.txt)
+    """,
+)
+
+java_library(
+    name = "test_registration_inputs_as_resources",
+    resources = [":test_registration_inputs"],
+    resource_strip_prefix = "kmp/src/businessTest/kotlin",
 )
 
 # Test files that run in //kmp/modules:<module>_business_tests instead (scripts/kmp-module-tests-sync.py).
@@ -177,7 +206,10 @@ _MODULE_BUSINESS_TEST_FILES = [
 # Sources (tests and their helpers) compiled by the per-module business test targets.
 exports_files(
     glob(["dev/**/*.kt"]),
-    visibility = ["//kmp/modules:__pkg__"],
+    visibility = [
+        "//kmp/modules:__pkg__",
+        "//kmp/src/jvmTest/kotlin:__pkg__",
+    ],
 )
 
 # Runnable test target — bazel test //kmp:business_tests
@@ -191,17 +223,17 @@ kt_jvm_test(
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     deps = [
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:io_kotest_kotest_property_jvm",
-        "@maven//:io_ktor_ktor_client_mock_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_serialization_json_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:io_kotest_kotest_property_jvm",
+        "@maven_desktop//:io_ktor_ktor_client_mock_jvm",
         "//kmp/src/commonMain/resources:common_resources",
         "//kmp/src/commonTest/kotlin:git_testsupport",
         "//kmp/src/commonTest/kotlin:business_common_tests",
         "//kmp/src/commonTest/kotlin:merge_fixtures",
-        "@maven//:com_squareup_okio_okio_fakefilesystem_jvm",
+        "@maven_desktop//:com_squareup_okio_okio_fakefilesystem_jvm",
         ":demo_filesystem_as_resource",
         ":sqldatabase_schema_as_resource",
         ":git_shadow_worktree_as_resource",
@@ -220,6 +252,7 @@ kt_jvm_test(
         ":excalidraw_fixtures_as_resources",
         ":reachability_baseline_as_resource",
         ":observable_effect",
+        ":test_registration_inputs_as_resources",
     ],
     visibility = ["//kmp:__subpackages__"],
 )

@@ -56,7 +56,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-/** Stories 4.3 and 4.5 (display, fallback, window): the in-cell editor, commit, echo and formula display. Gradle-only (Compose host). */
+/** Stories 4.3 and 4.5 (display, fallback, window): the in-cell editor, commit, echo and formula display. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

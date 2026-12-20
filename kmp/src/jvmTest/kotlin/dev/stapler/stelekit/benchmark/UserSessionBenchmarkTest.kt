@@ -53,9 +53,9 @@ import dev.stapler.stelekit.model.EffectiveNotesPath
  *   undo           — undo
  *   navigate_back  — goBack
  *
- * Requires: -DSTELEKIT_GRAPH_PATH=/path/to/your/logseq/graph (set via -PgraphPath in jvmTestProfile)
+ * Requires: -DSTELEKIT_GRAPH_PATH=/path/to/your/logseq/graph (`scripts/benchmark-local.sh <graph>`)
  *
- * Activate Android SAF latency shim: -PsafLatency=true (adds 50ms/write, 10ms/exists, 30ms/read)
+ * Activate Android SAF latency shim: SAF_LATENCY=true (adds 50ms/write, 10ms/exists, 30ms/read)
  *
  * Outputs in benchmark.output.dir (default: kmp/build/reports/):
  *   benchmark-session.json              — p50/p95/p99/max per action category

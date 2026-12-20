@@ -98,7 +98,7 @@ class JournalsViewScreenshotTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/journals_reproduction.png")
+        composeTestRule.onRoot().captureRoboImage("journals_reproduction.png")
     }
 
     // ---------------------------------------------------------------------------
@@ -108,7 +108,7 @@ class JournalsViewScreenshotTest {
     @Test
     fun journals_view_live_graph() {
         // Only run when explicitly requested — loads the real personal wiki and is memory-intensive.
-        // Run with: ./gradlew jvmTest -Drun.live.graph.tests=true
+        // Run with: bazel test //kmp:jvm_tests --test_arg=--jvm_flag=-Drun.live.graph.tests=true
         org.junit.Assume.assumeTrue(
             "Skipping live-graph test (set -Drun.live.graph.tests=true to enable)",
             System.getProperty("run.live.graph.tests") == "true"
@@ -172,6 +172,6 @@ class JournalsViewScreenshotTest {
         // Allow the IO→Main dispatch from collectAsState() to be queued and processed
         runBlocking { delay(1000L) }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/journals_live.png")
+        composeTestRule.onRoot().captureRoboImage("journals_live.png")
     }
 }

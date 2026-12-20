@@ -87,7 +87,7 @@ class DesktopScreenshotTest {
             }
         }
 
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/desktop_journals_light.png")
+        composeTestRule.onRoot().captureRoboImage("desktop_journals_light.png")
     }
 
     @Test
@@ -136,6 +136,6 @@ class DesktopScreenshotTest {
             }
         }
 
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/desktop_journals_dark.png")
+        composeTestRule.onRoot().captureRoboImage("desktop_journals_dark.png")
     }
 }

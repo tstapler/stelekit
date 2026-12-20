@@ -54,7 +54,7 @@ class AddGraphDialogPickerTest {
 
     @Test
     fun addGraphFlowMode_should_ShowLocationPicker_When_BrowserHasFileSystemAccessApi() {
-        // This suite runs in real headless Chrome (wasmJsBrowserTest/Karma), the Chromium half of
+        // This suite runs in real headless Chrome (//kmp:web_test_bundle/mocha), the Chromium half of
         // stack.md §3's two-tier split — showDirectoryPicker is natively supported here.
         val fileSystem = PlatformFileSystem()
 

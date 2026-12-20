@@ -426,6 +426,9 @@ internal fun GraphContentActiveShell(
             LocalWindowSizeClass provides windowSizeClass,
             LocalOpenSearchWithText provides { text -> viewModel.setSearchDialogVisible(true, text) },
             LocalFileSystem provides effectiveFileSystem,
+            // Library, asset detail and the annotation editor load ../assets/ images; without it the loader has no mapper.
+            dev.stapler.stelekit.ui.components.LocalNotesPath provides appState.currentGraphPath?.ifEmpty { null }
+                ?.let { dev.stapler.stelekit.model.EffectiveNotesPath(it) },
             LocalCopyFlow provides copyFlow,
         ) {
 

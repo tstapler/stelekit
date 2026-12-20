@@ -42,7 +42,7 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
 
-/** Stories 4.4a and 4.4c: the window-anchored strip, its actions, undo and redo, notices. Gradle-only (Compose host). */
+/** Stories 4.4a and 4.4c: the window-anchored strip, its actions, undo and redo, notices. */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

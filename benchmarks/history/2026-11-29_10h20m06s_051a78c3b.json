@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-29 10:20:06 UTC",
+  "gitSha": "051a78c3b",
+  "branch": "main",
+  "graphConfig": "xlarge",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 1,
+  "phase2Ms": 0,
+  "phase3Ms": 1,
+  "totalMs": 2,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 38,
+  "jankLoadP50Ms": -1,
+  "jankLoadP95Ms": -1,
+  "jankFactor": -0.03,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 1202,
+      "pct": 31.5
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 275,
+      "pct": 7.2
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 243,
+      "pct": 6.4
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 193,
+      "pct": 5.1
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 162,
+      "pct": 4.2
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 100,
+      "pct": 2.6
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.SymbolTable$Entry_[k]",
+      "samples": 80,
+      "pct": 2.1
+    },
+    {
+      "frame": "java.nio.DirectByteBuffer_[k]",
+      "samples": 75,
+      "pct": 2.0
+    },
+    {
+      "frame": "char[]_[k]",
+      "samples": 62,
+      "pct": 1.6
+    },
+    {
+      "frame": "java.util.Arrays$ArrayItr_[k]",
+      "samples": 60,
+      "pct": 1.6
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 45886,
+      "pct": 98.0
+    },
+    {
+      "frame": "/tmp/sqlite-3.51.3.0-ac43b843-7f8e-4947-95ac-046f955c5429-libsqlitejdbc.so",
+      "samples": 414,
+      "pct": 0.9
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 82,
+      "pct": 0.2
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 75,
+      "pct": 0.2
+    },
+    {
+      "frame": "prctl",
+      "samples": 17,
+      "pct": 0.0
+    },
+    {
+      "frame": "syscall",
+      "samples": 15,
+      "pct": 0.0
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 10,
+      "pct": 0.0
+    },
+    {
+      "frame": "malloc",
+      "samples": 10,
+      "pct": 0.0
+    },
+    {
+      "frame": "munmap",
+      "samples": 8,
+      "pct": 0.0
+    },
+    {
+      "frame": "dev/stapler/stelekit/db/MarkdownPageParser.createStubBlocks-mT8mQ2E_[0]",
+      "samples": 5,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": []
+}

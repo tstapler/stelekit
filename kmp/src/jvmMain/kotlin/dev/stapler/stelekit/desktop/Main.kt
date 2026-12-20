@@ -160,7 +160,7 @@ fun main(args: Array<String>) {
         )
 
         val fileSystem = PlatformFileSystem()
-        // Set only by `./gradlew run` (see kmp/build.gradle.kts) so dev/test launches use an
+        // Set only by `dev.sh` so dev/test launches use an
         // isolated scratch graph instead of the real default graph path — running the dev build
         // against real notes let multiple JVM instances (a real running install + repeated test
         // launches) contend for the same SQLite file, and repeated dev sessions silently bloated

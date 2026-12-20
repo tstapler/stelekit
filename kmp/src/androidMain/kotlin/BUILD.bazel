@@ -12,8 +12,7 @@ AndroidGitRepository.kt imports the 6.x+ package layout
 (org.eclipse.jgit.transport.ssh.jsch.*); an older ssh.jsch (e.g. 5.13.x, which
 predates that package split) will fail to compile against the 7.x core jar.
 com.jcraft:jsch is excluded repo-wide (MODULE.bazel's `excluded_artifacts`) in
-favor of the maintained com.github.mwiede:jsch fork — mirrors
-kmp/build.gradle.kts's identical exclusion on the Gradle side.
+favor of the maintained com.github.mwiede:jsch fork.
 """
 
 load("@rules_kotlin//kotlin:android.bzl", "kt_android_library")
@@ -22,12 +21,14 @@ kt_android_library(
     name = "android_main",
     srcs = [
         "//kmp/src/commonMain/kotlin:kt_srcs",
+        "//kmp/src/generated/compose-resources:font_srcs",
         "//kmp/src/commonMain/kotlin:mermaid_common_srcs",
         "//kmp/src/jvmCommonMain/kotlin:kt_srcs",
         "//kmp/src/jvmCommonMain/kotlin:platform_lock_actual_srcs",
     ] + glob(["**/*.kt"]),
     common_srcs = [
         "//kmp/src/commonMain/kotlin:kt_srcs",
+        "//kmp/src/generated/compose-resources:font_srcs",
         "//kmp/src/commonMain/kotlin:mermaid_common_srcs",
         "//kmp/src/commonMain/kotlin:platform_core_srcs",
         "//kmp/src/jvmCommonMain/kotlin:kt_expect_srcs",
@@ -47,15 +48,19 @@ kt_android_library(
         # real fan-in from ui/App.kt, ui/screens/LibraryStats*.kt (commonMain)
         # — without this dep, stats/*.kt (now its own Bazel package, excluded
         # from kt_srcs's glob) is unresolved here.
-        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats",
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats:stats_android",
 
         # Android string resources (R.string.no_graph_*) — defined in kmp/ package
         # because kmp/src/androidMain/res/ has no own BUILD file.
         "//kmp:kmp_android_resources",
 
+        # libsql JNI libraries and the sketch fonts read through Compose's generated `Res`
+        "//kmp:android_native_libs",
+        "@maven//:org_jetbrains_compose_components_components_resources_android",
+
         # SQLDelight (from commonMain)
-        "//kmp/src/generated/sqldelight:sqldelight_generated_jvm",
-        "//kmp/src/generated/sqldelight-telemetry:sqldelight_generated_telemetry_jvm",
+        "//kmp/src/generated/sqldelight:sqldelight_generated_android",
+        "//kmp/src/generated/sqldelight-telemetry:sqldelight_generated_telemetry_android",
         "@maven//:app_cash_sqldelight_runtime_jvm",
         "@maven//:app_cash_sqldelight_coroutines_extensions_jvm",
         "@maven//:app_cash_sqldelight_async_extensions_jvm",
@@ -97,8 +102,8 @@ kt_android_library(
         "@maven//:org_jetbrains_androidx_lifecycle_lifecycle_viewmodel_compose",
 
         # Coil (from commonMain)
-        "@maven//:io_coil_kt_coil3_coil_compose_jvm",
-        "@maven//:io_coil_kt_coil3_coil_network_ktor3_jvm",
+        "@maven//:io_coil_kt_coil3_coil_compose_android",
+        "@maven//:io_coil_kt_coil3_coil_network_ktor3_android",
 
         # Ktor (from commonMain)
         "@maven//:io_ktor_ktor_client_core_jvm",
@@ -215,4 +220,10 @@ filegroup(
     name = "wiring_audit_sources",
     srcs = glob(["**/*.kt"]),
     visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)
+
+filegroup(
+    name = "detekt_srcs",
+    srcs = glob(["**/*.kt"], allow_empty = False),
+    visibility = ["//kmp:__pkg__"],
 )

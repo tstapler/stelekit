@@ -29,7 +29,7 @@ import kotlin.test.assertTrue
 /**
  * Task 3.6.8c (UX-94): a long export, import, library open or embed thumbnail shows a labelled progress indicator with Cancel
  * where it can stop, announced at start and end only; a thumbnail shows a neutral placeholder rather than a blank block.
- * Robolectric with a fake clock; Gradle-only like the other Compose host tests (see BUILD.bazel). It asserts the semantics
+ * Robolectric with a fake clock. It asserts the semantics
  * handed to a screen reader, not what any reader speaks.
  */
 @OptIn(ExperimentalTestApi::class)

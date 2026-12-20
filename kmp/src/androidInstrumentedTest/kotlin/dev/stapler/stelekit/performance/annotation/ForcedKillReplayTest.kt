@@ -24,9 +24,10 @@ import kotlin.test.assertTrue
  *     and formats with reason name, `importance=`, status, PSS and description, i.e. what the Logs
  *     screen and the post-kill banner are built from.
  *
- * Run: `./gradlew :kmp:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=
- * dev.stapler.stelekit.performance.annotation.ForcedKillReplayTest -Pandroid.testInstrumentationRunnerArguments.killPhase=kill`
- * then again with `killPhase=replay`. Without a phase argument both tests are skipped.
+ * Run: `bazel test //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests --config=android-device
+ * --test_env=INSTRUMENT_CLASS=dev.stapler.stelekit.performance.annotation.ForcedKillReplayTest`; the kill/replay phases need
+ * the `killPhase` instrumentation argument (kill, then replay), which `bazel test` does not pass: use `adb shell am instrument -e killPhase kill`.
+ * Without a phase argument both tests are skipped.
  */
 class ForcedKillReplayTest {
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext

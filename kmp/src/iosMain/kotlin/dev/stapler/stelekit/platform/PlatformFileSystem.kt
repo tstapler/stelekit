@@ -1,7 +1,14 @@
 package dev.stapler.stelekit.platform
 
-import platform.Foundation.NSDate
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.addressOf
+import kotlinx.cinterop.usePinned
 import kotlinx.coroutines.CancellationException
+import platform.Foundation.NSData
+import platform.Foundation.NSDate
+import platform.Foundation.create
+import platform.Foundation.timeIntervalSince1970
+import platform.posix.memcpy
 import platform.Foundation.NSDocumentDirectory
 import platform.Foundation.NSFileManager
 import platform.Foundation.NSFileModificationDate
@@ -11,6 +18,7 @@ import platform.Foundation.NSFileTypeRegular
 import platform.Foundation.NSUserDomainMask
 import platform.Foundation.NSURL
 
+@OptIn(ExperimentalForeignApi::class)
 actual class PlatformFileSystem actual constructor() : FileSystem {
     override val supportsTempRenameWrites: Boolean get() = false
     private val maxPathLength = 4096
@@ -41,7 +49,8 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
             val exists = fileManager.fileExistsAtPath(validatedPath)
             if (!exists) return null
             val content = fileManager.contentsAtPath(validatedPath)
-            content?.let { String(it) }
+            // Lenient like the JVM: a null here reads as "no file", and the writer would overwrite it.
+            content?.toByteArray()?.decodeToString()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -55,9 +64,7 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
             val validatedPath = validatePath(expandedPath)
             if (content.length > maxFileSize) return false
             val fileManager = NSFileManager.defaultManager
-            val data = content.encodeToByteArray()
-            fileManager.createFileAtPath(validatedPath, data, null)
-            true
+            fileManager.createFileAtPath(validatedPath, content.encodeToByteArray().toNSData(), null)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -71,7 +78,7 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
             val validatedPath = validatePath(expandedPath)
             val fileManager = NSFileManager.defaultManager
             val contents = fileManager.contentsOfDirectoryAtPath(validatedPath, null)
-            contents.mapNotNull { it as? String }.filter {
+            contents.orEmpty().mapNotNull { it as? String }.filter {
                 fileTypeAtPath("$validatedPath/$it") == NSFileTypeRegular
             }.sorted()
         } catch (e: CancellationException) {
@@ -87,7 +94,7 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
             val validatedPath = validatePath(expandedPath)
             val fileManager = NSFileManager.defaultManager
             val contents = fileManager.contentsOfDirectoryAtPath(validatedPath, null)
-            contents.mapNotNull { it as? String }.filter {
+            contents.orEmpty().mapNotNull { it as? String }.filter {
                 fileTypeAtPath("$validatedPath/$it") == NSFileTypeDirectory
             }.sorted()
         } catch (e: CancellationException) {
@@ -173,6 +180,15 @@ actual class PlatformFileSystem actual constructor() : FileSystem {
             null
         }
     }
+
+    private fun NSData.toByteArray(): ByteArray {
+        val out = ByteArray(length.toInt())
+        if (out.isNotEmpty()) out.usePinned { memcpy(it.addressOf(0), bytes, length) }
+        return out
+    }
+
+    private fun ByteArray.toNSData(): NSData =
+        if (isEmpty()) NSData() else usePinned { NSData.create(bytes = it.addressOf(0), length = size.toULong()) }
 
     private fun fileTypeAtPath(path: String): String? {
         val attrs = NSFileManager.defaultManager.attributesOfItemAtPath(path, null) ?: return null

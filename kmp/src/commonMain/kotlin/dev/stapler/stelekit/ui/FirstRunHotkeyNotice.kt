@@ -10,7 +10,10 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Card
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,7 +67,8 @@ fun FirstRunHotkeyNotice(hotkeyCombo: String, onDismiss: () -> Unit, modifier: M
             modifier = Modifier.padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("ℹ", style = MaterialTheme.typography.titleMedium)
+            // An icon, not the "ℹ" character: the web build's fonts have no glyph for it.
+            Icon(Icons.Outlined.Info, contentDescription = null)
             Spacer(Modifier.width(12.dp))
             Text(
                 "New: Quick Capture — Press $hotkeyCombo anywhere to capture a note into today's journal.",

@@ -19,7 +19,7 @@ import reactor.blockhound.BlockHound
  * Note: the -javaagent approach for BlockHound crashes on Java 21+ due to a
  * ByteBuddy 1.12 JVMTI incompatibility. This programmatic approach uses
  * ByteBuddy's self-attach mechanism instead (-Djdk.attach.allowAttachSelf=true
- * is set in the jvmTest Gradle task args).
+ * is set in the jvmTest targets' jvm_flags).
  *
  * On JDK 21+ BlockHound's internal `testInstrumentation()` self-check may throw even though
  * the agent itself installed and is active. The exception is caught here so tests still run;

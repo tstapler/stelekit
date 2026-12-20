@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.db
 
+import app.cash.sqldelight.async.coroutines.synchronous
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.native.NativeSqliteDriver
 import kotlinx.coroutines.runBlocking
@@ -11,7 +12,14 @@ actual class DriverFactory actual constructor() {
 
     actual fun createDriver(jdbcUrl: String): SqlDriver {
         val dbName = jdbcUrl.substringAfter("jdbc:sqlite:")
-        return NativeSqliteDriver(SteleDatabase.Schema, dbName)
+        val driver = NativeSqliteDriver(
+            SteleDatabase.Schema.synchronous(),
+            dbName,
+            // Off by default in SQLiter; the schema relies on ON DELETE CASCADE.
+            onConfiguration = { it.copy(extendedConfig = it.extendedConfig.copy(foreignKeyConstraints = true)) },
+        )
+        runBlocking { MigrationRunner.applyAll(driver) }
+        return driver
     }
 
     actual fun createReadDriver(jdbcUrl: String): SqlDriver? = null  // NativeSqliteDriver is single-threaded
@@ -21,7 +29,7 @@ actual class DriverFactory actual constructor() {
 
     actual fun createTelemetryDriver(graphId: String): SqlDriver {
         val dbName = "stelekit-telemetry-$graphId.db"
-        val driver = NativeSqliteDriver(TelemetryDatabase.Schema, dbName)
+        val driver = NativeSqliteDriver(TelemetryDatabase.Schema.synchronous(), dbName)
         runBlocking { TelemetryMigrationRunner.applyAll(driver) }
         return driver
     }

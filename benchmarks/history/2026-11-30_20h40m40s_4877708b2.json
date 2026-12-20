@@ -1,0 +1,122 @@
+{
+  "timestamp": "2026-11-30 20:40:40 UTC",
+  "gitSha": "4877708b2",
+  "branch": "main",
+  "graphConfig": "xlarge",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 1,
+  "phase2Ms": 0,
+  "phase3Ms": 1,
+  "totalMs": 2,
+  "jankBaselineP50Ms": 2,
+  "jankBaselineP95Ms": 30,
+  "jankLoadP50Ms": -1,
+  "jankLoadP95Ms": -1,
+  "jankFactor": -0.03,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 1063,
+      "pct": 33.0
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 223,
+      "pct": 6.9
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 213,
+      "pct": 6.6
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 168,
+      "pct": 5.2
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 128,
+      "pct": 4.0
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 77,
+      "pct": 2.4
+    },
+    {
+      "frame": "char[]_[k]",
+      "samples": 60,
+      "pct": 1.9
+    },
+    {
+      "frame": "org.jacoco.agent.rt.internal_aeaf9ab.asm.SymbolTable$Entry_[k]",
+      "samples": 58,
+      "pct": 1.8
+    },
+    {
+      "frame": "dev.stapler.stelekit.parsing.lexer.Token_[k]",
+      "samples": 57,
+      "pct": 1.8
+    },
+    {
+      "frame": "java.util.Arrays$ArrayItr_[k]",
+      "samples": 49,
+      "pct": 1.5
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 37988,
+      "pct": 98.5
+    },
+    {
+      "frame": "/tmp/sqlite-3.51.3.0-bab4ead5-87e1-40af-9a24-c0b52337af11-libsqlitejdbc.so",
+      "samples": 225,
+      "pct": 0.6
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 50,
+      "pct": 0.1
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 42,
+      "pct": 0.1
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 13,
+      "pct": 0.0
+    },
+    {
+      "frame": "prctl",
+      "samples": 10,
+      "pct": 0.0
+    },
+    {
+      "frame": "syscall",
+      "samples": 9,
+      "pct": 0.0
+    },
+    {
+      "frame": "dev/stapler/stelekit/parsing/lexer/Lexer.isSpecial_[j]",
+      "samples": 3,
+      "pct": 0.0
+    },
+    {
+      "frame": "malloc",
+      "samples": 3,
+      "pct": 0.0
+    },
+    {
+      "frame": "org/sqlite/jdbc3/JDBC3PreparedStatement.lambda$execute$0_[i]",
+      "samples": 3,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": []
+}

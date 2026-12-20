@@ -1,0 +1,12 @@
+# Runs the Android toolchain's unzip with the exact argument forms of rules_android's AarFileExtractor
+# (`-l AAR | grep -q FILE` and `-q AAR FILE -d DIR`), so a broken tool fails with a readable name.
+genrule(
+    name = "unzip_check",
+    srcs = ["fixture.zip"],
+    outs = ["AndroidManifest.xml"],
+    cmd = "$(execpath @unzip_src//:unzip) -l $< | grep -q AndroidManifest.xml && " +
+          "$(execpath @unzip_src//:unzip) -q $< AndroidManifest.xml -d $(@D) && " +
+          "grep -q unzip.check $@",
+    tools = ["@unzip_src//:unzip"],
+    visibility = ["//visibility:public"],
+)

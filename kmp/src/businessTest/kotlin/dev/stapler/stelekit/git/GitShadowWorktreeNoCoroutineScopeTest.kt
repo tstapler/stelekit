@@ -32,7 +32,7 @@ class GitShadowWorktreeNoCoroutineScopeTest {
      * Bazel path first — bundled as a classpath resource (see BUILD.bazel's
      * git_shadow_worktree_as_resource target), since Bazel's runfiles-jarred classpath makes
      * walking up from a classloader resource to a real repo-root file impossible (`toURI()`
-     * throws "URI is not hierarchical" on a `jar:file:...!/...` URL). Falls back to Gradle's
+     * throws "URI is not hierarchical" on a `jar:file:...!/...` URL). Falls back to an IDE run's
      * unpacked classpath, where that walk works fine.
      */
     private val source: String by lazy {

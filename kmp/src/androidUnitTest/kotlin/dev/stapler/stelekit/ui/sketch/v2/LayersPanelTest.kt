@@ -42,7 +42,6 @@ import kotlin.test.assertTrue
 
 /**
  * Story 3.5.2a (UX-16, UX-17, UX-18, UX-19): the layers panel over a live document. Robolectric, no display needed.
- * Gradle-only: composes @Composable lambdas, which the Bazel android target cannot compile (see BUILD.bazel).
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29], qualifiers = "w360dp-h800dp-xhdpi")

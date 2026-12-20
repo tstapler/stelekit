@@ -36,8 +36,8 @@ import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
- * An elbow connector between two boxes on a phone, and again after one box moves: it stays orthogonal and ends on the box. Roborazzi
- * shots go to build/outputs/roborazzi when recording; every assertion is on state, not on those files.
+ * An elbow connector between two boxes on a phone, and again after one box moves: it stays orthogonal and ends on the box. Captures are
+ * compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -57,7 +57,7 @@ class ElbowPhoneRenderTest {
 
     @Test
     fun elbowConnector_should_StayOrthogonalAndBound_WhenABoxMoves() {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         val arrow = ArrowElement(
             ElementBase(ElementId("e")), listOf(point(140, 70), point(200, 250)),
             startBinding = Binding(ElementId("a"), 1.0, 0.5), endBinding = Binding(ElementId("b"), 0.0, 0.5), elbowed = true,
@@ -72,12 +72,12 @@ class ElbowPhoneRenderTest {
         val session = SketchEditorSession(opened.controller, opened.diagnostics, opened.title, null, opened.slug, sheet, HostServices())
         rule.setContent { SketchEditorV2Host(session, ModernPreviewEnvironment(metrics, PainterResources()), onBack = {}) }
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/elbow-1-routed.png")
+        rule.onRoot().captureRoboImage("elbow-1-routed.png")
         assertTrue(orthogonal(session.controller.doc.scene[ElementId("e")] as ArrowElement))
 
         session.controller.submit(MoveElements(listOf(ElementId("b")), -150.0, 120.0))
         rule.waitForIdle()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/elbow-2-after-move.png")
+        rule.onRoot().captureRoboImage("elbow-2-after-move.png")
         val after = session.controller.doc.scene[ElementId("e")] as ArrowElement
         val moved = session.controller.doc.scene[ElementId("b")] as RectElement
         assertTrue(orthogonal(after), "${after.points}")

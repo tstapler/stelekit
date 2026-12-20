@@ -7,12 +7,13 @@ registered here.
 load("@rules_java//java:defs.bzl", "java_library")
 load("@rules_kotlin//kotlin:core.bzl", "define_kt_toolchain", "kt_compiler_plugin", "kt_kotlinc_options")
 load("@rules_android//toolchains/android:toolchain.bzl", "android_toolchain")
+load("@bazel_rules_detekt//detekt:toolchain.bzl", "detekt_toolchain")
 
 # ── Kotlinc options for KMP JVM targets ───────────────────────────────────────
 # KMP source sets (commonMain + jvmCommonMain + jvmMain) are compiled together
 # in one kt_jvm_library.  This requires:
 #   -Xmulti-platform   → allows expect/actual declarations in the compilation
-#   -opt-in            → matches Gradle's freeCompilerArgs in kmp/build.gradle.kts
+#   -opt-in            → the opt-ins the sources need
 kt_kotlinc_options(
     name = "kmp_jvm_kotlinc_opts",
     jvm_target = "21",
@@ -26,6 +27,8 @@ kt_kotlinc_options(
 # in one kt_android_library. Same requirements as JVM but Android-targeted.
 kt_kotlinc_options(
     name = "kmp_android_kotlinc_opts",
+    # Without it the rules_kotlin default is 1.8, which cannot inline Coil's Android (JVM 11) code.
+    jvm_target = "11",
     x_multi_platform = True,
     x_optin = ["kotlin.time.ExperimentalTime", "kotlinx.coroutines.ExperimentalCoroutinesApi"],
     visibility = ["//visibility:public"],
@@ -39,6 +42,11 @@ define_kt_toolchain(
     language_version = "2.1",
 )
 
+_COMPOSE_OPTIONS = {
+    "suppressKotlinVersionCompatibilityCheck": "2.4.10",
+    "sourceInformation": "true",
+}
+
 # ── Compose compiler plugin ────────────────────────────────────────────────────
 # Uses the embeddable compiler plugin jar from Maven.
 # suppressKotlinVersionCompatibilityCheck is required because the Compose
@@ -49,16 +57,27 @@ kt_compiler_plugin(
     id = "androidx.compose.compiler.plugins.kotlin",
     target_embedded_compiler = True,
     visibility = ["//visibility:public"],
-    options = {
-        "suppressKotlinVersionCompatibilityCheck": "2.4.10",
-        "sourceInformation": "true",
+    options = _COMPOSE_OPTIONS,
+    deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
+)
+
+# Only for //kmp:recomposition_report, which is one compile: every module of the split shares one Kotlin module
+# name, so per-module reports would overwrite each other.
+kt_compiler_plugin(
+    name = "compose_compiler_report_plugin",
+    id = "androidx.compose.compiler.plugins.kotlin",
+    target_embedded_compiler = True,
+    visibility = ["//kmp:__pkg__"],
+    options = _COMPOSE_OPTIONS | {
+        "metricsDestination": "/tmp/stelekit-recomposition",
+        "reportsDestination": "/tmp/stelekit-recomposition",
     },
     deps = ["@maven//:org_jetbrains_kotlin_kotlin_compose_compiler_plugin_embeddable"],
 )
 
 # ── kotlinx.serialization compiler plugin ─────────────────────────────────────
 # Required for @Serializable code generation (UndoManager, JsonExporter, etc.).
-# Matches the kotlin("plugin.serialization") applied globally in build.gradle.kts.
+# Applied to every module that uses @Serializable.
 kt_compiler_plugin(
     name = "serialization_compiler_plugin",
     id = "org.jetbrains.kotlinx.serialization",
@@ -75,6 +94,9 @@ kt_compiler_plugin(
 # Registered before the rules_android default so it wins toolchain resolution.
 android_toolchain(
     name = "stelekit_android_toolchain_impl",
+    # rules_android ships both as stubs that fail; they build the APK's startup profile.
+    merge_baseline_profiles_tool = "//third_party/android_baseline:merge",
+    profgen = "//third_party/android_baseline:profgen",
     unzip_tool = "@unzip_src//:unzip",
     visibility = ["//visibility:public"],
 )
@@ -91,7 +113,7 @@ toolchain(
 # GapBacklogSchemaTest, GapBacklogTraceabilityTest, JourneyStepCountRubricTest,
 # JourneyDocsFrontmatterTest) can bundle them as classpath resources — see
 # kmp/src/businessTest/kotlin/BUILD.bazel and DocRepoLocator's class doc for why
-# (Bazel's jarred runfiles classpath vs. Gradle's unpacked one).
+# (Bazel's runfiles classpath is jarred, so tests cannot read repo files directly).
 filegroup(
     name = "rich_editing_backlog_docs",
     srcs = [
@@ -115,7 +137,7 @@ filegroup(
 )
 exports_files(["MODULE.bazel"], visibility = ["//visibility:public"])
 
-# Docs `stelekit sketch skill|format|schema|grid-script` prints, at the same resource paths as the Gradle build.
+# Docs `stelekit sketch skill|format|schema|grid-script` prints, at the same resource paths as before.
 java_library(
     name = "sketch_cli_docs",
     resources = [
@@ -126,3 +148,17 @@ java_library(
     ],
     visibility = ["//kmp:__subpackages__"],
 )
+
+# ── Detekt toolchain (//kmp:detekt) ───────────────────────────────────────────
+detekt_toolchain(
+    name = "detekt_toolchain_impl",
+    jvm_flags = ["-Xms512m", "-Xmx4g"],
+)
+
+toolchain(
+    name = "detekt_toolchain",
+    toolchain = ":detekt_toolchain_impl",
+    toolchain_type = "@bazel_rules_detekt//detekt:toolchain_type",
+)
+
+exports_files(["version.txt"], visibility = ["//kmp:__pkg__", "//kmp/src/jvmMain/kotlin:__pkg__", "//androidApp:__pkg__"])

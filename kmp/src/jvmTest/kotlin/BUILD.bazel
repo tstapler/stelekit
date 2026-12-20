@@ -1,8 +1,8 @@
 """
 jvmTest — JVM/Desktop test suite (minus screenshot/Roborazzi tests).
 
-Screenshot tests (*Screenshot*.kt, ui/screenshots/**) are excluded because they
-require Roborazzi which has no Bazel integration (kept in Gradle only).
+Screenshot tests (*Screenshot*.kt, ui/screenshots/**) run in :jvm_screenshot_tests, which needs no
+display and compares every capture with kmp/src/jvmTest/snapshots/images.
 
 Mermaid engine tests (ui/components/Mermaid{EngineActor,JvmEngine,RendererFallback,
 RendererSmoke,SecurityDirective}Test.kt) are excluded here and run instead as
@@ -21,7 +21,7 @@ Or via alias: bazel test //kmp:jvm_tests
 
 load("//kmp:module_tests_manifest.bzl", "KMP_MODULE_JVM_TESTS")
 load("//kmp:modules.bzl", "kmp_module_labels")
-load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_test")
+load("@rules_kotlin//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_test")
 load("@rules_java//java:defs.bzl", "java_library")
 
 # Bundles App.kt/GraphContentGraphIoSetup.kt/GraphContentViewModelSetup.kt as
@@ -43,6 +43,21 @@ _MODULE_JVM_TEST_FILES = [
     for path in spec["tests"]
 ]
 
+# Run in :jvm_scenario_tests, which also compiles the commonTest/businessTest fixtures they drive. One list for
+# both targets; AllJvmScenarioTestsCompletenessTest fails on a class here that the suite does not name.
+_SCENARIO_TEST_FILES = [
+    "dev/stapler/stelekit/AllJvmScenarioTests.kt",
+    "dev/stapler/stelekit/AllJvmScenarioTestsCompletenessTest.kt",
+    "dev/stapler/stelekit/sketch/v2/ArchitectureScenarioTest.kt",
+    "dev/stapler/stelekit/sketch/v2/DeterminismSpikeJvmTest.kt",
+    "dev/stapler/stelekit/sketch/v2/LargeSceneDegradationTest.kt",
+    "dev/stapler/stelekit/sketch/v2/ParityV1SuiteTest.kt",
+    "dev/stapler/stelekit/sketch/v2/RenderedSliceScenarioTest.kt",
+    "dev/stapler/stelekit/sketch/v2/ToolsEndToEndTest.kt",
+    "dev/stapler/stelekit/sketch/v2/WiringV2DesktopEntryPointTest.kt",
+    "dev/stapler/stelekit/ui/sketch/v2/SketchExportRunnerPngTest.kt",
+]
+
 # Sources (tests and their helpers) compiled by the per-module jvm test targets.
 exports_files(
     glob(["dev/**/*.kt"]),
@@ -54,7 +69,7 @@ kt_jvm_test(
     srcs = glob(
         ["**/*.kt"],
         exclude = [
-            # Roborazzi screenshot tests — no Bazel integration; kept in Gradle
+            # Screenshot tests — own target below (jvm_screenshot_tests)
             "**/*Screenshot*.kt",
             "**/*Roborazzi*.kt",
             "**/screenshots/**",
@@ -66,32 +81,14 @@ kt_jvm_test(
             "dev/stapler/stelekit/ui/components/MermaidRendererFallbackTest.kt",
             "dev/stapler/stelekit/ui/components/MermaidRendererSmokeTest.kt",
             "dev/stapler/stelekit/ui/components/MermaidSecurityDirectiveTest.kt",
-            # Spike 0.1.3b/c pixel probe: needs commonTest DeterminismSpikeSupport (not on this target's classpath); Gradle-only
-            "**/DeterminismSpikeJvmTest.kt",
-            # Story 2.2.3 pixel check: needs commonTest Architecture15Pixels/Golden (not on this target's classpath); Gradle-only
-            "**/LargeSceneDegradationTest.kt",
-            # Story 6.2.2 budget gate: needs commonTest SolverCorpus/FixedAdvanceTextMetricsProvider (not on this target's classpath)
-            # and reads benchmarks/budgets/sketch-engine-budgets.json; Gradle-only, run by the `sketch-engine-budgets` CI job.
+            # Story 6.2.2 budget gate: wall-clock sensitive, so it has its own exclusive target (sketch_engine_budgets) and the `sketch-engine-budgets` CI job.
             "**/SketchEngineBenchmark.kt",
-            # Task 6.2.4g: reuses businessTest SaverRig/MixedProjectFixtures (not on this target's classpath); Gradle-only.
-            "**/RenderedSliceScenarioTest.kt",
-            # Task 6.2.4a: the scripted architecture diagram and the end-to-end tool run use commonTest ArchitectureScenario/Golden (not on this target's classpath); Gradle-only.
-            "**/ArchitectureScenarioTest.kt",
-            "**/ToolsEndToEndTest.kt",
-            # Task 6.2.4b: drives ScenarioEditor (commonTest) and SketchTestSupport (businessTest), neither on this target's classpath; Gradle-only.
-            "**/ParityV1SuiteTest.kt",
-            # Story 6.2.0b: drives the commonTest V2EditorRig (not on this target's classpath); Gradle-only.
-            "**/WiringV2DesktopEntryPointTest.kt",
-            # Task 5.2.3: drives the commonTest FixedAdvanceTextMetricsProvider (not on this target's classpath); Gradle-only.
-            "**/SketchExportRunnerPngTest.kt",
-            # Reads the bundled fonts through Compose Multiplatform's generated `Res`, which Bazel does not generate (commonMain
-            # uses bazel_stubs/SketchFontResources.kt instead); Gradle-only. Also skipped by AllJvmTestsCompletenessTest.
-            "dev/stapler/stelekit/ui/sketch/v2/ComposeTextMetricsProviderTest.kt",
-        ] + _MODULE_JVM_TEST_FILES,
+        ] + _SCENARIO_TEST_FILES + _MODULE_JVM_TEST_FILES,
     ),
     associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
     # Source-scanning audit tests walk up from the working directory (the runfiles root) to find these paths.
     data = [
+        "//kmp:sqldelight_schema_source",
         "//kmp/src/commonMain/kotlin:source_audit_sources",
         "//kmp/src/wasmJsMain/kotlin:git_sources",
         "//site/src/content/docs/user:user_docs",
@@ -106,8 +103,8 @@ kt_jvm_test(
     ],
     jvm_flags = [
         # Bound the test JVM: without -Xmx a JVM may claim 25% of host RAM, and on a dev box that
-        # starves the desktop (kernel OOM-killer took plasmashell/kwin). Gradle's test JVM is
-        # 512 MB by default, so 4 GB is generous. Exit fast instead of thrashing in GC.
+        # starves the desktop (kernel OOM-killer took plasmashell/kwin). The old Gradle test JVM was
+        # 512 MB, so 4 GB is generous. Exit fast instead of thrashing in GC.
         "-Xmx4g",
         "-XX:+ExitOnOutOfMemoryError",
         # Required for JVM attach (BlockHound, async-profiler)
@@ -116,6 +113,8 @@ kt_jvm_test(
         "--add-opens=java.base/java.lang=ALL-UNNAMED",
         # Software rendering for CI (no GPU required)
         "-Djava.awt.headless=false",
+        # QueryPlanAuditTest's coverage check returns early (passes) without it.
+        "-Dstelekit.sq.file=$(rootpath //kmp:sqldelight_schema_source)",
     ],
     kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
     plugins = [
@@ -141,15 +140,178 @@ kt_jvm_test(
         "//kmp/src/commonTest/kotlin:scheduler_contract_fixtures_jvm",
         "//kmp/src/commonTest/kotlin:sketch_chrome_fixture",
         ":graph_content_wiring_test_sources_as_resources",
-        "@maven//:com_google_zxing_core",
-        "@maven//:io_ktor_ktor_client_mock_jvm",
-        "@maven//:io_modelcontextprotocol_kotlin_sdk_testing_jvm",
-        "@maven//:io_projectreactor_tools_blockhound",
-        "@maven//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
-        "@maven//:org_jetbrains_kotlin_kotlin_reflect",
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:com_google_zxing_core",
+        "@maven_desktop//:io_ktor_ktor_client_mock_jvm",
+        "@maven_desktop//:io_modelcontextprotocol_kotlin_sdk_testing_jvm",
+        "@maven_desktop//:io_projectreactor_tools_blockhound",
+        "@maven_desktop//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_reflect",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+kt_jvm_test(
+    name = "jvm_scenario_tests",
+    srcs = _SCENARIO_TEST_FILES + [
+        "dev/stapler/stelekit/wiring/DesktopWiredAppFixture.kt",
+    ] + [
+        "//kmp/src/commonTest/kotlin:dev/stapler/stelekit/%s.kt" % f
+        for f in [
+            "db/sidecar/FakeFileSystem",
+            "git/testsupport/SampleGitConfig",
+            "git/testsupport/StubConfigRepository",
+            "git/testsupport/StubFileSystem",
+            "git/testsupport/StubGitRepository",
+            "sketch/v2/Architecture15Golden",
+            "sketch/v2/Architecture15Pixels",
+            "sketch/v2/ArchitectureScenario",
+            "sketch/v2/ArchitectureScenarioGolden",
+            "sketch/v2/ChromeTableFixture",
+            "sketch/v2/ChromeTableParser",
+            "sketch/v2/DeterminismSpikeFont",
+            "sketch/v2/DeterminismSpikeSupport",
+            "sketch/v2/DrawListGolden",
+            "sketch/v2/DrawListJson",
+            "sketch/v2/FixedAdvanceTextMetricsProvider",
+            "sketch/v2/ScenePainterFixture",
+            "sketch/v2/ScriptedSidecarStore",
+            "sketch/v2/V2ClassSeamProbe",
+            "sketch/v2/V2EditorRig",
+            "sketch/v2/W6Kit",
+            "wiring/FakePlatformPorts",
+            "wiring/ObservableEffect",
+        ]
+    ] + [
+        "//kmp/src/businessTest/kotlin:dev/stapler/stelekit/%s.kt" % f
+        for f in [
+            "db/FakeRelocationFileSystem",
+            "projectbridge/SidecarTestSupport",
+            "repository/SketchTestSupport",
+            "sketch/v2/MixedProjectFixtures",
+            "sketch/v2/SheetSaverTestSupport",
+        ]
+    ],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    env = {"LIBGL_ALWAYS_SOFTWARE": "1"},
+    env_inherit = [
+        "DISPLAY",
+        "XAUTHORITY",
+    ],
+    jvm_flags = [
+        "-Xmx4g",
+        "-XX:+ExitOnOutOfMemoryError",
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+        "-Djava.awt.headless=false",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = ["requires-display"],
+    test_class = "dev.stapler.stelekit.AllJvmScenarioTests",
+    timeout = "long",
+    deps = [
+        "//kmp/src/commonMain/resources:common_resources",
+        "@maven_desktop//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_reflect",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+# Story 6.2.2: the sketch engine's performance budgets (benchmarks/budgets/sketch-engine-budgets.json).
+# Wall-clock gate, so it never runs inside :jvm_tests; the `sketch-engine-budgets` CI job runs it.
+kt_jvm_test(
+    name = "sketch_engine_budgets",
+    srcs = ["dev/stapler/stelekit/sketch/v2/SketchEngineBenchmark.kt"],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    data = ["//benchmarks:budgets"],
+    jvm_flags = [
+        # 512 MB heap, the old Gradle test worker default: the budgets were set against it.
+        "-Xmx512m",
+        "-ea",
+        "-XX:+ExitOnOutOfMemoryError",
+        "-Djava.awt.headless=true",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    test_class = "dev.stapler.stelekit.sketch.v2.SketchEngineBenchmark",
+    deps = [
+        "//kmp/src/commonTest/kotlin:business_common_tests",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+# Load benchmark under a profiler; run via scripts/bench/graph-load-profile.sh.
+# JUnitCore runs both classes in one JVM, hence one JFR recording.
+kt_jvm_test(
+    name = "graph_load_profile",
+    srcs = [
+        "dev/stapler/stelekit/benchmark/" + f + ".kt"
+        for f in [
+            "BenchmarkGraphUtils",
+            "GraphLoadTimingTest",
+            "LatencyShimFileSystem",
+            "SyntheticGraphGenerator",
+            "UserSessionBenchmarkTest",
+        ]
+    ],
+    args = [
+        "dev.stapler.stelekit.benchmark.GraphLoadTimingTest",
+        "dev.stapler.stelekit.benchmark.UserSessionBenchmarkTest",
+    ],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    jvm_flags = [
+        "-Xmx512m",
+        "-ea",
+        "-Dfile.encoding=UTF-8",
+        "-Djava.awt.headless=true",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    main_class = "org.junit.runner.JUnitCore",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    tags = [
+        "exclusive",
+        "manual",
+    ],
+    timeout = "long",
+    deps = [
+        "//kmp/src/commonMain/resources:common_resources",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+# bazel run //kmp:graph_stats -- /abs/path/to/graph
+kt_jvm_binary(
+    name = "graph_stats",
+    testonly = True,
+    srcs = ["dev/stapler/stelekit/stats/LibraryWrappedTest.kt"],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    main_class = "dev.stapler.stelekit.stats.LibraryWrappedTestKt",
+    visibility = ["//kmp:__pkg__"],
+    deps = [
+        "//kmp/src/commonMain/kotlin/dev/stapler/stelekit/stats",
+        "//kmp/src/jvmMain/kotlin:jvm_main_lib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
     ],
 )
 
@@ -181,8 +343,8 @@ kt_jvm_test(
     ],
     jvm_flags = [
         # Bound the test JVM: without -Xmx a JVM may claim 25% of host RAM, and on a dev box that
-        # starves the desktop (kernel OOM-killer took plasmashell/kwin). Gradle's test JVM is
-        # 512 MB by default, so 4 GB is generous. Exit fast instead of thrashing in GC.
+        # starves the desktop (kernel OOM-killer took plasmashell/kwin). The old Gradle test JVM was
+        # 512 MB, so 4 GB is generous. Exit fast instead of thrashing in GC.
         "-Xmx4g",
         "-XX:+ExitOnOutOfMemoryError",
         # Required for JVM attach (BlockHound, async-profiler)
@@ -204,9 +366,67 @@ kt_jvm_test(
     test_class = "dev.stapler.stelekit.AllMermaidJvmTests",
     visibility = ["//visibility:public"],
     deps = [
-        "@maven//:org_jetbrains_kotlin_kotlin_stdlib",
-        "@maven//:org_jetbrains_kotlin_kotlin_test_junit",
-        "@maven//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
+    ],
+)
+
+kt_jvm_test(
+    name = "jvm_screenshot_tests",
+    # The first three patterns are exactly what :jvm_tests excludes, so no such file can run nowhere.
+    srcs = glob([
+        "**/*Screenshot*.kt",
+        "**/*Roborazzi*.kt",
+        "**/screenshots/**/*.kt",
+        "dev/stapler/stelekit/ui/gallery/*.kt",
+    ], allow_empty = True) + [
+        "dev/stapler/stelekit/git/GitSyncServiceJvmFixtures.kt",
+        "dev/stapler/stelekit/ui/fixtures/FakeRepositories.kt",
+    ],
+    data = [
+        "//kmp/src/jvmTest/snapshots:fonts",
+        "//kmp/src/jvmTest/snapshots:images",
+    ],
+    associates = ["//kmp/src/jvmMain/kotlin:jvm_main_lib"] + kmp_module_labels(),
+    env = {
+        "FONTCONFIG_PATH": "kmp/src/jvmTest/snapshots",
+        "FONTCONFIG_FILE": "fonts.conf",
+    },
+    jvm_flags = [
+        "-Xmx4g",
+        "-XX:+ExitOnOutOfMemoryError",
+        "--add-opens=java.base/java.lang=ALL-UNNAMED",
+        # Renders offscreen; no X display needed.
+        "-Djava.awt.headless=true",
+        "-Duser.timezone=UTC",
+        "-Duser.language=en",
+        "-Duser.country=US",
+        "-Droborazzi.test.verify=true",
+        "-Droborazzi.record.filePathStrategy=relativePathFromRoborazziContextOutputDirectory",
+        "-Droborazzi.output.dir=kmp/src/jvmTest/snapshots/images",
+        "-Droborazzi.compare.output.dir=${TEST_UNDECLARED_OUTPUTS_DIR}",
+    ],
+    kotlinc_opts = "//:kmp_jvm_kotlinc_opts",
+    plugins = [
+        "//:compose_compiler_plugin",
+        "//:serialization_compiler_plugin",
+    ],
+    # The font pin is fontconfig's, so the references only reproduce on Linux.
+    target_compatible_with = ["@platforms//os:linux"],
+    test_class = "dev.stapler.stelekit.AllJvmScreenshotTests",
+    timeout = "long",
+    deps = [
+        "//kmp/src/commonMain/resources:common_resources",
+        "//kmp/src/commonTest/kotlin:common_test_fixtures",
+        "//kmp/src/commonTest/kotlin:git_testsupport",
+        "@maven_desktop//:io_github_takahirom_roborazzi_roborazzi_compose_desktop_desktop",
+        "@maven_desktop//:io_github_takahirom_roborazzi_roborazzi_core_jvm",
+        "@maven_desktop//:io_github_takahirom_roborazzi_roborazzi_painter_jvm",
+        "@maven_desktop//:org_jetbrains_compose_ui_ui_test_junit4_desktop",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_stdlib",
+        "@maven_desktop//:org_jetbrains_kotlin_kotlin_test_junit",
+        "@maven_desktop//:org_jetbrains_kotlinx_kotlinx_coroutines_test_jvm",
     ],
 )
 
@@ -217,5 +437,11 @@ kt_jvm_test(
 filegroup(
     name = "test_audit_sources",
     srcs = glob(["**/*.kt"]),
+    visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
+)
+
+# Read by TestRegistrationAuditTest.
+exports_files(
+    ["BUILD.bazel"],
     visibility = ["//kmp/src/businessTest/kotlin:__pkg__"],
 )

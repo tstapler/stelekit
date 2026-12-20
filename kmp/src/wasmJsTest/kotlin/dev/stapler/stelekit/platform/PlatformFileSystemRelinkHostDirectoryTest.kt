@@ -55,7 +55,7 @@ private fun restoreShowDirectoryPicker(original: JsAny?): Unit = js(
 /**
  * Coverage for [PlatformFileSystem.relinkHostDirectoryAsync] (Epic 4.4's stale-cache-prune bug
  * fix) — previously untested. Runs against the real wasmJs [PlatformFileSystem] actual in headless
- * Chrome via `wasmJsBrowserTest`, matching this source set's established real-interop testing
+ * Chrome via `//kmp:web_test_bundle`, matching this source set's established real-interop testing
  * convention (`HostDirectorySyncReconciliationTest.kt`,
  * `HostDirectorySyncFallbackRegressionTest.kt`).
  */

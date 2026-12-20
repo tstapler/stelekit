@@ -8,6 +8,7 @@ import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 import dev.stapler.stelekit.error.DomainError
+import dev.stapler.stelekit.logging.Logger
 import dev.stapler.stelekit.platform.AtomicFileWriter
 import dev.stapler.stelekit.platform.AtomicWriteMode
 import dev.stapler.stelekit.platform.FileSystem
@@ -18,6 +19,7 @@ import dev.stapler.stelekit.platform.isReady
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import dev.stapler.stelekit.util.ContentHasher
+import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonArray
@@ -182,8 +184,9 @@ class FileProjectSidecarStore private constructor(
     private class PendingWrite(val files: Map<String, ByteArray>, val opaque: Map<String, String>, val epoch: Long)
 
     private val pending = LinkedHashMap<String, PendingWrite>()
+    private val logger = Logger("ProjectSidecarStore")
 
-    /** How many parked writes [flushPending] dropped as stale since this store was created (diagnostics and tests). */
+    /** How many parked writes were dropped as stale or superseded since this store was created (diagnostics and tests). */
     var staleOpaqueDropped = 0
         private set
 
@@ -220,17 +223,34 @@ class FileProjectSidecarStore private constructor(
         if (!gate.held()) return SidecarWriteOutcome.Failed(gate.refusal(disk.dir(slug)))
         if (disk.unavailable()) return SidecarWriteOutcome.Unavailable
         if (isGitSyncBusy()) {
+            // A bundle held from an earlier epoch is kept before a new one takes its slot. If it cannot be, refuse
+            // the new write: its content is still in the database, the held bundle's is nowhere else.
+            val held = pending[slug]
+            if (held != null && held.epoch != lease.epoch && !keepIfStale(slug, held)) {
+                return SidecarWriteOutcome.Failed(DomainError.FileSystemError.WriteFailed(disk.dir(slug), "an older parked write is not saved yet"))
+            }
             pending[slug] = PendingWrite(files, opaque, lease.epoch)
             return SidecarWriteOutcome.Deferred
         }
-        disk.writeBundle(slug, files, opaque)
+        writeSuperseding(slug, files, opaque)
     }
 
     override suspend fun writeNow(slug: String, files: Map<String, ByteArray>, opaque: Map<String, String>): SidecarWriteOutcome = mutex.withLock {
         if (!gate.held()) return SidecarWriteOutcome.Failed(gate.refusal(disk.dir(slug)))
         if (disk.unavailable()) return SidecarWriteOutcome.Unavailable
         if (isGitSyncBusy()) return SidecarWriteOutcome.Deferred
-        disk.writeBundle(slug, files, opaque)
+        writeSuperseding(slug, files, opaque)
+    }
+
+    /** A direct write replaces what was parked for [slug]; replaying the older intent later would revert it. */
+    private fun writeSuperseding(slug: String, files: Map<String, ByteArray>, opaque: Map<String, String>): SidecarWriteOutcome {
+        val outcome = disk.writeBundle(slug, files, opaque)
+        // A bundle from an earlier lease epoch stays: flushPending keeps it as a conflict copy.
+        if (outcome == SidecarWriteOutcome.Written && pending[slug]?.epoch == lease.epoch) {
+            pending.remove(slug)
+            staleOpaqueDropped++
+        }
+        return outcome
     }
 
     /**
@@ -270,25 +290,47 @@ class FileProjectSidecarStore private constructor(
     override suspend fun flushPending(): Int = mutex.withLock {
         if (pending.isEmpty() || !gate.held()) return 0
         if (isGitSyncBusy() || disk.unavailable()) return 0
-        val queued = pending.entries.toList()
-        pending.clear()
+        // The pairs, not the live entries, which Kotlin/Wasm rejects once the map changes. An entry leaves
+        // `pending` only once handled, so a throw or a failed write keeps it and those after it.
         var written = 0
-        for ((slug, parked) in queued) {
-            // Lost and re-acquired since it was parked: the sidecar root was reloaded, so replaying would overwrite newer files.
-            if (parked.epoch != lease.epoch) {
-                disk.keepStaleBundle(slug, parked.files)
-                staleBundlesKept++
-                continue
-            }
-            // A parked write is an intent, not a byte map: a stale one is dropped and the reconciler re-plans.
-            if (parkedIsStale(slug, parked)) { staleOpaqueDropped++; continue }
-            when (disk.writeBundle(slug, parked.files, parked.opaque)) {
-                SidecarWriteOutcome.Written -> written++
-                SidecarWriteOutcome.StaleOpaque -> staleOpaqueDropped++
-                else -> pending[slug] = parked
+        for ((slug, parked) in pending.toList()) {
+            try {
+                if (replay(slug, parked)) written++
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // The entry stays queued; one that keeps failing must not stop the others or the reconcile.
+                logger.error("parked write for $slug could not be replayed", e)
             }
         }
         written
+    }
+
+    /** Handles one parked write, removing it once handled. True when it reached disk. Call under [mutex]. */
+    private fun replay(slug: String, parked: PendingWrite): Boolean {
+        // Lost and re-acquired since it was parked: the sidecar root was reloaded, so replaying would overwrite newer files.
+        if (parked.epoch != lease.epoch) {
+            keepIfStale(slug, parked)
+            return false
+        }
+        // A parked write is an intent, not a byte map: a stale one is dropped and the reconciler re-plans.
+        if (parkedIsStale(slug, parked)) {
+            pending.remove(slug)
+            staleOpaqueDropped++
+            return false
+        }
+        val outcome = disk.writeBundle(slug, parked.files, parked.opaque)
+        if (outcome == SidecarWriteOutcome.Written || outcome == SidecarWriteOutcome.StaleOpaque) pending.remove(slug)
+        if (outcome == SidecarWriteOutcome.StaleOpaque) staleOpaqueDropped++
+        return outcome == SidecarWriteOutcome.Written
+    }
+
+    /** Saves a stale-epoch bundle as conflict copies and drops it; false (still queued) when a copy failed. */
+    private fun keepIfStale(slug: String, parked: PendingWrite): Boolean {
+        if (!disk.keepStaleBundle(slug, parked.files)) return false
+        pending.remove(slug)
+        staleBundlesKept++
+        return true
     }
 
     override suspend fun slugsOnDisk(): List<String> = mutex.withLock {
@@ -549,15 +591,19 @@ internal class SidecarDisk(private val fs: FileSystem, private val graphRoot: St
         return path.right()
     }
 
-    /** Keeps what a stale parked bundle carried beside the project (never replaces a live file); the lease owner re-plans. */
-    fun keepStaleBundle(slug: String, files: Map<String, ByteArray>) {
-        writeConflictCopy(slug, files)
+    /**
+     * Keeps what a stale parked bundle carried beside the project (never replaces a live file); the lease owner
+     * re-plans. False when any part could not be written, so the caller still holds the bundle.
+     */
+    fun keepStaleBundle(slug: String, files: Map<String, ByteArray>): Boolean {
+        var kept = SidecarCodec.MODEL_PATH !in files || writeConflictCopy(slug, files).isRight()
         for ((rel, bytes) in files) {
             if (!isSheetPath(rel)) continue
-            val uuid = rel.removePrefix("${SidecarCodec.SHEETS_DIR}/").removeSuffix(".json")
+            val uuid = rel.removePrefix("${SidecarCodec.SHEETS_DIR}/").removeSuffix(".json").removeSuffix(".v2")
             val path = "${dir(slug)}/${FileProjectSidecarStore.CONFLICTS_DIR}/$uuid.v2.conflict-${ContentHasher.sha256(bytes).take(FileProjectSidecarStore.HASH8)}.json"
-            writeSheetCopy(uuid, bytes, path)
+            if (writeSheetCopy(uuid, bytes, path).isLeft()) kept = false
         }
+        return kept
     }
 
     companion object {

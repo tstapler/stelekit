@@ -51,7 +51,7 @@ import kotlin.test.assertTrue
 /**
  * Story 4.2.3 (UX-30, UX-31, UX-33, UX-34, UX-81, UX-83, UX-84, UX-106) and Task 4.2.2c (UX-82) against the real components:
  * the steps to add a constraint, the status states, the state encoding, the tab's discoverability, glyph targets and contrast, and
- * the auto-constrain toggle in the shell. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * the auto-constrain toggle in the shell. Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

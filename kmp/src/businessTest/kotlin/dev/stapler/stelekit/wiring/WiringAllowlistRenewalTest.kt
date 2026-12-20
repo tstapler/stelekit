@@ -71,7 +71,7 @@ class WiringAllowlistRenewalTest {
         val farFuture = LocalDate.parse("2035-01-01")
         val ok = eval("FooPlugin  false-positive used in-file by the currentSpan extension  2026-10-27", today = farFuture)
         assertEquals(emptyList(), ok)
-        val entry = eval("FooPlugin  entry-point run by ./gradlew :kmp:jvmBenchmark  2026-10-27", today = farFuture)
+        val entry = eval("FooPlugin  entry-point run by bazel run //kmp:jvm_benchmark  2026-10-27", today = farFuture)
         assertEquals(emptyList(), entry)
 
         val noEvidence = eval("FooPlugin  entry-point  2026-10-27", today = farFuture)

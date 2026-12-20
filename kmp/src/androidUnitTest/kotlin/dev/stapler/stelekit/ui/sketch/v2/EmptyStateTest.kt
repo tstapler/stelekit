@@ -26,7 +26,7 @@ import kotlin.test.assertTrue
 /**
  * Task 3.6.6c (UX-74): the empty canvas offers "Pick a tool and draw, or import an .excalidraw file" with Import and "Keyboard
  * shortcuts", shown through the onboarding sequencer: it waits for the coach mark, goes with the first element and comes back
- * when the sheet is emptied. Robolectric; Gradle-only like the other Compose host tests (see BUILD.bazel).
+ * when the sheet is emptied. Robolectric.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

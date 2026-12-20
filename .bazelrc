@@ -21,6 +21,10 @@ startup --host_jvm_args=-Xmx6g
 # build (not idle) — see CLAUDE.md's Bazel section for that failure mode.
 startup --max_idle_secs=1800
 
+# Commit shown in the web build's Settings; release builds override it.
+build --define=git_commit=dev
+build --define=app_version=
+
 # ── JVM toolchain ─────────────────────────────────────────────────────────────
 build --java_runtime_version=21
 build --tool_java_runtime_version=21
@@ -43,6 +47,17 @@ build --repo_env=ANDROID_HOME
 # targets (business_tests, desktop_app) do not trigger Android toolchain
 # resolution.  Pass --config=android when building Android targets.
 build:android --android_sdk=@androidsdk//:sdk
+# Gradle's isCoreLibraryDesugaringEnabled: JGit calls java.util methods that Android below 13 lacks.
+build:android --desugar_java8_libs
+# The shipped APK: optimized, with every ABI the releases carry.
+build:android-release --config=android -c opt
+build:android-release --android_platforms=@rules_android//:arm64-v8a,@rules_android//:armeabi-v7a,@rules_android//:x86_64,@rules_android//:x86
+# Instrumented tests drive a connected device through adb (third_party/android_instrumented); results are never cached.
+test:android-device --config=android
+test:android-device --test_env=PATH --test_env=HOME --test_env=ANDROID_SERIAL --test_env=INSTRUMENT_CLASS --test_env=INSTRUMENT_ARGS
+test:android-device --nocache_test_results --test_output=all
+# Without this the manifest merger drops every <uses-permission> declared by a library (Gradle keeps them).
+build --merge_android_manifest_permissions
 
 # ── Resource limits (Android on the 16GB standard GH runner) ─────────────────
 # PackageAndroidResources/d8 dexer actions are each a `java -Xmx3G` process;
@@ -89,6 +104,14 @@ test --sandbox_add_mount_pair=/tmp/.X11-unix
 build --show_timestamps
 build --noshow_loading_progress
 
+# ── Compose recomposition report ─────────────────────────────────────────────
+# bazel build --config=recomposition //kmp:recomposition_report
+# Writes kmp-recomposition_report-{composables.txt,composables.csv,classes.txt,module.json} to
+# /tmp/stelekit-recomposition. They are not declared outputs, so the compile must run unsandboxed and uncached.
+# An up-to-date build writes nothing: `rm -f bazel-bin/kmp/recomposition_report-kt.jar` first.
+build:recomposition --strategy=KotlinCompile=local
+build:recomposition --disk_cache= --noremote_accept_cached
+
 # ── CI profile ────────────────────────────────────────────────────────────────
 build:ci --color=no
 build:ci --curses=no
@@ -118,6 +141,10 @@ build:ci --experimental_repository_downloader_retries=5
 common --vendor_dir=vendor
 common --downloader_config=bazel_downloader.cfg
 
+# Concurrent compiles on one Kotlin multiplex worker share its heap; on a many-core host a cold
+# `bazel build //...` ran enough of them at once to hit OutOfMemoryError.
+build --worker_max_multiplex_instances=KotlinCompile=3
+
 # ── Remote HTTP cache (bazel-cache-proxy) ─────────────────────────────────────
 # Enable with --config=remote-cache.  CI starts bazel-cache-proxy on port 9090
 # backed by the GHA cache API; all jobs on the same PR share the cache.
@@ -126,3 +153,18 @@ common --downloader_config=bazel_downloader.cfg
 # --config=remote-cache to any bazel command.
 build:remote-cache --remote_cache=http://127.0.0.1:9090
 build:remote-cache --remote_upload_local_results
+
+# ── iOS (//kmp/ios, macOS only) ───────────────────────────────────────────────
+build:ios-common --ios_minimum_os=15.0
+# The default JVM heap (a quarter of RAM) is too small for the Kotlin/Native worker; the
+# framework link ran out at 5 GB.
+build:ios-common --worker_extra_flag=KotlinNativeCompile=--jvm_flag=-Xmx5g
+build:ios-common --worker_extra_flag=KotlinNativeLink=--jvm_flag=-Xmx10g
+build:ios-common --worker_quit_after_build
+
+build:ios-sim --config=ios-common
+build:ios-sim --platforms=@build_bazel_apple_support//platforms:ios_sim_arm64
+build:ios-device --config=ios-common
+build:ios-device --platforms=@build_bazel_apple_support//platforms:ios_arm64
+build:ios-x64 --config=ios-common
+build:ios-x64 --platforms=@build_bazel_apple_support//platforms:ios_x86_64

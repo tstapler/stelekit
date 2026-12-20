@@ -178,7 +178,7 @@ class RepositoryFactoryImpl(
                 val driver = requireNotNull(wrappedDriver) {
                     "wrappedDriver is null — database lazy initializer did not complete successfully"
                 }
-                SqlDelightBlockRepository(db, driver).also { it.ftsStartupHeal() }
+                SqlDelightBlockRepository(db, driver)
             }
             else -> throw NotImplementedError("Backend $backend not implemented")
         }

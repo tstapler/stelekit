@@ -7,7 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.withLock
 
 /**
  * Lock-guarded in-place SQL stats accumulator. Collects calls/errors/latencies per (table, operation)
@@ -37,6 +39,7 @@ class QueryStatsCollector(
     private val flushSignal = Channel<Unit>(Channel.CONFLATED)
 
     private val lock = PlatformLock()
+    private val drainMutex = Mutex()
     private val accum = HashMap<String, Accum>()
     // Permanent SQL sample per key — survives drainNow() clears so the Plans tab always
     // has SQL to explain, even after the 30 s flush has reset the accumulator.
@@ -106,13 +109,14 @@ class QueryStatsCollector(
     }
 
     /** Flush accumulated stats to the repository immediately, bypassing the periodic timer. */
-    suspend fun drainNow() {
+    // The mutex makes a caller wait for an in-flight flush, so its stats are readable on return.
+    suspend fun drainNow(): Unit = drainMutex.withLock {
         val snapshot = lock.withLock {
-            if (accum.isEmpty()) return
             val s = accum.toMap()
             accum.clear()
             s
         }
+        if (snapshot.isEmpty()) return@withLock
         try {
             repository?.upsertBatch(snapshot, appVersion)
         } catch (e: CancellationException) {

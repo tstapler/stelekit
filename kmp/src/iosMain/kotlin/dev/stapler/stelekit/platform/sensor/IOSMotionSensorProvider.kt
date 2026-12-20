@@ -1,6 +1,8 @@
 package dev.stapler.stelekit.platform.sensor
 
 import dev.stapler.stelekit.model.ImageSensorData
+import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.cinterop.useContents
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -36,7 +38,7 @@ import kotlin.math.PI
  * - Call [startSensing] when entering capture mode; [stopSensing] when leaving.
  * - The [sensorDataFlow] begins emitting after [startSensing] and stops after [stopSensing].
  */
-class IOSMotionSensorProvider : MotionSensorProvider, NSObject(), CLLocationManagerDelegateProtocol {
+class IOSMotionSensorProvider : MotionSensorProvider {
 
     private val motionManager = CMMotionManager()
     private val locationManager = CLLocationManager()
@@ -48,6 +50,9 @@ class IOSMotionSensorProvider : MotionSensorProvider, NSObject(), CLLocationMana
      */
     private val _state = MutableStateFlow(ImageSensorData())
 
+    // A Kotlin class cannot also subclass NSObject. CLLocationManager.delegate is weak, so hold it here.
+    private val locationDelegate = LocationDelegate(_state)
+
     override val sensorDataFlow: Flow<ImageSensorData> = callbackFlow {
         // Forward every state update into the channel so collectors receive merged snapshots.
         _state.collect { trySend(it) }
@@ -56,7 +61,7 @@ class IOSMotionSensorProvider : MotionSensorProvider, NSObject(), CLLocationMana
 
     override fun startSensing() {
         // ── CoreMotion ────────────────────────────────────────────────────────────
-        if (motionManager.isDeviceMotionAvailable) {
+        if (motionManager.isDeviceMotionAvailable()) {
             motionManager.deviceMotionUpdateInterval = 0.1 // 10 Hz
             motionManager.startDeviceMotionUpdatesToQueue(NSOperationQueue.mainQueue) { motion: CMDeviceMotion?, _: NSError? ->
                 motion?.attitude?.let { attitude ->
@@ -68,7 +73,7 @@ class IOSMotionSensorProvider : MotionSensorProvider, NSObject(), CLLocationMana
         }
 
         // ── CoreLocation ──────────────────────────────────────────────────────────
-        locationManager.delegate = this
+        locationManager.delegate = locationDelegate
         locationManager.desiredAccuracy = kCLLocationAccuracyBest
         locationManager.distanceFilter = kCLDistanceFilterNone
         locationManager.headingFilter = 1.0 // emit heading updates only when bearing changes ≥1°
@@ -86,20 +91,24 @@ class IOSMotionSensorProvider : MotionSensorProvider, NSObject(), CLLocationMana
     }
 
     override fun stopSensing() {
-        if (motionManager.isDeviceMotionActive) {
+        if (motionManager.isDeviceMotionActive()) {
             motionManager.stopDeviceMotionUpdates()
         }
         locationManager.stopUpdatingLocation()
         locationManager.stopUpdatingHeading()
     }
+}
 
-    // ── CLLocationManagerDelegate ────────────────────────────────────────────────
+private class LocationDelegate(
+    private val state: MutableStateFlow<ImageSensorData>,
+) : NSObject(), CLLocationManagerDelegateProtocol {
 
+    @OptIn(ExperimentalForeignApi::class)
     override fun locationManager(manager: CLLocationManager, didUpdateLocations: List<*>) {
         val location = (didUpdateLocations.lastOrNull() as? CLLocation) ?: return
         val lat = location.coordinate.useContents { latitude }
         val lng = location.coordinate.useContents { longitude }
-        _state.update { current ->
+        state.update { current ->
             current.copy(
                 latLng = Pair(lat, lng),
                 altitudeM = location.altitude,
@@ -110,7 +119,7 @@ class IOSMotionSensorProvider : MotionSensorProvider, NSObject(), CLLocationMana
     override fun locationManager(manager: CLLocationManager, didUpdateHeading: platform.CoreLocation.CLHeading) {
         val bearing = didUpdateHeading.trueHeading.takeIf { it >= 0 }
             ?: didUpdateHeading.magneticHeading
-        _state.update { it.copy(bearingDeg = bearing) }
+        state.update { it.copy(bearingDeg = bearing) }
     }
 
     override fun locationManager(manager: CLLocationManager, didFailWithError: NSError) {

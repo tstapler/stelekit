@@ -8,7 +8,7 @@ import kotlin.test.assertFailsWith
 
 /**
  * Real-OPFS coverage for the byte-write plumbing added for wasm-image-drop, run in headless
- * Chromium via `wasmJsBrowserTest`. Dedup (photo.jpg -> photo-1.jpg) is covered by
+ * Chromium via `//kmp:web_test_bundle`. Dedup (photo.jpg -> photo-1.jpg) is covered by
  * `WasmMediaAttachmentServiceTest` instead, via the shared `uniqueFileName`/`FileSystem`-cache
  * path `attachBytes` and `pickAndAttach` both actually use.
  */

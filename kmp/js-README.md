@@ -17,11 +17,9 @@ This script converts Kotlin IR (.knm) files to executable JavaScript using the K
 ## Build Commands
 
 ```bash
-# Current working commands
-./gradlew :kmp:compileKotlinJs    # Compiles to IR (.knm)
-./gradlew :kmp:jsJar             # Packages IR into .klib
+# Build the web bundle (bazel-bin/kmp/web_dist.tar.gz)
+bazel build //kmp:web_app
 
-# To run the app:
-cd kmp/build/distributions
-python3 -m http.server 8000  # Open index.html
+# Serve it locally
+scripts/serve-web.sh
 ```

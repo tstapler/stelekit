@@ -28,10 +28,10 @@ import java.util.TimeZone
  * Renders every [ComponentGallery] story in light and dark themes at a phone (COMPACT) and a
  * desktop (EXPANDED) width, so a UI change can be reviewed across all components at once.
  *
- * Roborazzi writes nothing unless a mode flag is set:
- *   ./gradlew :kmp:jvmTest --tests '*ComponentGalleryScreenshotTest' -Proborazzi.test.record=true
- * Images land in `kmp/build/outputs/roborazzi/gallery/`, with `index.html` as a contact sheet.
- * Rerun with `-Proborazzi.test.compare=true` after a change to get before/after diffs.
+ * Bazel compares them with `kmp/src/jvmTest/snapshots/images/gallery/`; after an intended change,
+ * `scripts/screenshots.sh record desktop`. To review them without recording, run with a Roborazzi mode flag.
+ * Those images (host fonts, not references) land in `kmp/build/outputs/roborazzi/gallery/` with
+ * `index.html` as a contact sheet.
  */
 @RunWith(Parameterized::class)
 class ComponentGalleryScreenshotTest(
@@ -63,9 +63,9 @@ class ComponentGalleryScreenshotTest(
     }
 
     companion object {
-        private const val OUTPUT_DIR = "build/outputs/roborazzi/gallery"
+        private const val OUTPUT_DIR = "gallery"
 
-        /** `GALLERY_FILTER=dialogs-` (forwarded as the `gallery.filter` system property) renders only stories whose id starts with it (faster iteration). */
+        /** `--test_arg=--jvm_flag=-Dgallery.filter=dialogs-` renders only stories whose id starts with it (faster iteration). */
         private val storyFilter: String? = System.getProperty("gallery.filter")?.takeIf { it.isNotBlank() }
 
         private val THEMES = listOf(StelekitThemeMode.LIGHT, StelekitThemeMode.DARK)
@@ -96,7 +96,9 @@ class ComponentGalleryScreenshotTest(
         @JvmStatic
         @AfterClass
         fun writeIndex() {
-            val dir = File(OUTPUT_DIR)
+            // A verify run reads the committed references; there is nothing new to index.
+            if (System.getProperty("roborazzi.test.verify") == "true") return
+            val dir = File(System.getProperty("roborazzi.output.dir") ?: "build/outputs/roborazzi", OUTPUT_DIR)
             if (!dir.isDirectory) return // no record/compare flag was set, so nothing was captured
             val columns = THEMES.flatMap { t -> SIZES.map { s -> t to s } }
             val rows = ComponentGallery.stories.filter { storyFilter == null || it.id.startsWith(storyFilter) }.joinToString("\n") { story ->

@@ -69,7 +69,7 @@ class DemoGraphScreenshotTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/demo_journals_light.png")
+        composeTestRule.onRoot().captureRoboImage("demo_journals_light.png")
     }
 
     @Test
@@ -90,6 +90,6 @@ class DemoGraphScreenshotTest {
             }
         }
         composeTestRule.waitForIdle()
-        composeTestRule.onRoot().captureRoboImage("build/outputs/roborazzi/demo_journals_dark.png")
+        composeTestRule.onRoot().captureRoboImage("demo_journals_dark.png")
     }
 }

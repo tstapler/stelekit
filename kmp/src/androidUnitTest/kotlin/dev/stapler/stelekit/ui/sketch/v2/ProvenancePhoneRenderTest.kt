@@ -36,7 +36,7 @@ import kotlin.test.assertTrue
 
 /**
  * Agent-written elements on a phone (epic E8): a dashed ghost and an "AI" badge on each, a bar that says how many wait, and
- * Accept all as one undo step. Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state.
+ * Accept all as one undo step. Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,7 +46,7 @@ class ProvenancePhoneRenderTest {
     val rule = createComposeRule()
 
     private fun mount(): SketchEditorSession {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(rig.deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
@@ -73,7 +73,7 @@ class ProvenancePhoneRenderTest {
         rule.onNodeWithText("2 agent changes to review").assertExists()
         rule.onNodeWithTag(ProvenanceTags.badge(ElementId("island"))).assertExists()
         rule.onNodeWithTag(ProvenanceTags.badge(ElementId("pantry"))).assertExists()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/provenance-1-badges.png")
+        rule.onRoot().captureRoboImage("provenance-1-badges.png")
 
         rule.onNodeWithTag(ProvenanceTags.ACCEPT_ALL).performClick()
         rule.waitForIdle()
@@ -81,7 +81,7 @@ class ProvenancePhoneRenderTest {
         assertTrue(assertNotNull(controller.doc.scene[ElementId("island")]).base.provenance!!.accepted, "the marker stays after accepting")
         rule.onNodeWithTag(ProvenanceTags.BAR).assertDoesNotExist()
         rule.onNodeWithTag(ProvenanceTags.badge(ElementId("island"))).assertDoesNotExist()
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/provenance-2-accepted.png")
+        rule.onRoot().captureRoboImage("provenance-2-accepted.png")
 
         controller.undo()
         rule.waitForIdle()

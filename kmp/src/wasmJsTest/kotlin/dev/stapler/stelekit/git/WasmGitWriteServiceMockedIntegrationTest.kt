@@ -43,9 +43,9 @@ import kotlin.test.assertTrue
  *
  * NOTE: see `PlatformFileSystemDirtyTrackingIntegrationTest`'s doc comment for this repo's
  * standing caveat — this sandboxed dev environment has no headless Chrome available, so
- * `./gradlew :kmp:wasmJsBrowserTest` could not be run here to confirm these pass in a real
- * browser. Verified to compile via `./gradlew :kmp:compileTestKotlinWasmJs`; run
- * `wasmJsBrowserTest` in a browser-capable environment before relying on this file as a
+ * `bazel build //kmp:web_test_bundle plus e2e/tests/wasm-unit.spec.ts` could not be run here to confirm these pass in a real
+ * browser. Verified to compile via `bazel build //kmp:web_test_klib`; run
+ * `//kmp:web_test_bundle` in a browser-capable environment before relying on this file as a
  * regression gate.
  */
 class WasmGitWriteServiceMockedIntegrationTest {

@@ -34,7 +34,7 @@ import kotlin.test.assertTrue
 
 /**
  * Naming a sheet on a phone: the header name and the overflow menu open the rename dialog, Save stores the name in the sheet file
- * and the header shows it. Roborazzi shots go to build/outputs/roborazzi when recording; every assertion is on state.
+ * and the header shows it. Captures are compared with the references in snapshots/images under Bazel.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -46,7 +46,7 @@ class SheetRenamePhoneTest {
     private class Opened(val rig: V2EditorRig, val session: SketchEditorSession, val metrics: FixedAdvanceTextMetricsProvider)
 
     private fun open(): Opened {
-        val rig = V2EditorRig()
+        val rig = V2EditorRig(saverConfig = heldAutosave())
         runBlocking { rig.seed() }
         val metrics = FixedAdvanceTextMetricsProvider()
         val opened = assertIs<EditorOpening.Editor>(runBlocking { V2EditorOpener(rig.deps, Dispatchers.Default).open(rig.project.uuid, metrics) }).session
@@ -82,20 +82,20 @@ class SheetRenamePhoneTest {
         rule.waitForIdle()
         // An unnamed sheet starts with an empty field (the sketch's name is only a placeholder), so Save cannot copy it.
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsNotEnabled()
-        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rename-0-empty.png")
+        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("rename-0-empty.png")
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextInput("   ")
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsNotEnabled()
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextClearance()
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextInput("x".repeat(c.doc.scene.limits.maxNameChars + 1))
         rule.onNodeWithTag(RenameSheetTags.ERROR).assertExists()
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsNotEnabled()
-        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rename-1-too-long.png")
+        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("rename-1-too-long.png")
         assertNull(c.sheetName)
 
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextClearance()
         rule.onNodeWithTag(RenameSheetTags.FIELD).performTextInput("  Upstairs bath ")
         rule.onNodeWithTag(RenameSheetTags.SAVE).assertIsEnabled()
-        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("build/outputs/roborazzi/rename-2-valid.png")
+        rule.onNodeWithTag(RenameSheetTags.DIALOG).captureRoboImage("rename-2-valid.png")
         rule.onNodeWithTag(RenameSheetTags.SAVE).performClick()
         rule.waitForIdle()
         assertNull(c.overlay)
@@ -129,6 +129,6 @@ class SheetRenamePhoneTest {
         rule.waitForIdle()
         val name = rule.onNodeWithTag(TopBarTags.NAME).fetchSemanticsNode()
         assertEquals("Basement", name.config[androidx.compose.ui.semantics.SemanticsProperties.ContentDescription].single())
-        rule.onRoot().captureRoboImage("build/outputs/roborazzi/rename-3-header.png")
+        rule.onRoot().captureRoboImage("rename-3-header.png")
     }
 }

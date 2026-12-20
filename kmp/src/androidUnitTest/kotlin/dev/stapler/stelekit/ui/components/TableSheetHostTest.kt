@@ -35,7 +35,7 @@ import kotlin.test.assertTrue
 
 /**
  * Story 5.1 over a real `BlockStateManager` and in-memory repositories: open and close, flush, undo scoped to the
- * sheet's own entries, lifecycle closes, versions, the held conflict and the failed-commit path. Gradle-only (Compose host).
+ * sheet's own entries, lifecycle closes, versions, the held conflict and the failed-commit path.
  */
 @OptIn(ExperimentalTestApi::class)
 @RunWith(RobolectricTestRunner::class)

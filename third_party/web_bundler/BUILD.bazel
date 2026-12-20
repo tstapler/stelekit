@@ -1,0 +1,7 @@
+exports_files([
+    "assemble.mjs",
+    "bun.lock",
+    "package.json",
+    "test-runner/index.html",
+    "webpack.config.cjs",
+])

@@ -6,8 +6,12 @@
 // This view is that placeholder; it deliberately does nothing else yet.
 
 import SwiftUI
+import kmp
 
 struct ContentView: View {
+    // Calls into kmp.framework so the app cannot link without it.
+    private let onDeviceAi = IosAvailabilityMappingKt.mapShimCodeToAvailability(code: 1, detail: nil)
+
     var body: some View {
         VStack(spacing: 12) {
             Image(systemName: "hammer.fill")
@@ -19,6 +23,8 @@ struct ContentView: View {
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
                 .padding(.horizontal)
+            Text(String(describing: onDeviceAi))
+                .font(.caption2)
         }
         .padding()
     }

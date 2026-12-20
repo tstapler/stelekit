@@ -10,6 +10,7 @@ import dev.stapler.stelekit.merge.RoundTripGuardTest
 import dev.stapler.stelekit.merge.SelectionFilterTest
 import dev.stapler.stelekit.merge.StagedPageTest
 import dev.stapler.stelekit.projectbridge.FusionSettingsAndSuggestionsTest
+import dev.stapler.stelekit.projectbridge.ParkedSidecarWriteTest
 import dev.stapler.stelekit.projectbridge.RegistryEditingTest
 import dev.stapler.stelekit.projectbridge.RegistryEditingExtraTest
 import org.junit.runner.RunWith
@@ -28,6 +29,7 @@ import org.junit.runners.Suite
     SelectionFilterTest::class,
     StagedPageTest::class,
     FusionSettingsAndSuggestionsTest::class,
+    ParkedSidecarWriteTest::class,
     RegistryEditingTest::class,
     RegistryEditingExtraTest::class,
 )
