@@ -100,7 +100,7 @@ write-through added in another caller such as the UI.
 **5. Convention: migrate once, document rollback (weakest reason).**
 
 Settings migrations are conventionally one-way (migrate once, keep the old keys). This is a general
-observation from the research notes (`research/features.md`), not a surveyed claim; the decision
+observation (cf. `research/ux.md` §1, whose examples are unsourced), not a surveyed claim; the decision
 rests on reasons 1-4.
 
 ---
@@ -110,7 +110,7 @@ rests on reasons 1-4.
 ### Accepted risks
 
 **Scenario A (HIGH):** A user who had sync enabled before migration, disables it in the new app,
-and rolls back will find sync re-enabled. On Android, WorkManager re-enqueues a `PeriodicWorkRequest`
+and rolls back will find sync re-enabled. On Android, WorkManager would (INFERRED; the old build is not in this repo) re-enqueue a `PeriodicWorkRequest`
 at the legacy interval, causing background network activity the user explicitly disabled. Severity is HIGH
 because of the privacy case, yet no user notice ships: the decision accepts it because rollback is
 rare, the state is recoverable by re-disabling, and the window is one release cycle (plan.md
@@ -128,7 +128,7 @@ This risk is bounded by:
 **Also not covered by the table (same class of staleness):**
 - A graph with no remote or a zero interval at migration gets no entry (`LegacyGitSyncMigration`
   returns null) and the legacy flag is untouched, so rollback behaves for it as before the upgrade.
-- Multiple graphs: the old single flag re-enables every remote-bearing graph, including ones the
+- Multiple graphs: the old single flag (INFERRED, old build not in this repo) re-enables every graph with a remote and a non-zero interval, including ones the
   new app left disabled.
 - Removed (tombstoned) graphs: the rolled-back app sees the flag and the SQLite config again.
 - Scenario B's "key absent" holds for a fresh install; a user whose flag was `false` and who enables
@@ -146,8 +146,8 @@ re-upgrade preserves their new-app setting.
 ### Mitigations included in this decision
 
 1. **Traceability comments**: `LegacyGitSyncMigration.kt` and
-   `TaskSettingsStoreMigrationTest.kt` receive a `// See ADR-003 Consequences, legacy-sync-rollback ADR-001`
-   comment so the design intent is discoverable from both the implementation and the test without
+   `TaskSettingsStoreMigrationTest.kt` receive a cross-reference to ADR-003 Consequences and legacy-sync-rollback ADR-001 (a KDoc
+   sentence and the test's assertion message) so the design intent is discoverable from both the implementation and the test without
    requiring readers to find this ADR independently.
 
 2. **AC-6 test coverage**: A new test method in `GitSyncScheduleControllerTest` asserts that
@@ -171,7 +171,7 @@ not part of this ADR's deliverables. It is recorded as a follow-up opportunity i
 |---|---|---|
 | AC-1: ADR documents chosen policy | Met | This document |
 | AC-2: Scenario A fixed or accepted | Met (accepted) | Rationale above; five reasons recorded (1-2 bear directly on Scenario A) |
-| AC-3: REQ-9 test passes or updated | Met (passes unchanged) | Documentation-only path; existing test correctly asserts original design intent |
+| AC-3: REQ-9 test passes or updated | Met (passes; only its failure message changed) | Assertion logic unchanged; existing test correctly asserts original design intent |
 | AC-4: Global-flag aggregation defined | N/A | Write-through not chosen; no aggregation rule implemented |
 | AC-5: No new import-direction violations | Met | No new code in `jobs.schedule` |
 | AC-6: At least one new/updated test | Met | New test in `GitSyncScheduleControllerTest` asserting legacy key unchanged via controller path |

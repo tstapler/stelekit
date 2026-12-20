@@ -2,7 +2,7 @@
 
 **Feature**: Accept and document rollback staleness for `scheduled_sync_enabled`; add traceability and AC-6 test coverage
 **Date**: 2026-11-26
-**Status**: Ready for implementation
+**Status**: Implemented (see PR #850)
 **ADRs**: `project_plans/legacy-sync-rollback/decisions/ADR-001-rollback-staleness-accepted.md`
 
 ---
@@ -11,10 +11,10 @@
 
 | Term | Definition | Notes |
 |------|-----------|-------|
-| `scheduled_sync_enabled` | The global `Settings` boolean controlling git sync for all graphs in the pre-migration (legacy) app; stored in EncryptedSharedPreferences under the constant `SCHEDULED_SYNC_ENABLED_KEY` | Never modified post-migration (REQ-9) |
-| `task_migrated_<kind>_<scope>` | Permanent marker key written by `TaskSettingsStore.loadEntry` after first migration; prevents re-seeding on subsequent upgrades | No `Settings.remove`, so once written it is irrevocable |
-| `TaskSettingsStore` | Per-graph, per-kind settings store in `jobs.schedule`, backed by EncryptedSharedPreferences via the `Settings` interface | Contains `task_entry_`, `task_migrated_`, `task_default_`, `task_applied_`, `task_run_log_` key families |
-| `LegacyGitSyncMigration` | `LegacyConfigSeed` implementation that reads legacy keys once and seeds the new per-graph `TaskSettingsStore` entry; `enabled = flag && graphHasRemote` | Located at `kmp/src/commonMain/kotlin/dev/stapler/stelekit/git/LegacyGitSyncMigration.kt` |
+| `scheduled_sync_enabled` | The global `Settings` boolean controlling git sync for all graphs in the pre-migration (legacy) app; stored via `PlatformSettings` (EncryptedSharedPreferences on Android with a plain-prefs fallback, `Properties` on desktop) under the constant `SCHEDULED_SYNC_ENABLED_KEY` | Never modified post-migration (REQ-9) |
+| `task_migrated_git-sync.<len>.<graphId>` | Permanent marker key written by `TaskSettingsStore.loadEntry` after first migration; prevents re-seeding on subsequent upgrades | No `Settings.remove`, so once written it is irrevocable |
+| `TaskSettingsStore` | Per-graph, per-kind settings store in `jobs.schedule`, backed by the `Settings` interface (`PlatformSettings`) | Contains `task_entry_`, `task_migrated_`, `task_default_`, `task_applied_`, `task_run_log_` key families |
+| `LegacyGitSyncMigration` | `LegacyConfigSeed` implementation that reads legacy keys once and seeds the new per-graph `TaskSettingsStore` entry; `enabled = flag && graphHasRemote && pollIntervalMinutes > 0` | Located at `kmp/src/commonMain/kotlin/dev/stapler/stelekit/git/LegacyGitSyncMigration.kt` |
 | Rollback staleness | The condition where `scheduled_sync_enabled` reflects the user's pre-migration state rather than their current intent post-migration | Root of Scenario A and B; not a bug in the migration, but a known gap documented in ADR-003 Consequences |
 | Rollback window | The interval between first migration and a user's downgrade during which the legacy key may diverge from the user's current intent | Bounded: on re-upgrade, `TaskSettingsStore` retains the user's post-migration choice |
 | REQ-9 | The requirement (and test `read_should_leaveLegacyKeysUnchanged_When_MigrationRuns`) that legacy keys are never modified after migration | Correctly asserts `store.write()` path; companion test needed for `GitSyncScheduleController` path |
@@ -181,7 +181,7 @@ the requirements doc.
 - In `kmp/src/commonTest/kotlin/dev/stapler/stelekit/jobs/schedule/TaskSettingsStoreMigrationTest.kt`
   line 117, change the assertion message from `"legacy key $key must stay for rollback (REQ-9)"`
   to `"legacy key $key must stay for rollback (REQ-9) — see ADR-003 Consequences, legacy-sync-rollback ADR-001"`.
-- Verify: `./gradlew :kmp:jvmTest --tests 'dev.stapler.stelekit.jobs.schedule.TaskSettingsStoreMigrationTest.read_should_leaveLegacyKeysUnchanged_When_MigrationRuns'` passes (comment change only, no logic change).
+- Verify: `bazel test //kmp:business_tests` (covers `dev.stapler.stelekit.jobs.schedule.TaskSettingsStoreMigrationTest.read_should_leaveLegacyKeysUnchanged_When_MigrationRuns`) passes (comment change only, no logic change).
 - Files: `kmp/src/commonMain/kotlin/dev/stapler/stelekit/git/LegacyGitSyncMigration.kt`, `kmp/src/commonTest/kotlin/dev/stapler/stelekit/jobs/schedule/TaskSettingsStoreMigrationTest.kt`
 
 ---
@@ -205,7 +205,7 @@ write-through addition in the controller will immediately fail CI.
 - The test: (1) seeds the store via migration with `scheduled_sync_enabled=true`, (2) calls
   `c.setEnabled("g1", false)` via `GitSyncScheduleController`, (3) asserts
   `settings.getBoolean(SCHEDULED_SYNC_ENABLED_KEY, false) == true` (flag unchanged).
-- The test passes under `./gradlew :kmp:jvmTest --tests 'dev.stapler.stelekit.git.GitSyncScheduleControllerTest.setEnabledFalse_should_leaveLegacyFlagUnchanged_When_MigratedThenDisabled'`.
+- The test passes under `bazel test //kmp:business_tests` (covers `dev.stapler.stelekit.git.GitSyncScheduleControllerTest.setEnabledFalse_should_leaveLegacyFlagUnchanged_When_MigratedThenDisabled`).
 
   *Given* a graph has been lazily migrated from `scheduled_sync_enabled=true`,
   *When* `GitSyncScheduleController.setEnabled("g1", false)` is called,
@@ -244,7 +244,7 @@ write-through addition in the controller will immediately fail CI.
   ```
 - Add `import kotlin.test.assertNotNull` if not already present (check existing imports first).
 - **P1 guard (pre-mortem item #1):** The assertion `settings.getBoolean(SCHEDULED_SYNC_ENABLED_KEY, false)` MUST reference the class-level `private val settings = MapSettings()` field — NOT a locally declared settings variable. The class-level `store` is wired to the same class-level `settings` via `LegacyGitSyncMigration(settings, source)`, so the test already shares one instance. Do NOT redeclare `val settings = MapSettings()` locally inside the test body.
-- Run `./gradlew :kmp:jvmTest --tests 'dev.stapler.stelekit.git.GitSyncScheduleControllerTest.setEnabledFalse_should_leaveLegacyFlagUnchanged_When_MigratedThenDisabled'` and confirm it passes.
+- Run `bazel test //kmp:business_tests` (covers `dev.stapler.stelekit.git.GitSyncScheduleControllerTest.setEnabledFalse_should_leaveLegacyFlagUnchanged_When_MigratedThenDisabled`) and confirm it passes.
 - No new class registration needed (adding to existing class, not a new file).
 - Files: `kmp/src/commonTest/kotlin/dev/stapler/stelekit/git/GitSyncScheduleControllerTest.kt`
 
