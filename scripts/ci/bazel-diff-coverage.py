@@ -13,10 +13,12 @@ PlatformLock.withLock inlined into //kmp/modules:persist). Attaching the agent l
 action, and its cache entry, untouched.
 
 --baseline --tier T is the nightly's mode (coverage-run.sh): every test target of the tier, no diff, and
-JaCoCo's own XML (jacoco-T.xml) instead of the repo-path rewrite diff-cover needs.
+JaCoCo's own XML (jacoco-T.xml) instead of the repo-path rewrite diff-cover needs. --fetch-only stops
+after loading and analysis, which downloads every external repository the tier needs, so CI can retry a
+refused download without repeating tests.
 
 Usage: scripts/ci/bazel-diff-coverage.py [--base origin/main] [--threshold 80] [--out DIR]
-                                         [--android] [--baseline] [--tier jvm|android | --gate | --mutation]
+                                         [--android] [--baseline [--fetch-only]] [--tier jvm|android | --gate | --mutation]
 Env:   BAZEL (default `bazel`), BAZEL_FLAGS (extra flags), BAZEL_ANDROID_FLAGS (after --config=android),
        JACOCO_HOME (jar cache)
 """
@@ -203,6 +205,18 @@ def tier_applies(main_changed, android):
     return any(not f.startswith(skip) for f in main_changed)
 
 
+def tier_flags(android):
+    if android:
+        return ["--config=android", *shlex.split(os.environ.get("BAZEL_ANDROID_FLAGS", ""))]
+    return ["--sandbox_add_mount_pair=/tmp/.X11-unix", "--test_env=DISPLAY", "--test_env=XAUTHORITY"]
+
+
+def fetch_repositories(bazel, flags, android):
+    """Analyses everything a baseline tier builds, without running an action. Returns Bazel's exit code."""
+    targets = all_test_targets(bazel, android) + (ANDROID_BUILDS if android else JVM_BUILDS)
+    return run([bazel, "build", "--nobuild", *flags, *tier_flags(android), *targets]).returncode
+
+
 def measure(a, bazel, flags, jac, src_files, android):
     """Returns (JaCoCo XML, bazel test exit code). No selected tests still yields a report, at 0%."""
     targets = all_test_targets(bazel, android) if a.baseline else test_targets(bazel, src_files, android)
@@ -213,8 +227,7 @@ def measure(a, bazel, flags, jac, src_files, android):
     exec_file = os.path.join(exec_dir, f"{tier}.exec")
     if os.path.exists(exec_file):
         os.remove(exec_file)
-    cfg = ["--config=android", *shlex.split(os.environ.get("BAZEL_ANDROID_FLAGS", ""))] if android else [
-        "--sandbox_add_mount_pair=/tmp/.X11-unix", "--test_env=DISPLAY", "--test_env=XAUTHORITY"]
+    cfg = tier_flags(android)
     rc, exec_files = 0, []
     if targets:
         rc = run_tests(bazel, flags, targets, jac["agent"], exec_file, cfg, android)
@@ -433,11 +446,17 @@ def main():
     mode.add_argument("--gate", action="store_true", help="only gate the XML that both --tier runs left in --out")
     mode.add_argument("--mutation", action="store_true", help="only run PIT on the changed classes (report-only)")
     ap.add_argument("--baseline", action="store_true", help="with --tier: run every test, report whole-tree coverage")
+    ap.add_argument("--fetch-only", action="store_true",
+                    help="with --baseline: only download the external repositories the tier needs")
     a = ap.parse_args()
     if a.baseline and not a.tier:
         ap.error("--baseline needs --tier")
+    if a.fetch_only and not a.baseline:
+        ap.error("--fetch-only needs --baseline")
     bazel = os.environ.get("BAZEL", "bazel")
     flags = shlex.split(os.environ.get("BAZEL_FLAGS", ""))
+    if a.fetch_only:
+        return fetch_repositories(bazel, flags, a.tier == "android")
     os.makedirs(a.out, exist_ok=True)
     jacoco_home = os.environ.get("JACOCO_HOME", os.path.expanduser("~/.cache/stelekit/jacoco"))
 
