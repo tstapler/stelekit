@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Lays out `<set>__<label>-<description>__<condition>.png` frames as one labelled sheet per set and condition."""
+"""Lays out `<set>__<label>-<description>__<condition>.png` frames as one labelled image per option.
+
+`--columns 2` puts the options of a set and condition side by side on one sheet instead.
+"""
 import argparse
 import collections
 import pathlib
@@ -33,6 +36,17 @@ for (name, condition), frames in sorted(sheets.items()):
         image = Image.open(path).convert("RGB")
         height = round(image.height * FRAME_WIDTH / image.width)
         images.append((variant, image.resize((FRAME_WIDTH, height), Image.LANCZOS)))
+    if args.columns == 1:
+        for variant, image in images:
+            label, description = variant.split("-", 1)
+            single = Image.new("RGB", (FRAME_WIDTH, BAR + image.height), "black")
+            caption = f"{label}   {description.replace('-', ' ')}"
+            ImageDraw.Draw(single).text((20, 14), caption, fill="white", font=font)
+            single.paste(image, (0, BAR))
+            target = args.out / f"{name}-{condition}-{label}.png"
+            single.save(target, optimize=True)
+            print(target.resolve())
+        continue
     columns = min(args.columns, len(images))
     cell_height = BAR + max(image.height for _, image in images)
     rows = (len(images) + columns - 1) // columns
