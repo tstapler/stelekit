@@ -10,15 +10,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
-import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.test.pressKey
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import org.junit.Rule
@@ -28,8 +24,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 
-/** A link pasted into a block loses its tracking parameters; undo still gives back what the block held. */
-@OptIn(ExperimentalTestApi::class)
+/** A link pasted into a block loses its tracking parameters, unless the setting is off. Undo is in the desktop KeyboardShortcutTest. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [29])
 class BlockEditorPasteTest {
@@ -80,15 +75,6 @@ class BlockEditorPasteTest {
         rule.waitForIdle()
     }
 
-    private fun press(key: Key, ctrl: Boolean = false) {
-        rule.onNodeWithTag("editor").performKeyInput {
-            if (ctrl) keyDown(Key.CtrlLeft)
-            pressKey(key)
-            if (ctrl) keyUp(Key.CtrlLeft)
-        }
-        rule.waitForIdle()
-    }
-
     @Test
     fun pastedLink_isSavedOnce_withoutTrackingParams_andTheCaretFollowsIt() {
         open(TextFieldValue("see  now", TextRange(4)))
@@ -110,22 +96,5 @@ class BlockEditorPasteTest {
 
         assertEquals("see $tracked now", value.text)
         assertEquals(TextRange("see $tracked".length), value.selection)
-    }
-
-    @Test
-    fun undoingADeletion_givesBackTheOldLinkUnchanged() {
-        open(TextFieldValue(tracked, TextRange(tracked.length)))
-
-        press(Key.Backspace)
-        press(Key.Z, ctrl = true)
-
-        assertEquals(tracked, value.text)
-
-        press(Key.A, ctrl = true)
-        press(Key.Backspace)
-        assertEquals("", value.text)
-        press(Key.Z, ctrl = true)
-
-        assertEquals(tracked, value.text)
     }
 }

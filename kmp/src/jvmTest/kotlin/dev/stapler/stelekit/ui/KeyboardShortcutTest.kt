@@ -395,6 +395,41 @@ class KeyboardShortcutTest {
     }
 
     // ------------------------------------------------------------------------------------
+    // Undo and pasted-link cleaning. Desktop only: Robolectric's key map types a "z" for Ctrl+Z.
+    // ------------------------------------------------------------------------------------
+
+    @Test
+    fun `undoing a deletion gives back the old link unchanged`() {
+        val tracked = "https://a.com/x?id=7&utm_source=n"
+        val atEnd = TextFieldValue(tracked, TextRange(tracked.length))
+        var textState by mutableStateOf(atEnd)
+        composeTestRule.setContent { BlockEditorHarness(textState = textState, onTextChanged = { textState = it }) }
+        val editor = composeTestRule.onNodeWithTag("editor")
+        fun press(key: Key, ctrl: Boolean = false) {
+            editor.performKeyInput {
+                if (ctrl) keyDown(Key.CtrlLeft)
+                pressKey(key)
+                if (ctrl) keyUp(Key.CtrlLeft)
+            }
+            composeTestRule.waitForIdle()
+        }
+        editor.performClick()
+        composeTestRule.runOnIdle { textState = atEnd }
+        composeTestRule.waitForIdle()
+
+        press(Key.Backspace)
+        assertEquals(tracked.dropLast(1), textState.text)
+        press(Key.Z, ctrl = true)
+        assertEquals(tracked, textState.text)
+
+        press(Key.A, ctrl = true)
+        press(Key.Backspace)
+        assertEquals("", textState.text)
+        press(Key.Z, ctrl = true)
+        assertEquals(tracked, textState.text)
+    }
+
+    // ------------------------------------------------------------------------------------
     // Tab / Shift+Tab indent-dedent dispatch
     // ------------------------------------------------------------------------------------
 
