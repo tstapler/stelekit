@@ -41,3 +41,20 @@ interface BlockStructureRepository {
     @DirectRepositoryWrite
     suspend fun moveBlockDown(blockUuid: BlockUuid): Either<DomainError, Unit>
 }
+
+/** True when [newParentUuid] is [blockUuid] or one of its descendants; [parentOf] walks up the tree. */
+internal suspend fun wouldCreateCycle(
+    blockUuid: BlockUuid,
+    newParentUuid: BlockUuid?,
+    parentOf: suspend (BlockUuid) -> BlockUuid?,
+): Boolean {
+    val seen = mutableSetOf<BlockUuid>()
+    var current = newParentUuid
+    while (current != null && seen.add(current)) {
+        if (current == blockUuid) return true
+        current = parentOf(current)
+    }
+    return false
+}
+
+internal val MOVE_CYCLE_ERROR = DomainError.ValidationError.ConstraintViolation("A block cannot move under itself")

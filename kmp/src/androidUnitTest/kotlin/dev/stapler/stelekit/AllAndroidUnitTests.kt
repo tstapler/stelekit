@@ -117,6 +117,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.platform.sensor.ExifOrientationFixerTest::class,
     dev.stapler.stelekit.platform.sensor.ImageMemoryGlueTest::class,
     dev.stapler.stelekit.review.DensityGatesReviewRenderTest::class,
+    dev.stapler.stelekit.ui.components.DragRegressionTest::class,
     dev.stapler.stelekit.review.DensityFormatsReviewRenderTest::class,
     dev.stapler.stelekit.review.LongPageReviewRenderTest::class,
     dev.stapler.stelekit.service.AndroidMediaAttachmentServiceTest::class,

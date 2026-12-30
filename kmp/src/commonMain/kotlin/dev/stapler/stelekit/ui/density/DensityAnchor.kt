@@ -78,6 +78,8 @@ class DensityAnchor(
             .filter { it.second >= top - SLOP_PX }
             .sortedBy { it.second }
         pinned = emptyList()
+        // Nothing to hold (e.g. scrolled into one tall last block): rewinding would only jump back.
+        if (visible.isEmpty()) return
         rewindFirstItem()
         capturedAt = composed
         pinned = visible

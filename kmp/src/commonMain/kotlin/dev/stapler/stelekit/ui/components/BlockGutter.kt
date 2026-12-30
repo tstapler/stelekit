@@ -95,6 +95,13 @@ internal fun BlockGutter(
     var isHovered by remember { mutableStateOf(false) }
     val useLongPress = useLongPressForDrag()
     val handle = metrics.handle
+    // pointerInput keeps the lambdas it started with; these always call the latest ones.
+    val currentOnDragStart by rememberUpdatedState(onDragStart)
+    val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+    val currentOnLassoDragStart by rememberUpdatedState(onLassoDragStart)
+    val currentOnLassoDrag by rememberUpdatedState(onLassoDrag)
+    val currentOnLassoDragEnd by rememberUpdatedState(onLassoDragEnd)
 
     // Drag Handle or Checkbox (in selection mode).
     // stelekit#238: entering selection mode is a *side effect* of starting a drag
@@ -153,15 +160,19 @@ internal fun BlockGutter(
                     onDragStart = { startOffset ->
                         isDragging = true
                         isHovered = false
-                        onDragStart(blockUuid, (handleCoords?.localToRoot(startOffset) ?: startOffset).y)
+                        currentOnDragStart(blockUuid, (handleCoords?.localToRoot(startOffset) ?: startOffset).y)
                     },
                     onDrag = { change, _ ->
                         change.consume()
-                        onDrag((handleCoords?.localToRoot(change.position) ?: change.position).y)
+                        currentOnDrag((handleCoords?.localToRoot(change.position) ?: change.position).y)
                     },
                     onDragEnd = {
-                        isDragging = false
-                        onDragEnd()
+                        // The detector also reports a cancel when an idle row's handle is removed
+                        // (selection mode starting); that must not end another row's drag.
+                        if (isDragging) {
+                            isDragging = false
+                            currentOnDragEnd()
+                        }
                     },
                 ),
             contentAlignment = Alignment.Center
@@ -209,6 +220,8 @@ internal fun BlockGutter(
     // above already owns an expanded 48dp touch target for reorder, and growing the bullet's own
     // box would shift row height/layout and risk the Roborazzi screenshot goldens for no gain on
     // desktop, where this gesture is primarily mouse-driven.
+    val bulletEnd = 12.dp
+    val bulletHitX = 6.dp + bulletEnd - MIN_TARGET
     var bulletCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
     if (handle == HandleSpec.Hidden && isInSelectionMode) {
         // As wide as the bullet and its end padding, centred on the first text line: nothing moves.
@@ -223,21 +236,22 @@ internal fun BlockGutter(
     } else Box(
         modifier = Modifier
             .zIndex(1f)
-            .padding(end = 12.dp, top = metrics.textVerticalPadding + 6.dp)
-            .hitBox(width = 6.dp, height = 6.dp, x = (-2).dp, y = (-9).dp)
+            .padding(end = bulletEnd, top = metrics.textVerticalPadding + 6.dp)
+            // The hit box ends where the content starts: it grows leftwards only.
+            .hitBox(width = 6.dp, height = 6.dp, x = bulletHitX, y = (-9).dp)
             .onGloballyPositioned { bulletCoords = it }
             .dragGesture(
                 useLongPress = useLongPress,
-                onDragStart = { _ -> onLassoDragStart(blockUuid) },
+                onDragStart = { _ -> currentOnLassoDragStart(blockUuid) },
                 onDrag = { change, _ ->
                     change.consume()
-                    onLassoDrag((bulletCoords?.localToRoot(change.position) ?: change.position).y)
+                    currentOnLassoDrag((bulletCoords?.localToRoot(change.position) ?: change.position).y)
                 },
-                onDragEnd = onLassoDragEnd,
+                onDragEnd = { currentOnLassoDragEnd() },
             )
             .semantics { contentDescription = "Select blocks" }
             // The dot, drawn where it was before the hit box grew around it.
-            .padding(start = 2.dp, top = 9.dp)
+            .padding(start = -bulletHitX, top = 9.dp)
             .wrapContentSize(Alignment.TopStart)
             .size(6.dp)
             .background(

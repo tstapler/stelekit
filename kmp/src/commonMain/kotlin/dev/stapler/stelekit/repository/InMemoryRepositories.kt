@@ -267,6 +267,7 @@ class InMemoryBlockRepository : BlockRepository {
     ): Either<DomainError, Unit> {
         val current = blocks.value.toMutableMap()
         val block = current[blockUuid.value] ?: return Unit.right()
+        if (wouldCreateCycle(blockUuid, newParentUuid) { current[it.value]?.parentUuid }) return MOVE_CYCLE_ERROR.left()
 
         val newLevel = if (newParentUuid == null) 0 else (current[newParentUuid.value]?.level ?: -1) + 1
         val levelDelta = newLevel - block.level

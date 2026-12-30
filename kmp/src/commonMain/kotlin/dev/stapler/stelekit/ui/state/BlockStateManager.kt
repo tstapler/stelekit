@@ -13,6 +13,7 @@ import dev.stapler.stelekit.model.PageUuid
 import dev.stapler.stelekit.outliner.BlockSorter
 import dev.stapler.stelekit.performance.DebounceManager
 import dev.stapler.stelekit.repository.BlockRepository
+import dev.stapler.stelekit.repository.wouldCreateCycle
 import dev.stapler.stelekit.repository.DirectRepositoryWrite
 import dev.stapler.stelekit.repository.PageRepository
 import dev.stapler.stelekit.ui.screens.FormatAction
@@ -594,6 +595,13 @@ class BlockStateManager(
         val pageUuid = _blocks.value.entries
             .find { (_, blocks) -> blocks.any { it.uuid.value in selected } }
             ?.key ?: return@launch
+
+        // A target inside the moved subtree would detach it from the page: move nothing.
+        val parents = _blocks.value[pageUuid].orEmpty().associate { it.uuid to it.parentUuid }
+        if (selected.any { wouldCreateCycle(BlockUuid(it), newParentUuid) { uuid -> parents[uuid] } }) {
+            clearSelection()
+            return@launch
+        }
 
         val before = takePageSnapshot(pageUuid)
 
@@ -1900,8 +1908,8 @@ class BlockStateManager(
             while (queue.isNotEmpty()) {
                 val current = queue.removeFirst()
                 childrenByParent[current]?.forEach { child ->
-                    descendants.add(child.uuid.value)
-                    queue.add(child.uuid.value)
+                    // The add guard doubles as the visited set, so a cycle terminates.
+                    if (descendants.add(child.uuid.value)) queue.add(child.uuid.value)
                 }
             }
             return descendants

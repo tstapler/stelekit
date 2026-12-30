@@ -103,7 +103,8 @@ class BlockSelectionManager(
         val blockByUuid = allBlocks.associateBy { it.uuid.value }
         return uuids.filter { uuid ->
             var current = blockByUuid[uuid]?.parentUuid?.value
-            while (current != null) {
+            val seen = mutableSetOf(uuid)
+            while (current != null && seen.add(current)) {
                 if (current in uuids) return@filter false
                 current = blockByUuid[current]?.parentUuid?.value
             }

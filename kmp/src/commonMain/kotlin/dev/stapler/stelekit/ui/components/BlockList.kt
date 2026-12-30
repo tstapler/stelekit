@@ -235,8 +235,8 @@ fun BlockList(
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
             childrenByParent[current]?.forEach { child ->
-                descendants.add(child.uuid.value)
-                queue.add(child.uuid.value)
+                // The add guard doubles as the visited set, so a cycle terminates.
+                if (descendants.add(child.uuid.value)) queue.add(child.uuid.value)
             }
         }
         return descendants
@@ -292,18 +292,12 @@ fun BlockList(
         }
     }
 
-    // docs/ux/block-reorder-permutations.md §4.5/§4.7: zone-floor and out-of-bounds margins in
-    // px, and the dragged selection's own subtree (own UUIDs + all descendants) precomputed once
-    // per drag rather than walked on every pointer-move tick.
+    // docs/ux/block-reorder-permutations.md §4.5/§4.7: zone-floor and out-of-bounds margins in px.
     val density = LocalDensity.current
     val metrics = currentBlockMetrics()
     val minChildZonePx = with(density) { metrics.childDropZoneFloor.toPx() }
     val anchor = LocalDensityAnchor.current
     val outOfBoundsMarginPx = with(density) { 2000.dp.toPx() }
-    val blockedTargetUuids = remember(dragState?.draggedUuids) {
-        val uuids = dragState?.draggedUuids ?: emptySet()
-        uuids + uuids.flatMap { getDescendantUuids(it) }
-    }
 
     // Cross-block drag text selection (desktop pointer, feature-flagged). The state lives and dies
     // with this composable; block text registers its layout via LocalCrossBlockSelectionState.
@@ -326,7 +320,8 @@ fun BlockList(
             pointerY = state.pointerOffsetY,
             blockBounds = blockBounds,
             draggedUuids = state.draggedUuids,
-            blockedTargetUuids = blockedTargetUuids,
+            // From [state], not composition: the gesture may run before the drag has recomposed.
+            blockedTargetUuids = state.draggedUuids + state.draggedUuids.flatMap { getDescendantUuids(it) },
             minChildZonePx = minChildZonePx,
             outOfBoundsMarginPx = outOfBoundsMarginPx,
         )
@@ -399,23 +394,27 @@ fun BlockList(
                             if (!dragSelectState.hitsText(startRoot)) return@awaitEachGesture
                             val anchor = dragSelectState.positionAt(startRoot) ?: return@awaitEachGesture
                             var dragging = false
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                    dragging = true
-                                    isTextDragging = true
-                                }
-                                if (dragging) {
-                                    val focus = dragSelectState.positionAt(box.localToRoot(change.position))
-                                    if (focus != null && (focus.blockUuid != anchor.blockUuid || focus.offset != anchor.offset)) {
-                                        dragSelectState.selection = CrossBlockSelection(anchor, focus)
+                            // finally: a cancelled pointerInput must not leave the density hold taken.
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        dragging = true
+                                        isTextDragging = true
                                     }
-                                    change.consume()
+                                    if (dragging) {
+                                        val focus = dragSelectState.positionAt(box.localToRoot(change.position))
+                                        if (focus != null && (focus.blockUuid != anchor.blockUuid || focus.offset != anchor.offset)) {
+                                            dragSelectState.selection = CrossBlockSelection(anchor, focus)
+                                        }
+                                        change.consume()
+                                    }
                                 }
+                            } finally {
+                                isTextDragging = false
                             }
-                            isTextDragging = false
                             if (dragging && dragSelectState.selection != null) dragSelectFocus.requestFocus()
                         }
                     },
