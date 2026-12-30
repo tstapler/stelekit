@@ -616,7 +616,7 @@ Reading Compose code is not seeing it. For any change under `ui/` (the sketch ed
 The owner approves from a phone, without running the app. When a change needs that approval (new layout, competing variants, visible restyle):
 
 1. Copy `kmp/src/androidUnitTest/kotlin/dev/stapler/stelekit/review/LongPageReviewRenderTest.kt`, mount the screen, and capture `<set>__<label>-<description>__<condition>.png` per variant (`A-current`, `B-compact`; for before/after use `A-before`, `B-after`; condition `light`/`dark` when colour matters). Register it in `AllAndroidUnitTests`.
-2. `export ANDROID_HOME=$HOME/Android/Sdk; scripts/ui-review.sh <TestClass> [--columns 1]` prints the sheet paths (needs Pillow).
+2. `export ANDROID_HOME=$HOME/Android/Sdk; scripts/ui-review.sh <TestClass> [--columns 2]` prints the sheet paths (needs Pillow). One column is the default because two are hard to read on a phone.
 3. Open every sheet yourself, then send them in the session (`SendUserFile` when available) and ask for a choice by label. Say what stills cannot show: touch targets, gestures, IME, motion.
 4. Record the answer and date where the decision lives (the feature's `project_plans/` doc, else the PR body).
 

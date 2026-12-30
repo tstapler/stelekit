@@ -14,7 +14,7 @@ BAR = 88
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("frames", type=pathlib.Path)
 parser.add_argument("out", type=pathlib.Path)
-parser.add_argument("--columns", type=int, choices=(1, 2), default=2)
+parser.add_argument("--columns", type=int, choices=(1, 2), default=1)
 args = parser.parse_args()
 
 sheets = collections.defaultdict(list)

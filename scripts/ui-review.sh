@@ -10,7 +10,7 @@ usage() { echo "usage: $0 <AndroidUnitTestClass> [--columns 1|2]" >&2; exit 2; }
 [ $# -ge 1 ] || usage
 class=$1
 shift
-columns=2
+columns=1
 if [ $# -gt 0 ]; then
   [ $# -eq 2 ] && [ "$1" = --columns ] && [[ $2 == [12] ]] || usage
   columns=$2
