@@ -1,3 +1,4 @@
 - 0.1.1a, 0.1.1b (row heights, long-note split, baseline captures): done, ccbf52ca8
 - 0.2.1a (failing drag test): done, c16688885
 - 0.2.1b (root-coordinate drag, key(uuid)): done, b2957fbbc
+- 0.2.2a (checkbox in the handle slot): done, 08f8516bb
