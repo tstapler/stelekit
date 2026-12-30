@@ -133,13 +133,30 @@ class BlockListDragGeometryTest {
         assertEquals(listOf<Pair<String?, String?>>(null to block("b7").uuid.value), moves)
     }
 
-    @Test
-    fun drag_should_DragTheBlockUnderTheFinger_When_OrderChanged() {
-        mount()
+    /** Moves b9 to second place after the rows have been composed once. */
+    private fun moveB9ToSecond() {
         val reordered = blocks.toMutableList()
         reordered.add(1, reordered.removeAt(8))
         blocks = reordered.mapIndexed { i, b -> b.copy(position = "a${i.toString().padStart(4, '0')}") }
         rule.waitForIdle()
+    }
+
+    @Test
+    fun drop_should_UseTheCurrentOrder_When_DroppedAboveARowAfterReorder() {
+        mount()
+        moveB9ToSecond()
+
+        startDrag(5)
+        moveTo(rowOf("b2").let { (top, height) -> top + height * 0.125f })
+        release()
+
+        assertEquals(listOf<Pair<String?, String?>>(null to block("b9").uuid.value), moves)
+    }
+
+    @Test
+    fun drag_should_DragTheBlockUnderTheFinger_When_OrderChanged() {
+        mount()
+        moveB9ToSecond()
 
         startDrag(1)
         moveTo(lowerQuarterOf("b7"))

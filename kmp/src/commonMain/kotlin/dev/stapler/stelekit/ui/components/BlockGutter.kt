@@ -64,8 +64,8 @@ internal fun BlockGutter(
     isInSelectionMode: Boolean = false,
     onToggleSelect: () -> Unit = {},
     blockUuid: String = "",
-    onDragStart: (uuid: String, startY: Float) -> Unit = { _, _ -> },
-    onDrag: (deltaY: Float) -> Unit = {},
+    onDragStart: (uuid: String, rootY: Float) -> Unit = { _, _ -> },
+    onDrag: (rootY: Float) -> Unit = {},
     onDragEnd: () -> Unit = {},
     onLassoDragStart: (uuid: String) -> Unit = {},
     onLassoDrag: (rootY: Float) -> Unit = {},
@@ -96,6 +96,7 @@ internal fun BlockGutter(
         // region is genuinely 48dp rather than a cosmetic-only padding increase around a
         // small hit area. The contentDescription lives here too so semantics bounds queries
         // (e.g. onNodeWithContentDescription("Drag to move")) measure the real hit area.
+        var handleCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
         Box(
             modifier = Modifier
                 // padding is applied OUTSIDE the fixed-size touch target (as external gutter
@@ -105,6 +106,7 @@ internal fun BlockGutter(
                 .padding(end = 4.dp)
                 .size(48.dp)
                 .semantics { contentDescription = "Drag to move" }
+                .onGloballyPositioned { handleCoords = it }
                 .pointerInput(Unit) {
                     awaitPointerEventScope {
                         while (true) {
@@ -122,11 +124,11 @@ internal fun BlockGutter(
                     onDragStart = { startOffset ->
                         isDragging = true
                         isHovered = false
-                        onDragStart(blockUuid, startOffset.y)
+                        onDragStart(blockUuid, (handleCoords?.localToRoot(startOffset) ?: startOffset).y)
                     },
-                    onDrag = { change, dragAmount ->
+                    onDrag = { change, _ ->
                         change.consume()
-                        onDrag(dragAmount.y)
+                        onDrag((handleCoords?.localToRoot(change.position) ?: change.position).y)
                     },
                     onDragEnd = {
                         isDragging = false

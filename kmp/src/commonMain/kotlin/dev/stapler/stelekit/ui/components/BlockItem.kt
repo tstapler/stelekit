@@ -82,8 +82,8 @@ internal fun BlockItem(
     /** Called when the user requests to navigate all suggestions on screen (via context menu). */
     onNavigateAllSuggestions: (() -> Unit)? = null,
     onSelectionChange: ((IntRange?) -> Unit)? = null,
-    onDragStart: (uuid: String, startY: Float) -> Unit = { _, _ -> },
-    onDrag: (deltaY: Float) -> Unit = {},
+    onDragStart: (uuid: String, rootY: Float) -> Unit = { _, _ -> },
+    onDrag: (rootY: Float) -> Unit = {},
     onDragEnd: () -> Unit = {},
     onLassoDragStart: (uuid: String) -> Unit = {},
     onLassoDrag: (rootY: Float) -> Unit = {},

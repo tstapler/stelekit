@@ -20,6 +20,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -410,8 +411,10 @@ fun BlockList(
         // coordinates and resolve each block's position relative to it via localPositionOf,
         // which is robust to any intermediate wrapper nodes.
         var columnCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        // Gestures report root coordinates; blockBounds and the ghost are relative to the Column.
+        fun toListY(rootY: Float): Float = rootY - (columnCoords?.positionInRoot()?.y ?: 0f)
         Column(modifier = Modifier.onGloballyPositioned { columnCoords = it }) {
-        blocks.forEach { block ->
+        blocks.forEach { block -> key(block.uuid.value) {
             // Only show if not hidden by a collapsed ancestor
             if (block.uuid.value !in hiddenBlocks) {
                 val hasChildren = block.uuid.value in blocksWithChildren
@@ -475,21 +478,19 @@ fun BlockList(
                         }
                     } else null,
                     onOpenAnnotationEditor = onOpenAnnotationEditor,
-                    onDragStart = { uuid, startY ->
+                    onDragStart = { uuid, rootY ->
                         val toHighlight = if (uuid in selectedBlockUuids) selectedBlockUuids else setOf(uuid)
                         if (uuid !in selectedBlockUuids) {
                             onAutoSelectForDrag(uuid)
                         }
                         dragState = BlockDragState(
                             draggedUuids = toHighlight,
-                            pointerOffsetY = startY,
+                            pointerOffsetY = toListY(rootY),
                             isDragging = true
                         )
                     },
-                    onDrag = { deltaY ->
-                        val newState = dragState?.copy(
-                            pointerOffsetY = (dragState?.pointerOffsetY ?: 0f) + deltaY
-                        )
+                    onDrag = { rootY ->
+                        val newState = dragState?.copy(pointerOffsetY = toListY(rootY))
                         dragState = newState
                         if (newState != null) {
                             refreshDropTarget(newState)
@@ -579,7 +580,7 @@ fun BlockList(
                 } // end CompositionLocalProvider
                 } // end Box (cut block alpha wrapper)
             }
-        }
+        } } // end key, forEach
         } // end Column
 
         // Ghost overlay shown during drag
