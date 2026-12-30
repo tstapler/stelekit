@@ -193,6 +193,9 @@ internal fun BlockGutter(
         }
     }
 
+    // The bullet's hit box grows leftwards, so the caret's does too. A 24dp handle has no room to give.
+    val caretHitX = if (handle is HandleSpec.Shown && handle.width < 32.dp) (-4).dp else (-8).dp
+
     // Collapse/expand indicator (caret)
     if (hasChildren) {
         Icon(
@@ -200,10 +203,12 @@ internal fun BlockGutter(
             contentDescription = if (isCollapsed) "Expand" else "Collapse",
             modifier = Modifier
                 .zIndex(1f)
-                .hitBox(width = 18.dp, height = 18.dp, x = (-4).dp, y = 0.dp)
+                .hitBox(width = 18.dp, height = 18.dp, x = caretHitX, y = 0.dp)
                 .clickable { onToggleCollapse() }
-                .padding(start = 4.dp)
-                .wrapContentSize(Alignment.TopStart)
+                // The glyph stays where it was before the box moved.
+                .padding(start = -caretHitX)
+                // Unbounded: the icon keeps its size where the padding leaves less than that.
+                .wrapContentSize(Alignment.TopStart, unbounded = true)
                 .size(18.dp)
                 .padding(end = 4.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant

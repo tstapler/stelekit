@@ -221,6 +221,25 @@ class DragRegressionTest {
     }
 
     @Test
+    fun chevron_should_Keep20dpClearOfBullet_When_Nested() {
+        // Level 1: at level 0 with no handle the list's left edge clips the chevron box.
+        val mid = fixtureBlock(2, "mid", level = 1, parent = alpha)
+        mount(listOf(alpha, mid, fixtureBlock(3, "kid", level = 2, parent = mid)))
+        for (format in PageDensityFormat.entries) {
+            controller.requestFormat(format, DensityTrigger.SETTINGS)
+            rule.waitForIdle()
+            fun box(description: String) = rule.onAllNodesWithContentDescription(description, useUnmergedTree = true)[1]
+                .fetchSemanticsNode().boundsInRoot
+            val chevron = box("Collapse")
+            val bullet = box("Select blocks")
+            assertTrue(chevron.width >= 24 * 3f - 1f, "$format: ${chevron.width}")
+            // The bullet is drawn on top; the chevron had 20dp to itself before the bullet box moved.
+            assertTrue(bullet.left - chevron.left >= 20 * 3f - 1f, "$format: $chevron under $bullet")
+        }
+        fixture.scope.cancel()
+    }
+
+    @Test
     fun densityHold_should_Release_When_TextDragPointerInputCancelled() {
         dragSelect = true
         mount(listOf(alpha, bravo))
