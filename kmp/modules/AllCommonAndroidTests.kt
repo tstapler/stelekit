@@ -548,6 +548,8 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.components.sheet.SheetStateTest::class,
     dev.stapler.stelekit.ui.components.sheet.TableCommitterTest::class,
     dev.stapler.stelekit.ui.components.sheet.TableSheetSessionTest::class,
+    dev.stapler.stelekit.ui.density.DensityContrastTest::class,
+    dev.stapler.stelekit.ui.density.DensityPreferencesTest::class,
     dev.stapler.stelekit.ui.density.ResolveMetricsTest::class,
     dev.stapler.stelekit.ui.library.LibraryFilterRulesPropertyTest::class,
     dev.stapler.stelekit.ui.library.LibraryFilterRulesTest::class,

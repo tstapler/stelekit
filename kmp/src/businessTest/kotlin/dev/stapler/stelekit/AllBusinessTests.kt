@@ -141,6 +141,8 @@ import dev.stapler.stelekit.git.testsupport.StubGitRepositoryFailureSequenceTest
 import dev.stapler.stelekit.ui.components.TableColumnLayoutTest
 import dev.stapler.stelekit.ui.components.TableModelTest
 import dev.stapler.stelekit.ui.components.TablePreferencesTest
+import dev.stapler.stelekit.ui.density.DensityContrastTest
+import dev.stapler.stelekit.ui.density.DensityPreferencesTest
 import dev.stapler.stelekit.ui.density.ResolveMetricsTest
 import dev.stapler.stelekit.audit.ModuleManifestGuardTest
 import dev.stapler.stelekit.audit.TestHygieneAuditTest
@@ -259,6 +261,8 @@ import org.junit.runners.Suite
     TableModelTest::class,
     TableColumnLayoutTest::class,
     TablePreferencesTest::class,
+    DensityContrastTest::class,
+    DensityPreferencesTest::class,
     ResolveMetricsTest::class,
     GitSyncServiceLfsGuardTest::class,
     GitSyncServicePeriodicTest::class,

@@ -8,6 +8,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import dev.stapler.stelekit.model.PageUuid
@@ -18,6 +19,7 @@ import dev.stapler.stelekit.ui.components.fixturePage
 import dev.stapler.stelekit.ui.density.DensityContext
 import dev.stapler.stelekit.ui.density.LocalDensityContext
 import dev.stapler.stelekit.ui.density.PageDensityFormat
+import dev.stapler.stelekit.ui.density.PointerClass
 import dev.stapler.stelekit.ui.theme.StelekitTheme
 import dev.stapler.stelekit.ui.theme.StelekitThemeMode
 import kotlinx.coroutines.cancel
@@ -76,7 +78,42 @@ class PageDensityCountTest {
         assertTrue(comfortable - compact > ROW_SHRINK_PX, "comfortable=$comfortable compact=$compact")
     }
 
+    private fun visibleBlocksPerFormat(contexts: List<DensityContext>, viewportHeight: Int): List<Int> {
+        val page = fixturePage()
+        val fixture = ScreenFixture(listOf(page), (1..100).map { fixtureBlock(it, "line $it") })
+        var active by mutableStateOf(contexts.first())
+        rule.setContent { CompositionLocalProvider(LocalDensityContext provides active) { fixture.Page(page) } }
+        val counts = contexts.map { context ->
+            active = context
+            rule.waitForIdle()
+            rule.onAllNodes(hasText("line ", substring = true), useUnmergedTree = true).fetchSemanticsNodes()
+                .count { (it.positionInRoot.y + it.size.height) / DENSITY <= viewportHeight }
+        }
+        fixture.scope.cancel()
+        println("VISIBLE ${contexts.map { it.format }} $counts")
+        return counts
+    }
+
+    private fun assertAtLeastHalfAgain(counts: List<Int>) {
+        counts.drop(1).forEach { assertTrue(it >= counts.first() * 1.5f, "$counts") }
+    }
+
+    @Test
+    fun pageView_should_ShowAtLeast1_5xBlocks_When_DensestFormatOnPhone() {
+        val contexts = listOf(PageDensityFormat.COMFORTABLE, PageDensityFormat.COMPACT, PageDensityFormat.HIDDEN_HANDLE)
+            .map { DensityContext(format = it) }
+        assertAtLeastHalfAgain(visibleBlocksPerFormat(contexts, 780))
+    }
+
+    @Test
+    @Config(sdk = [29], qualifiers = "w1280dp-h800dp-xxhdpi")
+    fun pageView_should_ShowAtLeast1_5xBlocks_When_EachFormatOnDesktop() {
+        val contexts = PageDensityFormat.entries.map { DensityContext(format = it, pointerClass = PointerClass.FINE) }
+        assertAtLeastHalfAgain(visibleBlocksPerFormat(contexts, 800))
+    }
+
     private companion object {
+        const val DENSITY = 3f
         const val ROW_SHRINK_PX = 20f * 3f
     }
 }
