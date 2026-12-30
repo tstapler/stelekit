@@ -83,11 +83,14 @@ internal fun BlockGutter(
     // silently cancelling the drag before onDragEnd ever fires. Keep rendering the drag handle
     // for the duration of an active drag regardless of isInSelectionMode.
     if (isInSelectionMode && !isDragging) {
-        Checkbox(
-            checked = isSelected,
-            onCheckedChange = { onToggleSelect() },
-            modifier = Modifier.size(18.dp)
-        )
+        // Same footprint as the drag handle, so rows do not resize or shift when selection starts.
+        Box(modifier = Modifier.padding(end = 4.dp).size(48.dp), contentAlignment = Alignment.Center) {
+            Checkbox(
+                checked = isSelected,
+                onCheckedChange = { onToggleSelect() },
+                modifier = Modifier.size(18.dp)
+            )
+        }
     } else {
         // The draggable/clickable hit area must independently meet the app's 48dp minimum
         // touch target (ux.md criterion 19) — the same "small glyph, large hit box" pattern

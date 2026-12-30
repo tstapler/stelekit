@@ -86,12 +86,18 @@ class BlockListDragGeometryTest {
 
     private fun rowOf(name: String) = row(blocks.indexOf(block(name)))
 
-    /** Long-presses the handle of the [index]th row and moves past touch slop, so the drag is live. */
-    private fun startDrag(index: Int) {
+    /** Long-presses the handle of the [index]th row, which starts the drag and selects the block. */
+    private fun longPressHandle(index: Int) {
         val handle = rule.onAllNodesWithContentDescription("Drag to move", useUnmergedTree = true)
             .fetchSemanticsNodes()[index].boundsInRoot.center
         rule.onRoot().performTouchInput { down(handle) }
         rule.mainClock.advanceTimeBy(LONG_PRESS_MS)
+        rule.waitForIdle()
+    }
+
+    /** [longPressHandle], then past touch slop so a drop target is showing. */
+    private fun startDrag(index: Int) {
+        longPressHandle(index)
         rule.onRoot().performTouchInput { moveBy(Offset(0f, 30f * DENSITY)) }
         rule.waitForIdle()
     }
@@ -181,6 +187,32 @@ class BlockListDragGeometryTest {
             "ghost centre ${ghost.center.y} is more than a row (${height}px) from the pointer $pointer",
         )
         release()
+    }
+
+    /** Row tops and text left edges in dp. */
+    private fun layout(): List<Pair<Float, Float>> = blocks.mapIndexed { index, b ->
+        val text = rule.onNodeWithText(b.content, useUnmergedTree = true).fetchSemanticsNode()
+        row(index).first / DENSITY to text.positionInRoot.x / DENSITY
+    }
+
+    private fun assertSameLayout(expected: List<Pair<Float, Float>>, stage: String) {
+        val actual = layout()
+        val moved = expected.zip(actual).filter { (e, a) -> abs(e.first - a.first) > 1f || abs(e.second - a.second) > 1f }
+        assertTrue(moved.isEmpty(), "$stage: (row top, text left) before and after: $moved")
+    }
+
+    @Test
+    fun selection_should_NotResizeOrShiftRows_When_DragEntersSelectionMode() {
+        blocks = (1..5).map { fixtureBlock(it, "b$it") }
+        mount()
+        val resting = layout()
+
+        // No movement yet: the drop indicator, which takes 2dp of its own, is not part of this.
+        longPressHandle(2)
+        assertEquals(listOf(block("b3").uuid.value), autoSelected)
+        assertSameLayout(resting, "when selection starts")
+        release()
+        assertSameLayout(resting, "in selection mode after release")
     }
 
     private companion object {

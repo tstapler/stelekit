@@ -296,9 +296,8 @@ class BlockRowHeightTest {
         )
         const val EXPECTED_ONE_LINE = 52
         val EXPECTED_IDLE_COLUMN = 92 to 268
-        /** Today's rows shrink when selection starts (gate G13). */
-        const val EXPECTED_SELECTION_PITCH = 32
-        val EXPECTED_SELECTION_COLUMN = 58 to 302
+        const val EXPECTED_SELECTION_PITCH = 52
+        val EXPECTED_SELECTION_COLUMN = 92 to 268
         const val EXPECTED_PHONE_LINES = 21
         const val EXPECTED_DESKTOP_LINES = 15
         val EXPECTED_TOOLBAR_PHONE = 56 to 104
