@@ -2,3 +2,5 @@
 - 0.2.1a (failing drag test): done, c16688885
 - 0.2.1b (root-coordinate drag, key(uuid)): done, b2957fbbc
 - 0.2.2a (checkbox in the handle slot): done, 08f8516bb
+- 0.3.1a (anchoring spike): done, 5decee61f
+- 0.2.2a follow-up (desktop selection goldens): done, ff6457427
