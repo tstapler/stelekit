@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.BlockMetrics
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -398,6 +399,12 @@ internal fun BlockItem(
                     onFocusUp = onFocusUp,
                     onFocusDown = onFocusDown,
                     modifier = Modifier.weight(1f),
+                    textStyle = if (block.blockType is BlockType.Heading) {
+                        headingTextStyle(headingLevelFromContent(block.content))
+                    } else {
+                        MaterialTheme.typography.bodyMedium
+                    },
+                    contentPadding = editorPadding(block.blockType, metrics),
                 )
             } else {
                 // View mode — dispatch on block type
@@ -705,6 +712,19 @@ private fun Modifier.dropIndicator(color: Color, indent: Dp, atTop: Boolean, atB
         if (atTop) drawRect(color, topLeft = Offset(left, 0f), size = line)
         if (atBottom) drawRect(color, topLeft = Offset(left, size.height - thickness), size = line)
     }
+
+/** Where the viewer of each block type puts its text; the raw-text editor starts in the same place. */
+private fun editorPadding(type: BlockType, metrics: BlockMetrics): PaddingValues = when (type) {
+    is BlockType.Heading -> PaddingValues(top = metrics.headingTopPadding, bottom = metrics.headingBottomPadding)
+    // Accent bar and gap on the left; the quote's padding plus its text's.
+    BlockType.Blockquote -> PaddingValues(
+        start = 11.dp,
+        top = metrics.quoteVerticalPadding + metrics.textVerticalPadding,
+        bottom = metrics.quoteVerticalPadding + metrics.textVerticalPadding,
+    )
+    is BlockType.CodeFence -> PaddingValues(horizontal = 12.dp, vertical = metrics.cardVerticalPadding)
+    else -> PaddingValues(vertical = metrics.textVerticalPadding)
+}
 
 /** Counts leading `#` characters in [content] to determine heading level (1–6). */
 private fun headingLevelFromContent(content: String): Int {
