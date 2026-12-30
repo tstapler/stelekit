@@ -1,6 +1,9 @@
 package dev.stapler.stelekit.ui.screens
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
 import dev.stapler.stelekit.ui.density.currentBlockMetrics
+import dev.stapler.stelekit.ui.density.rememberDensityAnchor
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -142,6 +145,8 @@ fun JournalsView(
             .imePadding()
     ) {
         val metrics = currentBlockMetrics()
+        val densityAnchor = rememberDensityAnchor(listState)
+        CompositionLocalProvider(LocalDensityAnchor provides densityAnchor) {
         LazyColumn(
             state = listState,
             // GAP-010: suspend scroll for the duration of any active block drag (see
@@ -149,6 +154,7 @@ fun JournalsView(
             userScrollEnabled = !isAnyBlockDragging.value,
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { densityAnchor?.viewport = it }
                 .padding(horizontal = metrics.pageHorizontalPadding)
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = {
@@ -294,6 +300,7 @@ fun JournalsView(
                 }
             }
         }
+        } // CompositionLocalProvider(LocalDensityAnchor)
 
         // Suggestion navigator panel — shown above toolbar when active
         if (navigatorSuggestions.isNotEmpty()) {

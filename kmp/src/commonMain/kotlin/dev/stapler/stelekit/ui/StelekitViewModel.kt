@@ -53,6 +53,7 @@ import dev.stapler.stelekit.ui.nav.LegacyScreenAlias
 import dev.stapler.stelekit.ui.nav.NavCommands
 import dev.stapler.stelekit.ui.theme.StelekitThemeMode
 import dev.stapler.stelekit.editor.commands.CommandContext
+import dev.stapler.stelekit.ui.density.label
 import dev.stapler.stelekit.editor.commands.EditorCommand
 import dev.stapler.stelekit.editor.commands.CommandResult
 import dev.stapler.stelekit.domain.AhoCorasickMatcher
@@ -2190,6 +2191,10 @@ class StelekitViewModel(
     val tablePreferences: dev.stapler.stelekit.ui.components.TablePreferences =
         dev.stapler.stelekit.ui.components.TablePreferences(platformSettings)
 
+    /** Page density: the persisted choice and the one path that changes it. */
+    val densityController: dev.stapler.stelekit.ui.density.DensityController =
+        dev.stapler.stelekit.ui.density.DensityController(platformSettings, notify = ::sendSnackbar)
+
     fun setLeftHanded(value: Boolean) {
         platformSettings.putBoolean("isLeftHanded", value)
         _uiState.update { it.copy(isLeftHanded = value) }
@@ -2337,6 +2342,17 @@ class StelekitViewModel(
                         id = "export.page.json",
                         label = "Export page as JSON",
                         action = { exportPage("json") }
+                    )
+                }
+
+                dev.stapler.stelekit.ui.density.PageDensityFormat.entries.forEach { format ->
+                    legacyCommands += Command(
+                        id = "density.${format.name.lowercase()}",
+                        label = "Page density: ${format.label}",
+                        shortcut = null,
+                        action = {
+                            densityController.requestFormat(format, dev.stapler.stelekit.ui.density.DensityTrigger.COMMAND_PALETTE)
+                        }
                     )
                 }
 

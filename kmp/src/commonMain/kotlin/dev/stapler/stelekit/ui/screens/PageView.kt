@@ -1,6 +1,10 @@
 package dev.stapler.stelekit.ui.screens
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
 import dev.stapler.stelekit.ui.density.currentBlockMetrics
+import dev.stapler.stelekit.ui.density.rememberDensityAnchor
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
@@ -283,11 +287,16 @@ fun PageView(
         }
     }) {
         val metrics = currentBlockMetrics()
+        val listState = rememberLazyListState()
+        val densityAnchor = rememberDensityAnchor(listState)
+        CompositionLocalProvider(LocalDensityAnchor provides densityAnchor) {
         LazyColumn(
+            state = listState,
             // GAP-010: suspend scroll for the duration of any active block drag.
             userScrollEnabled = !isBlockDragging,
             modifier = Modifier
                 .fillMaxSize()
+                .onGloballyPositioned { densityAnchor?.viewport = it }
                 .padding(horizontal = metrics.pageHorizontalPadding)
                 .let { m -> if (capabilities.onFileDrop != null) m.pageDropTarget(capabilities.onFileDrop) else m }
                 .pointerInput(Unit) {
@@ -563,6 +572,7 @@ fun PageView(
                 )
             }
         }
+        } // CompositionLocalProvider(LocalDensityAnchor)
 
         // Suggestion navigator panel — shown above toolbar when active
         if (navigatorSuggestions.isNotEmpty()) {

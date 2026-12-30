@@ -24,6 +24,7 @@ import dev.stapler.stelekit.platform.Settings
 import dev.stapler.stelekit.ui.components.MULTI_BLOCK_DRAG_SELECT_KEY
 import dev.stapler.stelekit.ui.components.setMultiBlockDragSelect
 import dev.stapler.stelekit.ui.isMobile
+import dev.stapler.stelekit.ui.density.DensityController
 import dev.stapler.stelekit.platform.annotatorAutoReturnToSelect
 import dev.stapler.stelekit.platform.annotatorStickyTools
 import dev.stapler.stelekit.ui.components.TableDensity
@@ -42,7 +43,11 @@ const val TABLE_SHEET_LABEL = "Spreadsheet view$TABLE_NOT_ACTIVE_SUFFIX"
 const val TABLE_SHEET_HELPER = "Raw markdown editing is always available"
 
 @Composable
-fun EditorSettings(annotatorSettings: Settings? = null, tablePreferences: TablePreferences? = null) {
+fun EditorSettings(
+    annotatorSettings: Settings? = null,
+    tablePreferences: TablePreferences? = null,
+    densityController: DensityController? = null,
+) {
     SettingsSection("Editor Behavior") {
         SettingsToggleRow("Logical Outdenting", true) {}
         SettingsToggleRow("Wide Mode", false) {}
@@ -62,6 +67,9 @@ fun EditorSettings(annotatorSettings: Settings? = null, tablePreferences: TableP
         SettingsSection("Image annotator") {
             AnnotatorAutoReturnRow(annotatorSettings)
         }
+    }
+    if (densityController != null) {
+        SettingsSection("Page density") { DensitySettingsSection(densityController) }
     }
     if (tablePreferences != null) {
         SettingsSection("Tables") { TableSettingsRows(tablePreferences) }

@@ -18,6 +18,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.stapler.stelekit.platform.Settings
 import dev.stapler.stelekit.platform.isDynamicColorSupported
@@ -29,6 +31,8 @@ import dev.stapler.stelekit.ui.Screen
 import dev.stapler.stelekit.ui.i18n.Language
 import dev.stapler.stelekit.ui.i18n.t
 import dev.stapler.stelekit.ui.components.settings.themeModeLabel
+import dev.stapler.stelekit.ui.density.PageDensityFormat
+import dev.stapler.stelekit.ui.density.label
 import dev.stapler.stelekit.ui.theme.StelekitThemeMode
 
 @Composable
@@ -46,6 +50,9 @@ fun TopBar(
     onGoForward: () -> Unit = {},
     onMenuToggle: () -> Unit = {},
     onShareClick: (() -> Unit)? = null,
+    /** Null hides the page-density quick switch. */
+    densityFormat: PageDensityFormat? = null,
+    onDensityChange: (PageDensityFormat) -> Unit = {},
     onShowDebugMenu: (() -> Unit)? = null,
 ) {
     val isMobile = LocalWindowSizeClass.current.isMobile
@@ -194,6 +201,10 @@ fun TopBar(
                                 }
                             )
                         }
+                    DensityMenuItems(densityFormat) {
+                        onDensityChange(it)
+                        overflowMenuExpanded = false
+                    }
                     HorizontalDivider()
                     Text(
                         "Developer",
@@ -376,6 +387,10 @@ fun TopBar(
                                 }
                             )
                         }
+                    DensityMenuItems(densityFormat) {
+                        onDensityChange(it)
+                        viewMenuExpanded = false
+                    }
                 }
             }
 
@@ -437,5 +452,27 @@ fun TopBar(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+}
+
+@Composable
+private fun DensityMenuItems(current: PageDensityFormat?, onPick: (PageDensityFormat) -> Unit) {
+    if (current == null) return
+    HorizontalDivider()
+    Text(
+        "Page density",
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.primary,
+    )
+    PageDensityFormat.entries.forEach { format ->
+        DropdownMenuItem(
+            text = { Text(format.label) },
+            modifier = Modifier.semantics { selected = format == current },
+            leadingIcon = {
+                if (format == current) Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+            },
+            onClick = { onPick(format) },
+        )
     }
 }

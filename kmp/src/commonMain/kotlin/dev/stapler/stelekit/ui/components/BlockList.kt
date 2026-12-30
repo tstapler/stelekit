@@ -1,5 +1,7 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
+import dev.stapler.stelekit.ui.density.LocalDensityController
 import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -268,6 +270,15 @@ fun BlockList(
     val isDragging = dragState?.isDragging == true || isLassoDragging
     LaunchedEffect(isDragging) { currentOnDragStateChange(isDragging) }
 
+    // A density change asked for mid-gesture waits until the pointer is up.
+    var isTextDragging by remember { mutableStateOf(false) }
+    val densityController = LocalDensityController.current
+    val gesture = remember { Any() }
+    LaunchedEffect(densityController, isDragging || isTextDragging) {
+        if (isDragging || isTextDragging) densityController?.hold(gesture) else densityController?.release(gesture)
+    }
+    DisposableEffect(densityController) { onDispose { densityController?.release(gesture) } }
+
     // Clean up drag state when this composable leaves the composition (e.g. page navigation)
     DisposableEffect(Unit) {
         onDispose {
@@ -287,6 +298,7 @@ fun BlockList(
     val density = LocalDensity.current
     val metrics = currentBlockMetrics()
     val minChildZonePx = with(density) { metrics.childDropZoneFloor.toPx() }
+    val anchor = LocalDensityAnchor.current
     val outOfBoundsMarginPx = with(density) { 2000.dp.toPx() }
     val blockedTargetUuids = remember(dragState?.draggedUuids) {
         val uuids = dragState?.draggedUuids ?: emptySet()
@@ -393,6 +405,7 @@ fun BlockList(
                                 if (!change.pressed) break
                                 if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
                                     dragging = true
+                                    isTextDragging = true
                                 }
                                 if (dragging) {
                                     val focus = dragSelectState.positionAt(box.localToRoot(change.position))
@@ -402,6 +415,7 @@ fun BlockList(
                                     change.consume()
                                 }
                             }
+                            isTextDragging = false
                             if (dragging && dragSelectState.selection != null) dragSelectFocus.requestFocus()
                         }
                     },
@@ -425,7 +439,12 @@ fun BlockList(
 
                 val isDropTarget = dragState != null && dropTargetUuid == block.uuid.value
                 val isCutBlock = cutBlockUuids.isNotEmpty() && block.uuid.value in cutBlockUuids
-                DisposableEffect(Unit) { onDispose { blockBounds.remove(block.uuid.value) } }
+                DisposableEffect(anchor) {
+                    onDispose {
+                        blockBounds.remove(block.uuid.value)
+                        anchor?.removeRow(block.uuid.value)
+                    }
+                }
                 Box(modifier = if (isCutBlock) Modifier.graphicsLayer { alpha = 0.4f } else Modifier) {
                 CompositionLocalProvider(
                     LocalCrossBlockSelectionState provides dragSelectState,
@@ -579,6 +598,13 @@ fun BlockList(
                             val top = parent.localPositionOf(coords, androidx.compose.ui.geometry.Offset.Zero).y
                             blockBounds[block.uuid.value] = Pair(top, top + coords.size.height)
                         }
+                        anchor?.onRowPositioned(
+                            block.uuid.value,
+                            coords,
+                            with(density) {
+                                (metrics.rowVerticalPadding + editorPadding(block.blockType, metrics).calculateTopPadding()).toPx()
+                            },
+                        )
                     },
                 )
                 } // end CompositionLocalProvider
