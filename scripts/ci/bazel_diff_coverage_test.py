@@ -145,6 +145,36 @@ class BaselineTest(InTempDir):
         rewrite.assert_not_called()
         self.assertEqual(os.path.join("o", "jacoco-jvm.xml"), report.call_args.args[3])
 
+    def fetch_only(self, tier, returncode=0):
+        with mock.patch.object(cov, "all_test_targets", return_value=["//t"]), \
+                mock.patch.object(cov, "fetch_jacoco") as jacoco, \
+                mock.patch.object(cov, "run", return_value=Namespace(returncode=returncode)) as run, \
+                mock.patch.dict(os.environ, {"BAZEL": "bazel", "BAZEL_FLAGS": "--config=c",
+                                             "BAZEL_ANDROID_FLAGS": "--jobs=4"}), \
+                mock.patch("sys.argv", ["cov", "--baseline", "--fetch-only", "--tier", tier, "--out", "o"]):
+            rc = cov.main()
+        jacoco.assert_not_called()
+        run.assert_called_once()
+        return rc, run.call_args.args[0]
+
+    def test_fetch_only_analyses_all_the_tier_builds_and_runs_nothing(self):
+        for tier, builds in (("jvm", cov.JVM_BUILDS), ("android", cov.ANDROID_BUILDS)):
+            rc, cmd = self.fetch_only(tier)
+            self.assertEqual(0, rc)
+            self.assertEqual(["bazel", "build", "--nobuild", "--config=c"], cmd[:4])
+            self.assertEqual(["//t", *builds], cmd[-1 - len(builds):])
+            self.assertEqual(tier == "android", "--config=android" in cmd)
+            self.assertEqual(tier == "android", "--jobs=4" in cmd)
+        self.assertFalse(os.path.exists("o"))
+
+    def test_fetch_only_reports_a_refused_download(self):
+        self.assertEqual(1, self.fetch_only("android", returncode=1)[0])
+
+    def test_fetch_only_is_rejected_without_baseline(self):
+        with mock.patch("sys.argv", ["cov", "--fetch-only", "--tier", "jvm"]), \
+                mock.patch("sys.stderr"), self.assertRaises(SystemExit):
+            cov.main()
+
 
 class RunTestsTest(InTempDir):
     def test_tests_get_a_throwaway_home_and_never_the_real_one(self):

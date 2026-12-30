@@ -19,6 +19,10 @@ jobs:
     name: Full JaCoCo baseline (JVM + Robolectric)
     runs-on: ubuntu-latest
     timeout-minutes: 200
+    env:
+      BAZEL_FLAGS: --config=remote-cache
+      # .bazelrc caps --config=android at 2 jobs for the APK's dex actions; unit tests run none.
+      BAZEL_ANDROID_FLAGS: --jobs=4
 
     steps:
       - uses: actions/checkout@v7
@@ -27,11 +31,21 @@ jobs:
         with:
           base-ref: main
 
+      # A download refused for longer than Bazel's own retries (8 attempts, about 13 s) fails the whole
+      # run: GitHub answered 403 for rules_robolectric in run 52068650139. Every download happens here,
+      # where a retry costs a minute instead of the half hour of tests below.
+      - name: Fetch external repositories
+        uses: nick-fields/retry@v4
+        with:
+          timeout_minutes: 15
+          max_attempts: 4
+          retry_wait_seconds: 60
+          command: |
+            set -e
+            scripts/ci/bazel-diff-coverage.py --baseline --fetch-only --tier jvm
+            scripts/ci/bazel-diff-coverage.py --baseline --fetch-only --tier android
+
       - name: Run every JVM and Android unit test under JaCoCo
-        env:
-          BAZEL_FLAGS: --config=remote-cache
-          # .bazelrc caps --config=android at 2 jobs for the APK's dex actions; unit tests run none.
-          BAZEL_ANDROID_FLAGS: --jobs=4
         run: scripts/ci/coverage-run.sh coverage-baseline-out
 
       - name: Summarize totals

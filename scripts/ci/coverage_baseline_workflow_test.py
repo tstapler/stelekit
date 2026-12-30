@@ -27,6 +27,13 @@ class CoverageBaselineWorkflowTest(unittest.TestCase):
         for artifact in ("jacoco.xml", "jacoco-android.xml", "runtime.json"):
             self.assertIn(f"coverage-baseline-out/{artifact}", text)
 
+    def test_coverageBaselineWorkflow_should_RetryFetchingBothTiersBeforeTheTests_When_Parsed(self):
+        text = workflow_text()
+        tests = text.index("scripts/ci/coverage-run.sh")
+        self.assertLess(text.index("nick-fields/retry@"), tests)
+        for tier in ("jvm", "android"):
+            self.assertLess(text.index(f"--baseline --fetch-only --tier {tier}"), tests)
+
 
 if __name__ == "__main__":
     unittest.main()
