@@ -41,7 +41,7 @@ case "$1" in
       "id -u") echo 0; exit 0 ;;
       "setprop sys.boot_completed") echo "$4" > "$ADBLOG.booted"; echo "booted=$4" >> "$ADBLOG"; exit 0 ;;
       "setprop debug.stelekit.app_heap_pinned") echo "$4" > "$ADBLOG.pinned"; echo "pinned=$4" >> "$ADBLOG"; exit 0 ;;
-      "setprop ctl.restart") echo "restart=$4" >> "$ADBLOG"
+      "kill -9 "*system_server*) echo restart >> "$ADBLOG"
         [ "$FAKE" = late_heap ] && { echo 1 > "$ADBLOG.booted"; touch "$ADBLOG.restarted"; }
         exit 0 ;;
     esac
@@ -92,8 +92,8 @@ forget_boot() { rm -f "$ADBLOG" "$ADBLOG.booted" "$ADBLOG.pinned" "$ADBLOG.resta
 forget_boot
 device ok; [[ ! -e "$ADBLOG" ]] || fail "a device without the race must not be restarted: $(cat "$ADBLOG")"
 device late_heap || fail "late heap should be pinned: $(cat "$tmp/out")"
-[[ $(tr '\n' ' ' < "$ADBLOG") == "root booted=0 restart=zygote pinned=1 " ]] || fail "restart sequence: $(cat "$ADBLOG")"
-[[ $(grep -m1 -E '^\+ adb (install|shell setprop ctl)' "$tmp/out") == '+ adb shell setprop ctl.restart zygote' ]] || fail "installed before the restart"
+[[ $(tr '\n' ' ' < "$ADBLOG") == "root booted=0 restart pinned=1 " ]] || fail "restart sequence: $(cat "$ADBLOG")"
+[[ $(grep -m1 -E '^\+ adb (install|shell kill)' "$tmp/out") == '+ adb shell kill'* ]] || fail "installed before the restart"
 device late_heap || fail "second run on the same boot should pass: $(cat "$tmp/out")"
 [[ $(grep -c '^restart' "$ADBLOG") == 1 ]] || fail "restarted twice in one boot: $(cat "$ADBLOG")"
 forget_boot

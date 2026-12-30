@@ -163,9 +163,9 @@ def ensure_app_heap():
     wait_for_boot()
     # It would stay 1 across the restart; the framework sets it again once it is back.
     adb("shell", "setprop", "sys.boot_completed", "0")
-    # Not `stop` and `start`: those restart surfaceflinger too, which aborts when the display HAL still holds
-    # its old client, and init then restarts zygote a second time.
-    adb("shell", "setprop", "ctl.restart", "zygote")
+    # When system_server dies, zygote exits and init starts it again. `stop` and `start`, or restarting zygote
+    # itself, can start the new system_server before the old one is gone; it then dies and all restarts twice.
+    adb("shell", "kill -9 $(pidof system_server)")
     wait_for_boot()
     adb("shell", "setprop", HEAP_PINNED, "1")
     # zygote logs its options: the first boot's lines show who won the race, the last ones what apps get now.
