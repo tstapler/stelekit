@@ -339,7 +339,7 @@ internal class SheetClipboard(
 
     /** Cells from outside; a paste of the sheet's own copy comes from [slot] and stays as it was. */
     private fun parseWithCleanLinks(text: String): TabularParse = when (val parsed = TabularText.parse(text)) {
-        is TabularParse.Grid -> TabularParse.Grid(parsed.rows.map { row -> row.map(TrackingParamStripper::stripInContent) })
+        is TabularParse.Grid -> TabularParse.Grid(parsed.rows.map { row -> row.map { TrackingParamStripper.stripInContent(it, state.stripsLinkTracking) } })
         TabularParse.TooLarge -> parsed
     }
 

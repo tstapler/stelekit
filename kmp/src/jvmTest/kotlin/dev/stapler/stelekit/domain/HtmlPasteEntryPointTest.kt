@@ -75,7 +75,8 @@ class HtmlPasteEntryPointTest {
         s: Setup,
         clipboard: Clipboard,
         notices: MutableList<String> = mutableListOf(),
-    ) = pasteClipboardHtml({ HtmlClipboardReader.read(clipboard) }, s.manager, notices::add, target)
+        stripsLinkTracking: Boolean = true,
+    ) = pasteClipboardHtml({ HtmlClipboardReader.read(clipboard) }, s.manager, notices::add, target) { stripsLinkTracking }
 
     @Test
     fun htmlList_pastedIntoEmptyBlock_becomesTwoSiblingBlocks() = runTest {
@@ -96,6 +97,16 @@ class HtmlPasteEntryPointTest {
         advanceUntilIdle()
 
         assertEquals(listOf("https://a.com/?id=7", "```\ncurl https://a.com/?utm_source=n\n```"), s.contents())
+    }
+
+    @Test
+    fun linksInPastedHtml_areLeftUntouched_whenTheSettingIsOff() = runTest {
+        val s = setup(targetContent = "")
+
+        paste(s, clipboardWithHtml("<p>https://a.com/?utm_source=n</p><p>two</p>"), stripsLinkTracking = false)
+        advanceUntilIdle()
+
+        assertEquals(listOf("https://a.com/?utm_source=n", "two"), s.contents())
     }
 
     @Test

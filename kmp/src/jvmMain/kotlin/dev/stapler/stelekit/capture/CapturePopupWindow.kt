@@ -261,7 +261,7 @@ private fun EditableCaptureContent(controller: CaptureController, shown: Capture
 
     Column {
         GraphChooserRow(controller, shown)
-        val field = rememberPasteCleaningField(shown.text, controller::updateText)
+        val field = rememberPasteCleaningField(shown.text, controller::stripsLinkTracking, controller::updateText)
         OutlinedTextField(
             value = field.value,
             onValueChange = field.onValueChange,

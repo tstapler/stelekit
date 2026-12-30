@@ -224,7 +224,8 @@ data class AppState(
     val shareJournalToDate: LocalDate? = null,
     val shareIsGoogleAuthenticated: Boolean = false,
     val shareGoogleEmail: String? = null,
-    val shareStripTrackingParams: Boolean = false,
+    /** The share dialog's link switch; each opening starts from the app-wide setting. */
+    val shareStripTrackingParams: Boolean = true,
     val isExportingToDrive: Boolean = false,
     // Section support
     val currentManifest: SectionManifest? = null,

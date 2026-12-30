@@ -263,6 +263,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.components.TieredImageModelTest::class,
     dev.stapler.stelekit.ui.components.git.LfsHeldFilesSheetTest::class,
     dev.stapler.stelekit.ui.components.settings.EditorSettingsDragSelectTest::class,
+    dev.stapler.stelekit.ui.components.settings.EditorSettingsLinkTrackingTest::class,
     dev.stapler.stelekit.ui.library.LibraryParityTest::class,
     dev.stapler.stelekit.ui.library.LibraryScreenFilterTest::class,
     dev.stapler.stelekit.ui.logs.LogsScreenCopyTest::class,

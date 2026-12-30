@@ -37,6 +37,7 @@ import dev.stapler.stelekit.model.SectionId
 import dev.stapler.stelekit.platform.FileSystem
 import dev.stapler.stelekit.projectbridge.PostSyncProjectCoordinator
 import dev.stapler.stelekit.platform.Settings
+import dev.stapler.stelekit.platform.stripsLinkTracking
 import dev.stapler.stelekit.repository.BlockRepository
 import dev.stapler.stelekit.repository.JournalService
 import dev.stapler.stelekit.repository.SearchRepository
@@ -634,7 +635,7 @@ class StelekitViewModel(
         blockStateManager = blockStateManager,
         scope = scope,
         uiState = _uiState,
-        shareExportSettings = dev.stapler.stelekit.export.ShareExportSettings(platformSettings),
+        stripsLinkTracking = { platformSettings.stripsLinkTracking() },
     )
 
     private val _indexingProgress = MutableStateFlow<IndexingState>(IndexingState.Idle)
@@ -2071,7 +2072,7 @@ class StelekitViewModel(
     /** Updates the share scope selection (persists across dialog invocations in the session). */
     override fun setShareScope(scope: ShareScope) = shareExportCoordinator.setShareScope(scope)
 
-    /** Persists the opt-in "strip tracking parameters" share option. */
+    /** Sets the share dialog's link switch for this share only. */
     override fun setStripTrackingParams(enabled: Boolean) = shareExportCoordinator.setStripTrackingParams(enabled)
 
     /**

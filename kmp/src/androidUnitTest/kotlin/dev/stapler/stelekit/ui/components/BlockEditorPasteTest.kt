@@ -3,6 +3,7 @@
 
 package dev.stapler.stelekit.ui.components
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,38 +40,40 @@ class BlockEditorPasteTest {
     private var value by mutableStateOf(TextFieldValue(""))
     private val saved = mutableListOf<String>()
 
-    private fun open(initial: TextFieldValue) {
+    private fun open(initial: TextFieldValue, stripsLinkTracking: Boolean = true) {
         value = initial
         rule.setContent {
-            BlockEditor(
-                textFieldValue = value,
-                onTextFieldValueChange = { value = it },
-                focusRequester = remember { FocusRequester() },
-                isEditing = true,
-                hasFocused = true,
-                onHasFocusedChange = {},
-                blockUuid = "b",
-                autocompleteState = null,
-                onAutocompleteStateChange = {},
-                searchResults = emptyList(),
-                selectedIndex = 0,
-                onSelectedIndexChange = {},
-                localVersion = 0L,
-                onLocalVersionIncrement = { 1L },
-                onContentChange = { text, _ -> saved += text },
-                onStopEditing = {},
-                onNewBlock = {},
-                onSplitBlock = { _, _ -> },
-                onMergeBlock = {},
-                onBackspace = {},
-                onIndent = {},
-                onOutdent = {},
-                onMoveUp = {},
-                onMoveDown = {},
-                onFocusUp = {},
-                onFocusDown = {},
-                modifier = Modifier.testTag("editor"),
-            )
+            CompositionLocalProvider(LocalStripsLinkTracking provides { stripsLinkTracking }) {
+                BlockEditor(
+                    textFieldValue = value,
+                    onTextFieldValueChange = { value = it },
+                    focusRequester = remember { FocusRequester() },
+                    isEditing = true,
+                    hasFocused = true,
+                    onHasFocusedChange = {},
+                    blockUuid = "b",
+                    autocompleteState = null,
+                    onAutocompleteStateChange = {},
+                    searchResults = emptyList(),
+                    selectedIndex = 0,
+                    onSelectedIndexChange = {},
+                    localVersion = 0L,
+                    onLocalVersionIncrement = { 1L },
+                    onContentChange = { text, _ -> saved += text },
+                    onStopEditing = {},
+                    onNewBlock = {},
+                    onSplitBlock = { _, _ -> },
+                    onMergeBlock = {},
+                    onBackspace = {},
+                    onIndent = {},
+                    onOutdent = {},
+                    onMoveUp = {},
+                    onMoveDown = {},
+                    onFocusUp = {},
+                    onFocusDown = {},
+                    modifier = Modifier.testTag("editor"),
+                )
+            }
         }
         rule.onNodeWithTag("editor").performClick()
         rule.runOnIdle { value = initial }
@@ -96,6 +99,17 @@ class BlockEditorPasteTest {
         assertEquals("see https://a.com/x?id=7 now", value.text)
         assertEquals(TextRange("see https://a.com/x?id=7".length), value.selection)
         assertEquals(listOf(value.text), saved)
+    }
+
+    @Test
+    fun pastedLink_isLeftUntouched_whenTheSettingIsOff() {
+        open(TextFieldValue("see  now", TextRange(4)), stripsLinkTracking = false)
+
+        rule.onNodeWithTag("editor").performTextInput(tracked)
+        rule.waitForIdle()
+
+        assertEquals("see $tracked now", value.text)
+        assertEquals(TextRange("see $tracked".length), value.selection)
     }
 
     @Test

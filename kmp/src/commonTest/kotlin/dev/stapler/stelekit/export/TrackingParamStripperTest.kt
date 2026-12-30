@@ -5,7 +5,9 @@ import dev.stapler.stelekit.model.Block
 import dev.stapler.stelekit.model.BlockUuid
 import dev.stapler.stelekit.model.Page
 import dev.stapler.stelekit.model.PageUuid
+import dev.stapler.stelekit.platform.STRIP_LINK_TRACKING_KEY
 import dev.stapler.stelekit.platform.Settings
+import dev.stapler.stelekit.platform.stripsLinkTracking
 import dev.stapler.stelekit.repository.InMemoryBlockRepository
 import io.kotest.property.Arb
 import io.kotest.property.arbitrary.Codepoint
@@ -282,11 +284,19 @@ class TrackingParamStripperTest {
     }
 
     @Test
-    fun shareExportSettings_defaultsOff_andPersistsAcrossInstances() {
-        val backing = MapSettings()
-        assertFalse(ShareExportSettings(backing).getStripTrackingParams())
-        ShareExportSettings(backing).setStripTrackingParams(true)
-        assertTrue(ShareExportSettings(backing).getStripTrackingParams())
+    fun setting_isOnUntilTurnedOff() {
+        val settings = MapSettings()
+        assertTrue(settings.stripsLinkTracking())
+        settings.putBoolean(STRIP_LINK_TRACKING_KEY, false)
+        assertFalse(settings.stripsLinkTracking())
+    }
+
+    @Test
+    fun stripInContent_followsTheSetting_andAsksOnlyWhenThereIsSomethingToRemove() {
+        val dirty = "see https://a.com/?id=7&utm_source=n"
+        assertEquals("see https://a.com/?id=7", TrackingParamStripper.stripInContent(dirty) { true })
+        assertEquals(dirty, TrackingParamStripper.stripInContent(dirty) { false })
+        assertEquals("plain", TrackingParamStripper.stripInContent("plain") { error("must not be asked") })
     }
 
     // ── All four export formats (AC 6) ─────────────────────────────────────────
@@ -300,13 +310,14 @@ class TrackingParamStripperTest {
             level = 0, position = "a0", createdAt = now, updatedAt = now,
         )
     )
+    private val blockRepository = InMemoryBlockRepository()
     private val service = ExportService(
         listOf(MarkdownExporter(), PlainTextExporter(), HtmlExporter(), JsonExporter()),
         object : ClipboardProvider {
             override fun writeText(text: String) {}
             override fun writeHtml(html: String, plainFallback: String) {}
         },
-        InMemoryBlockRepository(),
+        blockRepository,
     )
 
     @Test
@@ -319,5 +330,20 @@ class TrackingParamStripperTest {
         }
         val md = service.exportToString(page, blocks, "markdown", true).getOrElse { error(it.message) }
         assertTrue(md.contains("https://a.com/?keep=1"), md)
+    }
+
+    @Test
+    fun exportService_coversPropertiesAndReferencedBlocks() = runTest {
+        val dirty = "https://a.com/?utm_source=n&keep=1"
+        val refUuid = "00000000-0000-0000-0000-00000000000a"
+        blockRepository.saveBlock(blocks.single().copy(uuid = BlockUuid(refUuid), content = "quoted <$dirty>"))
+        val propertyPage = page.copy(properties = mapOf("source" to dirty))
+        val referring = listOf(blocks.single().copy(content = "see (($refUuid))", properties = mapOf("via" to dirty)))
+        for (fmt in listOf("markdown", "plain-text", "html", "json")) {
+            val on = service.exportToString(propertyPage, referring, fmt, stripTrackingParams = true).getOrElse { error(it.message) }
+            val off = service.exportToString(propertyPage, referring, fmt).getOrElse { error(it.message) }
+            assertFalse(on.contains("utm_source"), "$fmt on: $on")
+            assertTrue(off.contains("utm_source"), "$fmt off: $off")
+        }
     }
 }

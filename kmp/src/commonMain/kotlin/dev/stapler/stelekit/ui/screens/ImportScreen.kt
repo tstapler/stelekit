@@ -208,7 +208,7 @@ private fun PasteTabContent(
     onRawTextChanged: (String) -> Unit,
     onHtmlPaste: (() -> Unit)? = null,
 ) {
-    val field = rememberPasteCleaningField(state.rawText, onRawTextChanged)
+    val field = rememberPasteCleaningField(state.rawText, onTextChange = onRawTextChanged)
     OutlinedTextField(
         value = field.value,
         onValueChange = field.onValueChange,
@@ -250,7 +250,7 @@ private fun UrlTabContent(
     onUrlChanged: (String) -> Unit,
     onFetch: () -> Unit,
 ) {
-    val field = rememberPasteCleaningField(state.urlInput, onUrlChanged)
+    val field = rememberPasteCleaningField(state.urlInput, onTextChange = onUrlChanged)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,

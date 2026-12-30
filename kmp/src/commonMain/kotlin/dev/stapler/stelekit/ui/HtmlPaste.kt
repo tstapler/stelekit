@@ -19,13 +19,14 @@ internal fun pasteClipboardHtml(
     blockStateManager: BlockStateManager,
     notify: (String) -> Unit,
     editingBlockUuid: BlockUuid?,
+    stripsLinkTracking: () -> Boolean,
 ): Boolean {
     if (editingBlockUuid == null) return false
     val clipboard = readClipboardHtml() ?: return false
     val blocks = HtmlBlockConverter.convert(clipboard.html)?.takeIf { it.size > 1 } ?: return false
     blockStateManager.pasteHtmlBlocks(
         editingBlockUuid,
-        blocks.map { it.copy(content = TrackingParamStripper.stripInContent(it.content)) },
+        blocks.map { it.copy(content = TrackingParamStripper.stripInContent(it.content, stripsLinkTracking)) },
     )
     if (clipboard.truncated) notify("The clipboard was too large - only the first part was pasted")
     return true

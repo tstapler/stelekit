@@ -117,6 +117,8 @@ class CaptureViewModel(app: Application) : AndroidViewModel(app) {
 
     private val steleApp: SteleKitApplication? get() = getApplication<Application>() as? SteleKitApplication
 
+    fun stripsLinkTracking(): Boolean = steleApp?.captureTargetSettings()?.stripsLinkTracking ?: true
+
     // ---- Destination (Story 4.2.1) ----------------------------------------------------------
 
     private var currentCaptureId = UuidGenerator.generateV7()

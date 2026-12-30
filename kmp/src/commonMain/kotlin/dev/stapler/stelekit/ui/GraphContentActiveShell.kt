@@ -193,6 +193,7 @@ internal fun GraphContentActiveShell(
     val captureTargetSettings = remember(platformSettings) {
         dev.stapler.stelekit.capture.CaptureTargetSettings(platformSettings)
     }
+    val stripsLinkTracking: () -> Boolean = remember(platformSettings) { { platformSettings.stripsLinkTracking() } }
     val activeGraphId = graphRegistry.activeGraphId
     val syncState by viewModel.syncState.collectAsState()
     val gitLastSyncAt by viewModel.gitLastSyncAt.collectAsState()
@@ -423,6 +424,7 @@ internal fun GraphContentActiveShell(
             dev.stapler.stelekit.ui.components.LocalTableUndoHost provides tableUndoHost,
             dev.stapler.stelekit.ui.components.sheet.LocalTableActivation provides tableActivation,
             dev.stapler.stelekit.ui.components.LocalTablePreferences provides viewModel.tablePreferences,
+            dev.stapler.stelekit.ui.components.LocalStripsLinkTracking provides stripsLinkTracking,
             LocalWindowSizeClass provides windowSizeClass,
             LocalOpenSearchWithText provides { text -> viewModel.setSearchDialogVisible(true, text) },
             LocalFileSystem provides effectiveFileSystem,

@@ -95,6 +95,12 @@ object TrackingParamStripper {
     /** Strips tracking parameters from every link in [content]: bare, `<autolink>`, Markdown link or image. Code is left verbatim. */
     fun stripInContent(content: String): String = stripLinks(content) { true }
 
+    /** [stripInContent] unless [enabled] says no. The preference is asked for only when there is something to remove. */
+    fun stripInContent(content: String, enabled: () -> Boolean): String {
+        val stripped = stripInContent(content)
+        return if (stripped == content || !enabled()) content else stripped
+    }
+
     /**
      * [after] with tracking parameters stripped from the links that the edit from [before] brought in.
      *
@@ -182,10 +188,9 @@ object TrackingParamStripper {
         return end
     }
 
-    /** Returns [blocks] with tracking parameters stripped from each block's content. */
+    /** Returns [blocks] with tracking parameters stripped from each block's content and property values. */
     fun stripInBlocks(blocks: List<Block>): List<Block> =
-        blocks.map { block ->
-            val stripped = stripInContent(block.content)
-            if (stripped == block.content) block else block.copy(content = stripped)
-        }
+        blocks.map { it.copy(content = stripInContent(it.content), properties = stripInValues(it.properties)) }
+
+    fun <K> stripInValues(values: Map<K, String>): Map<K, String> = values.mapValues { stripInContent(it.value) }
 }

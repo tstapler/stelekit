@@ -55,6 +55,16 @@ class InlineTableStripStateTest {
 
     private fun InlineTableState.type(text: String) = onFieldChange(TextFieldValue(text, TextRange(text.length)))
 
+    @Test
+    fun linkPastedIntoACell_should_FollowTheLinkTrackingSetting() {
+        for ((strip, expected) in listOf(true to "https://a.com/?id=7", false to "https://a.com/?id=7&utm_source=n")) {
+            val s = InlineTableState(table, stripsLinkTracking = { strip }) { }
+            s.startEdit(CellAddress(2, 2), EntryProfile.Touch)
+            s.type("https://a.com/?id=7&utm_source=n")
+            assertEquals(expected, s.fieldValue.text)
+        }
+    }
+
     // ---- selection and copy (4.4a, 4.4b) ----------------------------------------------------------
 
     @Test

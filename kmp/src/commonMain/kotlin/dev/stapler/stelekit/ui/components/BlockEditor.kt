@@ -114,13 +114,14 @@ internal fun BlockEditor(
 ) {
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val openSearchWithText = LocalOpenSearchWithText.current
+    val stripsLinkTracking = LocalStripsLinkTracking.current
     // Undo and redo reach onValueChange like a paste does, but must give back exactly what the block held.
     val undoKeyDown = remember { booleanArrayOf(false) }
 
     BasicTextField(
         value = textFieldValue,
         onValueChange = { rawValue ->
-            val newValue = if (undoKeyDown[0]) rawValue else withCleanPastedLinks(textFieldValue, rawValue)
+            val newValue = if (undoKeyDown[0]) rawValue else withCleanPastedLinks(textFieldValue, rawValue, stripsLinkTracking)
             val oldText = textFieldValue.text
             val oldSelection = textFieldValue.selection
 

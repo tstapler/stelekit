@@ -62,6 +62,7 @@ internal class InlineTableState(
     private val usageLog: Logger = Logger("TableUsage"),
     /** Cells the grid composes; navigation and selection never address rows past this window. */
     private val cellWindow: Int = Int.MAX_VALUE,
+    private val stripsLinkTracking: () -> Boolean = { true },
     private val emit: (String) -> Unit,
 ) {
     var doc: TableDoc? by mutableStateOf(null)
@@ -205,7 +206,7 @@ internal class InlineTableState(
 
     fun onFieldChange(newValue: TextFieldValue) {
         val d = draft ?: return
-        val value = withCleanPastedLinks(fieldValue, newValue)
+        val value = withCleanPastedLinks(fieldValue, newValue, stripsLinkTracking)
         draft = d.edit(
             newText = value.text,
             newSelection = TextSelection(value.selection.start, value.selection.end),

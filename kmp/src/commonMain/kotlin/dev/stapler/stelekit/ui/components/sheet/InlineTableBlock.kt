@@ -93,6 +93,7 @@ import dev.stapler.stelekit.table.TableDoc
 import dev.stapler.stelekit.table.TableStripPolicy
 import dev.stapler.stelekit.ui.components.BREAKABLE_CELL
 import dev.stapler.stelekit.ui.components.LocalTablePreferences
+import dev.stapler.stelekit.ui.components.LocalStripsLinkTracking
 import dev.stapler.stelekit.ui.components.LocalTableSheetOwner
 import dev.stapler.stelekit.ui.components.TableColumnAlignment
 import dev.stapler.stelekit.ui.components.TableData
@@ -138,7 +139,10 @@ internal fun InlineTableBlock(
 ) {
     // One holder per state: a state replaced for another block keeps committing to its own block on dispose.
     val commitHolder = remember(blockUuid) { mutableStateOf(onCommit) }.also { it.value = onCommit }
-    val state = remember(blockUuid, cellWindow) { InlineTableState(content, cellWindow = cellWindow) { commitHolder.value(it) } }
+    val stripsLinkTracking = LocalStripsLinkTracking.current
+    val state = remember(blockUuid, cellWindow, stripsLinkTracking) {
+        InlineTableState(content, cellWindow = cellWindow, stripsLinkTracking = stripsLinkTracking) { commitHolder.value(it) }
+    }
     val activation = LocalTableActivation.current ?: remember { TableActivation() }
     val isActive = state.selection != null
     LaunchedEffect(isActive, activation) { if (isActive) activation.activate(state) }

@@ -17,21 +17,27 @@ class PastedLinksTest {
         val old = TextFieldValue("see  now", TextRange(4))
         val pasted = TextFieldValue("see $url now", TextRange(4 + url.length))
 
-        val out = withCleanPastedLinks(old, pasted)
+        val out = withCleanPastedLinks(old, pasted) { true }
 
         assertEquals("see https://a.com/x?id=7 now", out.text)
         assertEquals(TextRange("see https://a.com/x?id=7".length), out.selection)
     }
 
     @Test
+    fun paste_comesInUntouched_whenTurnedOff() {
+        val pasted = TextFieldValue(url, TextRange(url.length))
+        assertSame(pasted, withCleanPastedLinks(TextFieldValue(""), pasted) { false })
+    }
+
+    @Test
     fun composingText_isLeftToTheKeyboard() {
         val composing = TextFieldValue(url, TextRange(url.length), composition = TextRange(0, url.length))
-        assertSame(composing, withCleanPastedLinks(TextFieldValue(""), composing))
+        assertSame(composing, withCleanPastedLinks(TextFieldValue(""), composing) { true })
     }
 
     @Test
     fun editWithNothingToClean_isTheSameValue() {
         val typed = TextFieldValue("ab", TextRange(2))
-        assertSame(typed, withCleanPastedLinks(TextFieldValue("a", TextRange(1)), typed))
+        assertSame(typed, withCleanPastedLinks(TextFieldValue("a", TextRange(1)), typed) { true })
     }
 }

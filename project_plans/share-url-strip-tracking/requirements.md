@@ -28,12 +28,19 @@ Add an opt-in toggle in the Share/Export dialog that strips well-known ad-tracki
 9. **AC-9 Pure logic in `commonMain`**: The URL-stripping utility is a pure function in `commonMain` with no platform dependencies, covered by property-based tests in `commonTest`.
 10. **AC-10 Existing export tests unaffected**: All existing export tests pass (no regressions).
 
-## Follow-up (2026-12): links on the way in
+## Follow-up (2026-12): links on the way in, and one setting
 
-Links pasted into a block, a table or the capture and import fields, and links shared from other Android apps, lose
-their tracking parameters before they are stored. That is always on; text in code spans and fences is kept as it was.
-It uses the same `TrackingParamStripper`, whose list now also covers every `utm_*` name and a few share tokens that
-only count as tracking on their own site. The export toggle above still decides about links that were already stored.
+This replaces AC-2 and AC-3.
+
+- **Setting**: "Remove tracking from links" in Settings > Editor (`strip_link_tracking`), on by default.
+- **On the way in**: with it on, links pasted into a block, a table or the capture and import fields, and links shared
+  from other Android apps, lose their tracking parameters before they are stored. With it off they come in untouched.
+  Code spans and fences are always kept as they were.
+- **On the way out**: the Share dialog's switch starts from the setting each time the dialog opens and changes that one
+  share. Exports without a dialog (command palette, page menu, keyboard) follow the setting. The old
+  `share.strip_tracking_params` value is no longer read.
+- **Coverage**: exports also clean page and block properties and the text of referenced blocks. The list covers every
+  `utm_*` name and a few share tokens that only count as tracking on their own site.
 
 ## Out of Scope (of the export toggle)
 
