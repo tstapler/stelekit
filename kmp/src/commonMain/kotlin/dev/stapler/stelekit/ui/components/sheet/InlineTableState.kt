@@ -46,6 +46,7 @@ import dev.stapler.stelekit.table.formula.TableEngine
 import dev.stapler.stelekit.ui.components.TableMessages
 import dev.stapler.stelekit.ui.components.TableParseFailure
 import dev.stapler.stelekit.ui.components.TableUndoHost
+import dev.stapler.stelekit.ui.components.withCleanPastedLinks
 import kotlin.time.TimeSource
 
 /**
@@ -202,8 +203,9 @@ internal class InlineTableState(
         announcement = null
     }
 
-    fun onFieldChange(value: TextFieldValue) {
+    fun onFieldChange(newValue: TextFieldValue) {
         val d = draft ?: return
+        val value = withCleanPastedLinks(fieldValue, newValue)
         draft = d.edit(
             newText = value.text,
             newSelection = TextSelection(value.selection.start, value.selection.end),

@@ -27,6 +27,7 @@ import dev.stapler.stelekit.domain.TopicSuggestion
 import dev.stapler.stelekit.performance.NavigationTracingEffect
 import dev.stapler.stelekit.transfer.qrcode.QrTransferSettings
 import dev.stapler.stelekit.ui.components.parseMarkdownWithStyling
+import dev.stapler.stelekit.ui.components.rememberPasteCleaningField
 import dev.stapler.stelekit.ui.transfer.ImportViaCameraMenuItem
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -207,9 +208,10 @@ private fun PasteTabContent(
     onRawTextChanged: (String) -> Unit,
     onHtmlPaste: (() -> Unit)? = null,
 ) {
+    val field = rememberPasteCleaningField(state.rawText, onRawTextChanged)
     OutlinedTextField(
-        value = state.rawText,
-        onValueChange = onRawTextChanged,
+        value = field.value,
+        onValueChange = field.onValueChange,
         label = { Text("Paste your content here") },
         modifier = Modifier
             .fillMaxWidth()
@@ -248,14 +250,15 @@ private fun UrlTabContent(
     onUrlChanged: (String) -> Unit,
     onFetch: () -> Unit,
 ) {
+    val field = rememberPasteCleaningField(state.urlInput, onUrlChanged)
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         OutlinedTextField(
-            value = state.urlInput,
-            onValueChange = onUrlChanged,
+            value = field.value,
+            onValueChange = field.onValueChange,
             label = { Text("Enter URL") },
             modifier = Modifier.weight(1f),
             singleLine = true,

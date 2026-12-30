@@ -28,7 +28,14 @@ Add an opt-in toggle in the Share/Export dialog that strips well-known ad-tracki
 9. **AC-9 Pure logic in `commonMain`**: The URL-stripping utility is a pure function in `commonMain` with no platform dependencies, covered by property-based tests in `commonTest`.
 10. **AC-10 Existing export tests unaffected**: All existing export tests pass (no regressions).
 
-## Out of Scope
+## Follow-up (2026-12): links on the way in
+
+Links pasted into a block, a table or the capture and import fields, and links shared from other Android apps, lose
+their tracking parameters before they are stored. That is always on; text in code spans and fences is kept as it was.
+It uses the same `TrackingParamStripper`, whose list now also covers every `utm_*` name and a few share tokens that
+only count as tracking on their own site. The export toggle above still decides about links that were already stored.
+
+## Out of Scope (of the export toggle)
 
 - Write-back: stripping is never applied to the stored markdown file, only to exported content.
 - URL rewriting in the block editor.

@@ -1421,6 +1421,7 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PDFViewer.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PageContent.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PageDropTargetModifier.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/components/PastedLinks.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PerformanceDashboard.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PlainGraphAppOwnedWarningDialog.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PlatformFrameTimeOverlay.kt",

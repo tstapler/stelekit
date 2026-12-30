@@ -282,6 +282,7 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/ui/components/EditorToolbarCursorResolutionTest.kt",
    "dev/stapler/stelekit/ui/components/ExtractSuggestionsTest.kt",
    "dev/stapler/stelekit/ui/components/HeadingScaleTest.kt",
+   "dev/stapler/stelekit/ui/components/PastedLinksTest.kt",
    "dev/stapler/stelekit/ui/components/QueryResultCountTextTest.kt",
    "dev/stapler/stelekit/ui/components/TableMessagesTest.kt",
    "dev/stapler/stelekit/ui/components/TableReviewFixesTest.kt",

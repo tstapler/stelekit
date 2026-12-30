@@ -92,6 +92,14 @@ class SheetPasteEventTest {
     }
 
     @Test
+    fun eventPaste_should_RemoveTrackingParams_From_LinksInCells() {
+        val f = open()
+        select(f, CellAddress(2, 1))
+        assertTrue(deliver("site\thttps://a.com/?id=7&utm_source=n"))
+        assertEquals("https://a.com/?id=7", f.s.rawText(CellAddress(2, 2)))
+    }
+
+    @Test
     fun sheetOpening_should_RegisterOnceAndClosingShouldRelease() {
         open()
         assertEquals(1, source.registers)

@@ -42,6 +42,18 @@ class CaptureShareTextTest {
     }
 
     @Test
+    fun `tracking parameters are removed from a shared link`() {
+        assertEquals("https://youtu.be/dQw4?t=42", build(null, "https://youtu.be/dQw4?si=AbC&t=42", null))
+        assertEquals("Example Page\nRead https://example.com/a?id=7 today",
+            build("Read https://example.com/a?id=7&utm_source=app today", null, "Example Page"))
+    }
+
+    @Test
+    fun `subject that differs from the link only by tracking is not repeated`() {
+        assertEquals("https://example.com/a", build("https://example.com/a?utm_source=app", null, "https://example.com/a"))
+    }
+
+    @Test
     fun `subject and clipData url combined`() {
         assertEquals("My Page\nhttps://clip.com",
             build("https://clip.com", null, "My Page"))

@@ -89,6 +89,16 @@ class HtmlPasteEntryPointTest {
     }
 
     @Test
+    fun linksInPastedHtml_loseTheirTrackingParams_exceptInCode() = runTest {
+        val s = setup(targetContent = "")
+
+        paste(s, clipboardWithHtml("<p>https://a.com/?id=7&amp;utm_source=n</p><pre>curl https://a.com/?utm_source=n</pre>"))
+        advanceUntilIdle()
+
+        assertEquals(listOf("https://a.com/?id=7", "```\ncurl https://a.com/?utm_source=n\n```"), s.contents())
+    }
+
+    @Test
     fun htmlList_pastedAfterExistingText_keepsTheExistingBlock() = runTest {
         val s = setup(targetContent = "keep me")
 
