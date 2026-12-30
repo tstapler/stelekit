@@ -275,6 +275,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.screens.AllPagesScreenTest::class,
     dev.stapler.stelekit.ui.screens.BackgroundJobsScreenTest::class,
     dev.stapler.stelekit.ui.screens.DensityAnchorSpikeTest::class,
+    dev.stapler.stelekit.ui.screens.PageDensityCountTest::class,
     dev.stapler.stelekit.ui.screens.DiskConflictFullScreenTest::class,
     dev.stapler.stelekit.ui.screens.EmptyGraphStateScreenTest::class,
     dev.stapler.stelekit.ui.screens.ImportScreenTest::class,

@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -150,7 +151,7 @@ fun ReferencesPanel(
             )
         }
 
-        Spacer(modifier = Modifier.height(8.dp))
+        Spacer(modifier = Modifier.height(currentBlockMetrics().chrome.referencesDividerGap))
 
         when (selectedTab) {
             0 -> {
@@ -370,7 +371,7 @@ private fun ReferenceSection(
             modifier = Modifier
                 .fillMaxWidth()
                 .clickable { expanded = !expanded }
-                .padding(vertical = 8.dp),
+                .padding(vertical = currentBlockMetrics().chrome.referenceSectionPadding),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
@@ -435,6 +436,7 @@ private fun ReferencePageGroup(
     onLinkClick: (String) -> Unit,
     suggestionMatcher: AhoCorasickMatcher? = null,
 ) {
+    val chrome = currentBlockMetrics().chrome
     var pageName by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(pageUuid) {
@@ -445,12 +447,12 @@ private fun ReferencePageGroup(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = chrome.referenceCardPadding),
         colors = CardDefaults.cardColors(
             containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f)
         )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = chrome.referenceCardContentPadding)) {
             pageName?.let { name ->
                 Text(
                     text = name,
@@ -464,7 +466,11 @@ private fun ReferencePageGroup(
             }
             blocks.forEach { block ->
                 Row(
-                    modifier = Modifier.padding(start = 8.dp, top = 4.dp, bottom = 4.dp),
+                    modifier = Modifier.padding(
+                        start = 8.dp,
+                        top = chrome.referenceRowPadding,
+                        bottom = chrome.referenceRowPadding,
+                    ),
                     verticalAlignment = Alignment.Top
                 ) {
                     Text(

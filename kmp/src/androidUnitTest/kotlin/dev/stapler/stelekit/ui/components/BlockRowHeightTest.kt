@@ -364,7 +364,8 @@ class BlockRowHeightTest {
     @Test
     fun longNote_should_RecordLines_When_Dense() {
         val contexts = listOf(dense(PageDensityFormat.COMPACT), dense(PageDensityFormat.HIDDEN_HANDLE))
-        measureLongNote("phone", 360, 780, EXPECTED_TOOLBAR_PHONE.first, contexts)
+        val lines = measureLongNote("phone", 360, 780, EXPECTED_TOOLBAR_PHONE.first, contexts)
+        assertTrue(lines.max() >= EXPECTED_PHONE_LINES * LINE_TARGET, "$lines vs $EXPECTED_PHONE_LINES")
     }
 
     @Test
@@ -372,13 +373,17 @@ class BlockRowHeightTest {
     fun longNote_should_RecordLines_When_DenseOnDesktopSize() {
         val contexts = listOf(PageDensityFormat.COMPACT, PageDensityFormat.TIGHT_ON_POINTER, PageDensityFormat.HIDDEN_HANDLE)
             .map { dense(it, PointerClass.FINE) }
-        measureLongNote("desktop", 1280, 800, EXPECTED_TOOLBAR_DESKTOP.first, contexts)
+        val lines = measureLongNote("desktop", 1280, 800, EXPECTED_TOOLBAR_DESKTOP.first, contexts)
+        assertTrue(lines.max() >= EXPECTED_DESKTOP_LINES * LINE_TARGET, "$lines vs $EXPECTED_DESKTOP_LINES")
     }
 
     private companion object {
         /** Bullet top below its row's padded top. */
         const val BULLET_PADDING = 10f
         const val LAST_ROW_HEIGHT = 60f
+
+        /** Gate G17: visible text lines in the densest format, relative to Comfortable. */
+        const val LINE_TARGET = 1.3
         const val TEXT_PADDING = 8f
         const val CODE_PADDING = 24f
 
