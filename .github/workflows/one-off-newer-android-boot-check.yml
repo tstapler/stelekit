@@ -1,0 +1,57 @@
+# One-off, for a throwaway branch only (never merged): do Android 14 to 16 emulator images ever start zygote
+# with a 16 MB heap, as Android 10 does? Android 10 runs beside them as the control that the check can see it.
+name: One-off newer Android boot check
+on:
+  push:
+    branches: [ci/emulator-newer-android-boot-check]
+permissions:
+  contents: read
+jobs:
+  boot:
+    name: api ${{ matrix.api }} (${{ matrix.n }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        n: [1]
+        api: [29, 34, 35, 36]
+    env:
+      API: ${{ matrix.api }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Identify the machine
+        run: |
+          case "$(cat /sys/class/dmi/id/sys_vendor)" in *Amazon*) c=aws ;; *Microsoft*) c=azure ;; *) c=unknown ;; esac
+          echo "CLOUD=$c" >> "$GITHUB_ENV"
+          echo "MACHINE $c | $(grep -m1 'model name' /proc/cpuinfo)"
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
+          disable-animations: true
+          script: bash .github/boot-check/measure.sh 1
+      - name: More boots on this machine
+        run: bash .github/boot-check/more-boots.sh
+      - name: Verdict
+        if: always()
+        run: |
+          cat results.txt
+          if grep -E 'server_max=(no-process|unreadable|never-booted)' results.txt; then exit 1; fi
+          # The control is expected to hit the race sometimes; a newer image must not.
+          if grep -E 'server_max=16MB|app_max=16MB' results.txt; then
+            echo "::notice::16 MB heap on API $API"
+            [ "$API" = 29 ]
+          fi
