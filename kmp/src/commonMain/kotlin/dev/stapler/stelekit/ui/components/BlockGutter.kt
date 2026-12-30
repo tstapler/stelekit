@@ -92,6 +92,7 @@ internal fun BlockGutter(
     metrics: BlockMetrics = BlockMetrics.Comfortable,
 ) {
     var isDragging by remember { mutableStateOf(false) }
+    var isLassoing by remember { mutableStateOf(false) }
     var isHovered by remember { mutableStateOf(false) }
     val useLongPress = useLongPressForDrag()
     val handle = metrics.handle
@@ -228,7 +229,8 @@ internal fun BlockGutter(
     val bulletEnd = 12.dp
     val bulletHitX = 6.dp + bulletEnd - MIN_TARGET
     var bulletCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    if (handle == HandleSpec.Hidden && isInSelectionMode) {
+    // Starting a lasso enters selection mode: keep the bullet, and its gesture, until the pointer is up.
+    if (handle == HandleSpec.Hidden && isInSelectionMode && !isLassoing) {
         // As wide as the bullet and its end padding, centred on the first text line: nothing moves.
         Checkbox(
             checked = isSelected,
@@ -247,12 +249,21 @@ internal fun BlockGutter(
             .onGloballyPositioned { bulletCoords = it }
             .dragGesture(
                 useLongPress = useLongPress,
-                onDragStart = { _ -> currentOnLassoDragStart(blockUuid) },
+                onDragStart = { _ ->
+                    isLassoing = true
+                    currentOnLassoDragStart(blockUuid)
+                },
                 onDrag = { change, _ ->
                     change.consume()
                     currentOnLassoDrag((bulletCoords?.localToRoot(change.position) ?: change.position).y)
                 },
-                onDragEnd = { currentOnLassoDragEnd() },
+                onDragEnd = {
+                    // Idle rows report a cancel when their bullet is swapped out.
+                    if (isLassoing) {
+                        isLassoing = false
+                        currentOnLassoDragEnd()
+                    }
+                },
             )
             .semantics { contentDescription = "Select blocks" }
             // The dot, drawn where it was before the hit box grew around it.

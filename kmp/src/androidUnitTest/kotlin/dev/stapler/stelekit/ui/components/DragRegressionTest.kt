@@ -91,17 +91,19 @@ class DragRegressionTest {
 
     /** Long-press drag of the handle at [index] to root y [toY], a frame between events as with a finger. */
     private fun drag(index: Int, toY: Float) {
-        val origin = handle(index).fetchSemanticsNode().boundsInRoot
-        val x = origin.center.x
+        dragFrom(handle(index).fetchSemanticsNode().boundsInRoot.center, toY)
+    }
+
+    private fun dragFrom(origin: Offset, toY: Float) {
         fun step(block: androidx.compose.ui.test.TouchInjectionScope.() -> Unit) {
             rule.onRoot().performTouchInput(block)
             rule.waitForIdle()
         }
-        step { down(Offset(x, origin.center.y)) }
+        step { down(origin) }
         rule.mainClock.advanceTimeBy(1_000)
         rule.waitForIdle()
-        step { moveTo(Offset(x, origin.center.y + 30f)) }
-        step { moveTo(Offset(x, toY)) }
+        step { moveTo(Offset(origin.x, origin.y + 30f)) }
+        step { moveTo(Offset(origin.x, toY)) }
         step { up() }
     }
 
@@ -203,6 +205,25 @@ class DragRegressionTest {
         rule.waitForIdle()
 
         assertTrue(tallTop() < 0f, "rewound to the top: ${tallTop()}")
+        fixture.scope.cancel()
+    }
+
+    @Test
+    fun lassoFromBullet_should_SelectRange_When_AnyFormat() {
+        mount(listOf(alpha, bravo, charlie, delta))
+        for (format in PageDensityFormat.entries) {
+            controller.requestFormat(format, DensityTrigger.SETTINGS)
+            fixture.blockStateManager.clearSelection()
+            rule.waitForIdle()
+            val origin = rule.onAllNodesWithContentDescription("Select blocks", useUnmergedTree = true)[0]
+                .fetchSemanticsNode().boundsInRoot.center
+            dragFrom(origin, textBounds("charlie").center.y)
+            assertEquals(
+                setOf(alpha, bravo, charlie).map { it.uuid.value }.toSet(),
+                fixture.blockStateManager.selectedBlockUuids.value,
+                "$format",
+            )
+        }
         fixture.scope.cancel()
     }
 
