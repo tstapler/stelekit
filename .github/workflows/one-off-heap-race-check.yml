@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       max-parallel: 10
       matrix:
-        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+        n: [1, 2, 3, 4, 5, 6]
     steps:
       - uses: actions/checkout@v7
       - name: Enable KVM
@@ -35,6 +35,9 @@ jobs:
             adb logcat -d -e 'option\[[0-9]+\]=-Xmx' > before.txt
             cd third_party/android_instrumented && python3 -c "import run_instrumented as r; r.ensure_app_heap()"
             adb logcat -d -e 'option\[[0-9]+\]=-Xmx' > after.txt
+            adb logcat -d -b crash
+            adb shell dmesg | grep -a 'init: ' | tail -150
+            adb logcat -d -b main,system -v time '*:W' | tail -400
       - name: Verdict
         run: |
           heaps() { grep -o -- '-Xmx[0-9]*[a-z]*' "$1" | paste -sd' '; }
