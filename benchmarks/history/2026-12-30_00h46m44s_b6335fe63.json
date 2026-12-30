@@ -1,0 +1,196 @@
+{
+  "timestamp": "2026-12-30 00:46:44 UTC",
+  "gitSha": "b6335fe63",
+  "branch": "main",
+  "benchEpoch": 2,
+  "graphConfig": "small",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 48,
+  "phase2Ms": 1439,
+  "phase3Ms": 1842,
+  "totalMs": 3330,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 22,
+  "jankLoadP50Ms": 4,
+  "jankLoadP95Ms": 11,
+  "jankFactor": 0.5,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 1164,
+      "pct": 34.6
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 373,
+      "pct": 11.1
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 231,
+      "pct": 6.9
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 229,
+      "pct": 6.8
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 116,
+      "pct": 3.4
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 101,
+      "pct": 3.0
+    },
+    {
+      "frame": "dev.stapler.stelekit.parsing.lexer.Token_[k]",
+      "samples": 95,
+      "pct": 2.8
+    },
+    {
+      "frame": "java.nio.DirectByteBuffer_[k]",
+      "samples": 90,
+      "pct": 2.7
+    },
+    {
+      "frame": "java.util.HashMap$Node[]_[k]",
+      "samples": 79,
+      "pct": 2.3
+    },
+    {
+      "frame": "java.util.LinkedHashMap_[k]",
+      "samples": 76,
+      "pct": 2.3
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 30981,
+      "pct": 94.2
+    },
+    {
+      "frame": "/home/runner/.bazel/execroot/_main/_tmp/99c3fee54b32bd13c67664c0eb152f30/sqlite-3.51.3.0-a1b6635e-3cdf-414c-91f7-a5db931744f9-libsqlitejdbc.so",
+      "samples": 839,
+      "pct": 2.6
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 378,
+      "pct": 1.1
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 144,
+      "pct": 0.4
+    },
+    {
+      "frame": "munmap",
+      "samples": 36,
+      "pct": 0.1
+    },
+    {
+      "frame": "prctl",
+      "samples": 31,
+      "pct": 0.1
+    },
+    {
+      "frame": "malloc",
+      "samples": 21,
+      "pct": 0.1
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 21,
+      "pct": 0.1
+    },
+    {
+      "frame": "free",
+      "samples": 10,
+      "pct": 0.0
+    },
+    {
+      "frame": "java/lang/AbstractStringBuilder.ensureCapacityInternal_[i]",
+      "samples": 10,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": [
+    {
+      "table": "blocks",
+      "op": "insert",
+      "calls": 6694,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 9,
+      "totalMs": 1897
+    },
+    {
+      "table": "blocks",
+      "op": "delete",
+      "calls": 440,
+      "p50": 1,
+      "p99": 16,
+      "maxMs": 8,
+      "totalMs": 421
+    },
+    {
+      "table": "pages",
+      "op": "select",
+      "calls": 461,
+      "p50": 1,
+      "p99": 5,
+      "maxMs": 5,
+      "totalMs": 114
+    },
+    {
+      "table": "wikilink_references",
+      "op": "select",
+      "calls": 440,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 6,
+      "totalMs": 85
+    },
+    {
+      "table": "wikilink_references",
+      "op": "insert",
+      "calls": 2583,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 3,
+      "totalMs": 80
+    },
+    {
+      "table": "pages",
+      "op": "insert",
+      "calls": 450,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 24,
+      "totalMs": 78
+    },
+    {
+      "table": "pages",
+      "op": "update",
+      "calls": 643,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 1,
+      "totalMs": 56
+    },
+    {
+      "table": "blocks",
+      "op": "select",
+      "calls": 230,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 3,
+      "totalMs": 47
+    }
+  ]
+}
