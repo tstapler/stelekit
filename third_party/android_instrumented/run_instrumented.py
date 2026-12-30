@@ -141,13 +141,13 @@ def wait_for_boot():
 
 
 def ensure_app_heap():
-    """Restart the framework once per boot on emulators that set the app heap after zygote may have started.
+    """Restart zygote once per boot on emulators that set the app heap after zygote may have started.
 
     Every app gets the heap zygote started with. Android 10 and 11 emulator images copy it from the kernel
     command line into dalvik.vm.heapsize in init's `on boot`, which runs after `zygote-start`. When zygote
     wins that race it falls back to 16 MB until the emulator stops, and the runner dies with OutOfMemoryError
     before any test starts. The property reads correctly by then, so it cannot show who won; restarting
-    zygote now that the property is set removes the race.
+    it now that the property is set removes the race.
     """
     if not getprop("ro.kernel.qemu.dalvik.vm.heapsize") or getprop(HEAP_PINNED) == "1":
         return
@@ -161,10 +161,11 @@ def ensure_app_heap():
         print("warning: no root on this device; its apps may have a 16 MB heap", flush=True)
         return
     wait_for_boot()
-    adb("shell", "stop")
     # It would stay 1 across the restart; the framework sets it again once it is back.
     adb("shell", "setprop", "sys.boot_completed", "0")
-    adb("shell", "start")
+    # When system_server dies, zygote exits and init starts it again. `stop` and `start`, or restarting zygote
+    # itself, can start the new system_server before the old one is gone; it then dies and all restarts twice.
+    adb("shell", "kill -9 $(pidof system_server)")
     wait_for_boot()
     adb("shell", "setprop", HEAP_PINNED, "1")
     # zygote logs its options: the first boot's lines show who won the race, the last ones what apps get now.

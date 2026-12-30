@@ -41,8 +41,8 @@ case "$1" in
       "id -u") echo 0; exit 0 ;;
       "setprop sys.boot_completed") echo "$4" > "$ADBLOG.booted"; echo "booted=$4" >> "$ADBLOG"; exit 0 ;;
       "setprop debug.stelekit.app_heap_pinned") echo "$4" > "$ADBLOG.pinned"; echo "pinned=$4" >> "$ADBLOG"; exit 0 ;;
-      "stop "|"start ") echo "$2" >> "$ADBLOG"
-        [ "$2 $FAKE" = "start late_heap" ] && { echo 1 > "$ADBLOG.booted"; touch "$ADBLOG.restarted"; }
+      "kill -9 "*system_server*) echo restart >> "$ADBLOG"
+        [ "$FAKE" = late_heap ] && { echo 1 > "$ADBLOG.booted"; touch "$ADBLOG.restarted"; }
         exit 0 ;;
     esac
     case "$FAKE" in
@@ -87,15 +87,15 @@ device hang 3 && fail "hung run should not pass"
 grep -q '^INSTRUMENTATION_STATUS: test=slow' "$tmp/out" || fail "output not streamed: $(cat "$tmp/out")"
 
 # An emulator whose init may set the heap after zygote started crashes every run (a fine-looking property included)
-# until the framework restarts. That happens once per boot, before the tests install.
+# until zygote restarts. That happens once per boot, before the tests install.
 forget_boot() { rm -f "$ADBLOG" "$ADBLOG.booted" "$ADBLOG.pinned" "$ADBLOG.restarted"; }
 forget_boot
 device ok; [[ ! -e "$ADBLOG" ]] || fail "a device without the race must not be restarted: $(cat "$ADBLOG")"
 device late_heap || fail "late heap should be pinned: $(cat "$tmp/out")"
-[[ $(tr '\n' ' ' < "$ADBLOG") == "root stop booted=0 start pinned=1 " ]] || fail "restart sequence: $(cat "$ADBLOG")"
-[[ $(grep -m1 -E '^\+ adb (install|shell start)' "$tmp/out") == '+ adb shell start' ]] || fail "installed before the restart"
+[[ $(tr '\n' ' ' < "$ADBLOG") == "root booted=0 restart pinned=1 " ]] || fail "restart sequence: $(cat "$ADBLOG")"
+[[ $(grep -m1 -E '^\+ adb (install|shell kill)' "$tmp/out") == '+ adb shell kill'* ]] || fail "installed before the restart"
 device late_heap || fail "second run on the same boot should pass: $(cat "$tmp/out")"
-[[ $(grep -c '^stop' "$ADBLOG") == 1 ]] || fail "restarted twice in one boot: $(cat "$ADBLOG")"
+[[ $(grep -c '^restart' "$ADBLOG") == 1 ]] || fail "restarted twice in one boot: $(cat "$ADBLOG")"
 forget_boot
 device late_heap_never_back 5 && fail "a framework that does not come back should not pass"
 grep -q '^+ adb install' "$tmp/out" && fail "installed before the framework was back: $(cat "$tmp/out")"
