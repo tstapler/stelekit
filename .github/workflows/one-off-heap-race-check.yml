@@ -1,0 +1,47 @@
+# One-off proof, for a throwaway branch only (never merged): boots the CI emulator 20 times and compares
+# the heap zygote started with before and after ensure_app_heap(). No Bazel build, so about 3 minutes a job.
+name: One-off emulator heap race check
+on:
+  push:
+    branches: [ci/emulator-heap-race-check]
+permissions:
+  contents: read
+jobs:
+  boot:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
+          disable-animations: true
+          script: |
+            adb logcat -d -e 'option\[[0-9]+\]=-Xmx' > before.txt
+            cd third_party/android_instrumented && python3 -c "import run_instrumented as r; r.ensure_app_heap()"
+            adb logcat -d -e 'option\[[0-9]+\]=-Xmx' > after.txt
+      - name: Verdict
+        run: |
+          heaps() { grep -o -- '-Xmx[0-9]*[a-z]*' "$1" | paste -sd' '; }
+          before=$(heaps before.txt); after=$(heaps after.txt)
+          echo "before: $before"; echo "after:  $after"
+          # after.txt repeats the first boot's lines, then has the restarted zygotes' own.
+          new=${after#"$before"}
+          case "$before" in *-Xmx16m*) echo "::notice::race hit on boot ${{ matrix.n }}" ;; esac
+          [ -n "$before" ] && [ -n "$new" ] || { echo "::error::no zygote heap in the log"; exit 1; }
+          case "$new" in *-Xmx16m*) echo "::error::still 16 MB after the restart"; exit 1 ;; esac
