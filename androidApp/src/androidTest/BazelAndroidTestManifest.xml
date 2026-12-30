@@ -1,9 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="dev.stapler.stelekit.test">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <instrumentation
         android:name="androidx.test.runner.AndroidJUnitRunner"
         android:targetPackage="dev.stapler.stelekit" />
-    <application />
+    <!-- android_binary(instruments) merges the app's library manifests into this one but leaves the app's
+         classes out of this APK, so a provider merged here crashes this package's process at start.
+         ActivityScenario's EmptyActivity runs in that process, and each close then waits 45 s for it. -->
+    <application>
+        <provider tools:node="removeAll" />
+    </application>
 </manifest>

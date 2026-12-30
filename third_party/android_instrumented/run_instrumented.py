@@ -192,6 +192,8 @@ def main(argv):
     if status:
         last = text.strip().splitlines()[-1:] or [""]
         problem = "; ".join(filter(None, ["adb exited %d: %s" % (status, last[0]), problem]))
+    # A crash of the test package's own process fails no test, it only makes ActivityScenario wait it out.
+    print(adb("logcat", "-d", "-b", "crash", "-t", "200", check=False).stdout, flush=True)
     # Uninstall after reporting, so a wedged device cannot swallow the report.
     try:
         xml = os.environ.get("XML_OUTPUT_FILE")
