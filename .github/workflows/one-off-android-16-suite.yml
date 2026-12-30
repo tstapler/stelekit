@@ -1,0 +1,93 @@
+# One-off, for a throwaway branch only (never merged): the full instrumented suite on Android 16, on two machines,
+# from one build of the APKs. Failures are reported, not fatal, so that both suites always run to the end.
+name: One-off Android 16 suite
+on:
+  push:
+    branches: [ci/emulator-newer-android-boot-check]
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          packages: "platform-tools"
+      - run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-version: ""
+          disk-cache: shared
+          repository-cache: true
+          external-cache: true
+          cache-save: false
+      - name: Build the app and test APKs
+        run: |
+          targets="//androidApp:android_app_for_test.apk //androidApp:android_app_instrumented_apk.apk //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_apk.apk"
+          # shellcheck disable=SC2086  # a list of targets
+          bazel build --config=android $targets || bazel build --config=android $targets
+          mkdir apks
+          cp bazel-bin/androidApp/android_app_for_test.apk bazel-bin/androidApp/android_app_instrumented_apk.apk \
+            bazel-bin/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_apk.apk apks/
+          ls -l apks
+      - uses: actions/upload-artifact@v7
+        with:
+          name: one-off-apks
+          path: apks/
+          compression-level: 0
+          retention-days: 2
+  suite:
+    needs: build
+    name: api ${{ matrix.api }} (${{ matrix.n }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [36]
+        n: [1, 2]
+    env:
+      API: ${{ matrix.api }}
+      CLOUD: any
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: one-off-apks
+          path: apks
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: default
+          arch: x86_64
+          profile: pixel_5
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
+          disable-animations: true
+          script: |
+            bash .github/boot-check/measure.sh 1
+            bash .github/boot-check/suite.sh apks
+      - name: Report
+        if: always()
+        run: python3 .github/boot-check/report.py suite-out
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: one-off-suite-${{ matrix.api }}-${{ matrix.n }}
+          path: suite-out/
+          retention-days: 7
