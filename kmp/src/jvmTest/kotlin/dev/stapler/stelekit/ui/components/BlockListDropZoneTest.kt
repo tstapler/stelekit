@@ -124,4 +124,14 @@ class BlockListDropZoneTest {
         val result = computeDropTarget(50f, bounds, emptySet(), setOf("someone-else"), minChildZonePx, outOfBoundsMarginPx)
         assertFalse(result.isBlocked)
     }
+
+    @Test
+    fun computeDropTarget_should_ReturnAboveChildBelow_When_RowIs32dp() {
+        val row = mapOf("row" to (0f to 32f))
+        val zones = listOf(5f, 16f, 27f).map {
+            computeDropTarget(it, row, emptySet(), emptySet(), minChildZonePx = 8f, outOfBoundsMarginPx).zone
+        }
+        assertEquals(listOf(DropZone.ABOVE, DropZone.CHILD, DropZone.BELOW), zones)
+    }
+
 }

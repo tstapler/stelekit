@@ -45,6 +45,7 @@ class BlockListDragGeometryTest {
     private var blocks by mutableStateOf((1..10).map { fixtureBlock(it, "b$it") })
     private var selected by mutableStateOf(emptySet<String>())
     private var dragging by mutableStateOf(false)
+    private var collapsed by mutableStateOf(emptySet<String>())
     private val scroll = ScrollState(0)
     private val moves = mutableListOf<Pair<String?, String?>>()
     private val autoSelected = mutableListOf<String>()
@@ -58,6 +59,7 @@ class BlockListDragGeometryTest {
                     BlockList(
                         blocks = blocks,
                         editingBlockUuid = null,
+                        collapsedBlocks = collapsed,
                         selectedBlockUuids = selected,
                         isInSelectionMode = selected.isNotEmpty(),
                         onStartEditing = {},
@@ -187,6 +189,22 @@ class BlockListDragGeometryTest {
             "ghost centre ${ghost.center.y} is more than a row (${height}px) from the pointer $pointer",
         )
         release()
+    }
+
+    @Test
+    fun drag_should_NeverTargetHiddenBlock_When_ParentCollapsed() {
+        val parent = blocks[1]
+        blocks = blocks.map { if (it.content in setOf("b3", "b4")) it.copy(parentUuid = parent.uuid, level = 1) else it }
+        mount()
+        collapsed = setOf(parent.uuid.value)
+        rule.waitForIdle()
+
+        // b5 now sits where the hidden b3 was drawn.
+        startDrag(5)
+        moveTo(row(2).let { (top, height) -> top + height * 0.875f })
+        release()
+
+        assertEquals(listOf<Pair<String?, String?>>(null to block("b5").uuid.value), moves)
     }
 
     /** Row tops and text left edges in dp. */

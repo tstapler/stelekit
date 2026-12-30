@@ -1,5 +1,10 @@
 package dev.stapler.stelekit.ui.components
 
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
@@ -309,25 +314,16 @@ internal fun BlockItem(
         // the highlighted row" its own unambiguous affordance, on top of (not instead of) the
         // existing indented divider.
         val dividerColor = MaterialTheme.colorScheme.primary
-        Column(
-            modifier = if (dropAsChild) {
-                Modifier.background(dividerColor.copy(alpha = 0.12f))
-            } else {
-                Modifier
-            }
-        ) {
         val indent = when {
             dropAsChild -> metrics.indentStep * (block.level + 1)
             dropAbove || dropBelow -> metrics.indentStep * block.level
             else -> 0.dp
         }
-        if (dropAbove) {
-            HorizontalDivider(
-                color = dividerColor,
-                thickness = 2.dp,
-                modifier = Modifier.padding(start = indent)
-            )
-        }
+        Column(
+            modifier = Modifier
+                .then(if (dropAsChild) Modifier.background(dividerColor.copy(alpha = 0.12f)) else Modifier)
+                .dropIndicator(dividerColor, indent, atTop = dropAbove, atBottom = dropBelow || dropAsChild)
+        ) {
         Row(
             modifier = modifier
                 .fillMaxWidth()
@@ -465,6 +461,7 @@ internal fun BlockItem(
                                 onToggleSelect = onToggleSelect,
                                 onLongPressSelect = onLongPressSelect,
                                 modifier = Modifier.weight(1f),
+                                contentVerticalPadding = metrics.cardVerticalPadding,
                                 fallback = { fallbackContent, fallbackModifier ->
                                     CodeFenceBlock(
                                         content = fallbackContent,
@@ -600,13 +597,6 @@ internal fun BlockItem(
                 }
             }
         }
-        if (dropBelow || dropAsChild) {
-            HorizontalDivider(
-                color = dividerColor,
-                thickness = 2.dp,
-                modifier = Modifier.padding(start = indent)
-            )
-        }
         } // end Column
 
         // Render page-suggestion confirmation popup (left-click)
@@ -703,6 +693,18 @@ internal fun BlockItem(
         }
     }
 }
+
+/** A 2dp line along the row's top or bottom edge, starting [indent] in from the start side. */
+private fun Modifier.dropIndicator(color: Color, indent: Dp, atTop: Boolean, atBottom: Boolean): Modifier =
+    if (!atTop && !atBottom) this else drawWithContent {
+        drawContent()
+        val thickness = 2.dp.toPx()
+        val start = indent.toPx()
+        val left = if (layoutDirection == LayoutDirection.Ltr) start else 0f
+        val line = Size(size.width - start, thickness)
+        if (atTop) drawRect(color, topLeft = Offset(left, 0f), size = line)
+        if (atBottom) drawRect(color, topLeft = Offset(left, size.height - thickness), size = line)
+    }
 
 /** Counts leading `#` characters in [content] to determine heading level (1–6). */
 private fun headingLevelFromContent(content: String): Int {

@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.graphicsLayer
@@ -246,7 +247,8 @@ fun BlockList(
 
     var isShiftDown by remember { mutableStateOf(false) }
     var dragState by remember { mutableStateOf<BlockDragState?>(null) }
-    var blockBounds by remember { mutableStateOf<Map<String, Pair<Float, Float>>>(emptyMap()) }
+    // Read only by gesture callbacks, never during composition. Insertion order is kept for tie-breaks.
+    val blockBounds = remember { LinkedHashMap<String, Pair<Float, Float>>() }
     var dropTargetUuid by remember { mutableStateOf<String?>(null) }
     var currentDropZone by remember { mutableStateOf<DropZone?>(null) }
     var isDropBlocked by remember { mutableStateOf(false) }
@@ -283,7 +285,8 @@ fun BlockList(
     // px, and the dragged selection's own subtree (own UUIDs + all descendants) precomputed once
     // per drag rather than walked on every pointer-move tick.
     val density = LocalDensity.current
-    val minChildZonePx = with(density) { 12.dp.toPx() }
+    val metrics = currentBlockMetrics()
+    val minChildZonePx = with(density) { metrics.childDropZoneFloor.toPx() }
     val outOfBoundsMarginPx = with(density) { 2000.dp.toPx() }
     val blockedTargetUuids = remember(dragState?.draggedUuids) {
         val uuids = dragState?.draggedUuids ?: emptySet()
@@ -422,6 +425,7 @@ fun BlockList(
 
                 val isDropTarget = dragState != null && dropTargetUuid == block.uuid.value
                 val isCutBlock = cutBlockUuids.isNotEmpty() && block.uuid.value in cutBlockUuids
+                DisposableEffect(Unit) { onDispose { blockBounds.remove(block.uuid.value) } }
                 Box(modifier = if (isCutBlock) Modifier.graphicsLayer { alpha = 0.4f } else Modifier) {
                 CompositionLocalProvider(
                     LocalCrossBlockSelectionState provides dragSelectState,
@@ -573,7 +577,7 @@ fun BlockList(
                         val parent = columnCoords
                         if (parent != null) {
                             val top = parent.localPositionOf(coords, androidx.compose.ui.geometry.Offset.Zero).y
-                            blockBounds = blockBounds + (block.uuid.value to Pair(top, top + coords.size.height))
+                            blockBounds[block.uuid.value] = Pair(top, top + coords.size.height)
                         }
                     },
                 )
@@ -592,7 +596,7 @@ fun BlockList(
                 modifier = Modifier
                     .offset(
                         x = 16.dp,
-                        y = with(density) { currentDragState.pointerOffsetY.toDp() } - 24.dp
+                        y = with(density) { currentDragState.pointerOffsetY.toDp() } - metrics.dragGhostOffset
                     )
                     .align(Alignment.TopStart)
                     .zIndex(10f)
