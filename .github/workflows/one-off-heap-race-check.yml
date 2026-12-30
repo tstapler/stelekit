@@ -12,9 +12,9 @@ jobs:
     timeout-minutes: 15
     strategy:
       fail-fast: false
-      max-parallel: 10
+      max-parallel: 14
       matrix:
-        n: [1, 2, 3, 4, 5, 6]
+        n: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v7
       - name: Enable KVM
@@ -37,7 +37,6 @@ jobs:
             adb logcat -d -e 'option\[[0-9]+\]=-Xmx' > after.txt
             adb logcat -d -b crash
             adb shell dmesg | grep -a 'init: ' | tail -150
-            adb logcat -d -b main,system -v time '*:W' | tail -400
       - name: Verdict
         run: |
           heaps() { grep -o -- '-Xmx[0-9]*[a-z]*' "$1" | paste -sd' '; }
@@ -48,3 +47,6 @@ jobs:
           case "$before" in *-Xmx16m*) echo "::notice::race hit on boot ${{ matrix.n }}" ;; esac
           [ -n "$before" ] && [ -n "$new" ] || { echo "::error::no zygote heap in the log"; exit 1; }
           case "$new" in *-Xmx16m*) echo "::error::still 16 MB after the restart"; exit 1 ;; esac
+          starts=$(grep -c 'zygote64: option.*-Xmx64m' after.txt)
+          echo "zygote64 starts: $starts"
+          [ "$starts" = 2 ] || { echo "::error::expected 2 zygote64 starts"; exit 1; }
