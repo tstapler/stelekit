@@ -8,6 +8,7 @@ import androidx.compose.ui.input.pointer.isShiftPressed
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.SideEffect
@@ -98,6 +99,13 @@ internal fun BlockViewer(
         onUnavailableLinkTap = onUnavailableLinkTap,
     )
 }
+
+/**
+ * The enclosing row's screen-reader actions. Applied inside the text's padding, because semantics
+ * placed outside it would grow the text node's bounds to the whole row.
+ */
+@Suppress("CompositionLocalAllowlist") // row-scoped; threading it would widen four viewers for one modifier
+internal val LocalBlockRowActions = compositionLocalOf<Modifier> { Modifier }
 
 /**
  * Renders text with clickable wiki links [[Page Name]], #tags,
@@ -255,6 +263,7 @@ fun WikiLinkText(
         onTextLayout = { textLayoutResult = it },
         modifier = modifier
             .padding(vertical = currentBlockMetrics().textVerticalPadding)
+            .then(LocalBlockRowActions.current)
             .onGloballyPositioned { textCoords = it }
             .then(highlightModifier)
             // isInSelectionMode is a key (not just annotatedString) so this coroutine

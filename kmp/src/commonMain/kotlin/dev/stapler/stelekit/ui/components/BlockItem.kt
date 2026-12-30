@@ -18,6 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
@@ -357,6 +360,18 @@ internal fun BlockItem(
                 metrics = metrics,
             )
 
+            // Screen readers focus the content, so the reorder actions live there. Text rows take them
+            // through [LocalBlockRowActions]; other content gets them on its root.
+            val rowActions = Modifier.semantics {
+                customActions = listOf(
+                    CustomAccessibilityAction("Move up") { onMoveUp(); true },
+                    CustomAccessibilityAction("Move down") { onMoveDown(); true },
+                    CustomAccessibilityAction("Indent") { onIndent(); true },
+                    CustomAccessibilityAction("Outdent") { onOutdent(); true },
+                )
+            }
+            val contentModifier = Modifier.weight(1f).then(rowActions)
+
             if (!block.isLoaded) {
                 Text(
                     text = "Loading...",
@@ -398,7 +413,7 @@ internal fun BlockItem(
                     onMoveDown = onMoveDown,
                     onFocusUp = onFocusUp,
                     onFocusDown = onFocusDown,
-                    modifier = Modifier.weight(1f),
+                    modifier = contentModifier,
                     textStyle = if (block.blockType is BlockType.Heading) {
                         headingTextStyle(headingLevelFromContent(block.content))
                     } else {
@@ -429,7 +444,7 @@ internal fun BlockItem(
                     pageRepository = queryContext.pageRepository,
                     onStartEditing = onStartEditing,
                     onLinkClick = onLinkClick,
-                    modifier = Modifier.weight(1f),
+                    modifier = contentModifier,
                 ) else when (tableAwareBlockType) {
                     is BlockType.ImageAnnotation -> ImageAnnotationBlockItem(
                         block = block,
@@ -438,25 +453,27 @@ internal fun BlockItem(
                         isInSelectionMode = isInSelectionMode,
                         onToggleSelect = onToggleSelect,
                         onLongPressSelect = onLongPressSelect,
-                        modifier = Modifier.weight(1f),
+                        modifier = contentModifier,
                     )
-                    is BlockType.Heading -> HeadingBlock(
-                        content = block.content,
-                        level = headingLevelFromContent(block.content),
-                        linkColor = linkColor,
-                        onStartEditing = onStartEditing,
-                        onLinkClick = onLinkClick,
-                        isInSelectionMode = isInSelectionMode,
-                        onToggleSelect = onToggleSelect,
-                        onLongPressSelect = onLongPressSelect,
-                        modifier = Modifier.weight(1f),
-                    )
+                    is BlockType.Heading -> CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
+                        HeadingBlock(
+                            content = block.content,
+                            level = headingLevelFromContent(block.content),
+                            linkColor = linkColor,
+                            onStartEditing = onStartEditing,
+                            onLinkClick = onLinkClick,
+                            isInSelectionMode = isInSelectionMode,
+                            onToggleSelect = onToggleSelect,
+                            onLongPressSelect = onLongPressSelect,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     is BlockType.ThematicBreak -> ThematicBreakBlock(
                         onStartEditing = onStartEditing,
                         isInSelectionMode = isInSelectionMode,
                         onToggleSelect = onToggleSelect,
                         onLongPressSelect = onLongPressSelect,
-                        modifier = Modifier.weight(1f),
+                        modifier = contentModifier,
                     )
                     is BlockType.CodeFence -> {
                         val language = codeFenceLanguage(block.content)
@@ -467,7 +484,7 @@ internal fun BlockItem(
                                 isInSelectionMode = isInSelectionMode,
                                 onToggleSelect = onToggleSelect,
                                 onLongPressSelect = onLongPressSelect,
-                                modifier = Modifier.weight(1f),
+                                modifier = contentModifier,
                                 contentVerticalPadding = metrics.cardVerticalPadding,
                                 fallback = { fallbackContent, fallbackModifier ->
                                     CodeFenceBlock(
@@ -489,31 +506,35 @@ internal fun BlockItem(
                                 isInSelectionMode = isInSelectionMode,
                                 onToggleSelect = onToggleSelect,
                                 onLongPressSelect = onLongPressSelect,
-                                modifier = Modifier.weight(1f),
+                                modifier = contentModifier,
                             )
                         }
                     }
-                    is BlockType.Blockquote -> BlockquoteBlock(
-                        content = block.content,
-                        linkColor = linkColor,
-                        onStartEditing = onStartEditing,
-                        onLinkClick = onLinkClick,
-                        isInSelectionMode = isInSelectionMode,
-                        onToggleSelect = onToggleSelect,
-                        onLongPressSelect = onLongPressSelect,
-                        modifier = Modifier.weight(1f),
-                    )
-                    is BlockType.OrderedListItem -> OrderedListItemBlock(
-                        content = block.content,
-                        number = orderedListNumber(block.content),
-                        linkColor = linkColor,
-                        onStartEditing = onStartEditing,
-                        onLinkClick = onLinkClick,
-                        isInSelectionMode = isInSelectionMode,
-                        onToggleSelect = onToggleSelect,
-                        onLongPressSelect = onLongPressSelect,
-                        modifier = Modifier.weight(1f),
-                    )
+                    is BlockType.Blockquote -> CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
+                        BlockquoteBlock(
+                            content = block.content,
+                            linkColor = linkColor,
+                            onStartEditing = onStartEditing,
+                            onLinkClick = onLinkClick,
+                            isInSelectionMode = isInSelectionMode,
+                            onToggleSelect = onToggleSelect,
+                            onLongPressSelect = onLongPressSelect,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    is BlockType.OrderedListItem -> CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
+                        OrderedListItemBlock(
+                            content = block.content,
+                            number = orderedListNumber(block.content),
+                            linkColor = linkColor,
+                            onStartEditing = onStartEditing,
+                            onLinkClick = onLinkClick,
+                            isInSelectionMode = isInSelectionMode,
+                            onToggleSelect = onToggleSelect,
+                            onLongPressSelect = onLongPressSelect,
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
                     is BlockType.Table -> {
                         val tableCommit = LocalTableCommitAction.current
                         val openSheet = LocalOpenTableSheetAction.current
@@ -538,7 +559,7 @@ internal fun BlockItem(
                             isInSelectionMode = isInSelectionMode,
                             onToggleSelect = onToggleSelect,
                             onLongPressSelect = onLongPressSelect,
-                            modifier = Modifier.weight(1f),
+                            modifier = contentModifier,
                         )
                     }
                     is BlockType.RawHtml -> CodeFenceBlock(
@@ -551,7 +572,7 @@ internal fun BlockItem(
                         isInSelectionMode = isInSelectionMode,
                         onToggleSelect = onToggleSelect,
                         onLongPressSelect = onLongPressSelect,
-                        modifier = Modifier.weight(1f),
+                        modifier = contentModifier,
                     )
                     else -> {
                         val imageData = remember(block.content) { extractSingleImageNode(block.content) }
@@ -571,34 +592,36 @@ internal fun BlockItem(
                                 isInSelectionMode = isInSelectionMode,
                                 onToggleSelect = onToggleSelect,
                                 onLongPressSelect = onLongPressSelect,
-                                modifier = Modifier.weight(1f),
+                                modifier = contentModifier,
                             )
                         } else {
-                            BlockViewer( // BULLET, PARAGRAPH, unknown
-                                content = block.content,
-                                textColor = textColor,
-                                linkColor = linkColor,
-                                resolvedRefs = resolvedRefs,
-                                onLinkClick = onLinkClick,
-                                onStartEditing = onStartEditing,
-                                modifier = Modifier.weight(1f),
-                                isShiftDown = isShiftDown,
-                                onShiftClick = onShiftClick,
-                                isInSelectionMode = isInSelectionMode,
-                                onToggleSelect = onToggleSelect,
-                                onLongPressSelect = onLongPressSelect,
-                                suggestionMatcher = suggestionMatcher,
-                                onSuggestionClick = { canonicalName, contentStart, contentEnd ->
-                                    suggestionState = SuggestionState(canonicalName, contentStart, contentEnd, block.content)
-                                },
-                                onSuggestionRightClick = { canonicalName, contentStart, contentEnd ->
-                                    contextMenuState = SuggestionState(canonicalName, contentStart, contentEnd, block.content)
-                                },
-                                onUrlRightClick = onArchiveUrl?.let { archive -> { url -> archive(url, block.uuid.value) } },
-                                hasSectionFilter = hasSectionFilter,
-                                localPageNames = localPageNames,
-                                onUnavailableLinkTap = onUnavailableLinkTap,
-                            )
+                            CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
+                                BlockViewer( // BULLET, PARAGRAPH, unknown
+                                    content = block.content,
+                                    textColor = textColor,
+                                    linkColor = linkColor,
+                                    resolvedRefs = resolvedRefs,
+                                    onLinkClick = onLinkClick,
+                                    onStartEditing = onStartEditing,
+                                    modifier = Modifier.weight(1f),
+                                    isShiftDown = isShiftDown,
+                                    onShiftClick = onShiftClick,
+                                    isInSelectionMode = isInSelectionMode,
+                                    onToggleSelect = onToggleSelect,
+                                    onLongPressSelect = onLongPressSelect,
+                                    suggestionMatcher = suggestionMatcher,
+                                    onSuggestionClick = { canonicalName, contentStart, contentEnd ->
+                                        suggestionState = SuggestionState(canonicalName, contentStart, contentEnd, block.content)
+                                    },
+                                    onSuggestionRightClick = { canonicalName, contentStart, contentEnd ->
+                                        contextMenuState = SuggestionState(canonicalName, contentStart, contentEnd, block.content)
+                                    },
+                                    onUrlRightClick = onArchiveUrl?.let { archive -> { url -> archive(url, block.uuid.value) } },
+                                    hasSectionFilter = hasSectionFilter,
+                                    localPageNames = localPageNames,
+                                    onUnavailableLinkTap = onUnavailableLinkTap,
+                                )
+                            }
                         }
                     }
                 }
@@ -714,7 +737,7 @@ private fun Modifier.dropIndicator(color: Color, indent: Dp, atTop: Boolean, atB
     }
 
 /** Where the viewer of each block type puts its text; the raw-text editor starts in the same place. */
-private fun editorPadding(type: BlockType, metrics: BlockMetrics): PaddingValues = when (type) {
+internal fun editorPadding(type: BlockType, metrics: BlockMetrics): PaddingValues = when (type) {
     is BlockType.Heading -> PaddingValues(top = metrics.headingTopPadding, bottom = metrics.headingBottomPadding)
     // Accent bar and gap on the left; the quote's padding plus its text's.
     BlockType.Blockquote -> PaddingValues(

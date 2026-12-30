@@ -1,10 +1,24 @@
 package dev.stapler.stelekit.ui.components
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collectLatest
 import dev.stapler.stelekit.model.BlockUuid
 import dev.stapler.stelekit.ui.screens.SearchViewModel
 import dev.stapler.stelekit.ui.state.BlockStateManager
+
+private const val MOVE_NOTICE_MILLIS = 2500L
 
 // liveSelectionStart must win: editingCursorIndex is stale once set by a structural op
 // (merge/split/indent) and never cleared, so preferring it stranded tag inserts at old positions.
@@ -88,6 +102,30 @@ fun EditorToolbar(
         )
     }
 
+    var moveNotice by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(blockStateManager) {
+        blockStateManager.moveNotices.collectLatest {
+            moveNotice = it
+            delay(MOVE_NOTICE_MILLIS)
+            moveNotice = null
+        }
+    }
+
+    Column(modifier = modifier) {
+    moveNotice?.let { notice ->
+        Surface(
+            color = MaterialTheme.colorScheme.inverseSurface,
+            modifier = Modifier.align(Alignment.CenterHorizontally),
+        ) {
+            Text(
+                notice,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .semantics { liveRegion = LiveRegionMode.Polite },
+            )
+        }
+    }
     MobileBlockToolbar(
         editingBlockId = editingBlockUuid?.value,
         onIndent = { blockUuid -> blockStateManager.indentBlock(BlockUuid(blockUuid)) },
@@ -174,6 +212,6 @@ fun EditorToolbar(
         onClearClipboard = { blockStateManager.clearClipboard() },
         onSelectAll = onSelectAll,
         isLeftHanded = isLeftHanded,
-        modifier = modifier,
     )
+    } // end Column
 }

@@ -21,6 +21,10 @@ import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.zIndex
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -47,6 +51,19 @@ private fun Modifier.dragGesture(
             onDragStart = onDragStart, onDrag = onDrag, onDragEnd = onDragEnd, onDragCancel = onDragEnd,
         )
     }
+}
+
+/** WCAG 2.5.8: no control's hit box is smaller than this, in any density. */
+private val MIN_TARGET = 24.dp
+
+/**
+ * A [MIN_TARGET] square hit box around a smaller control without moving anything: the row still sees
+ * [width] x [height], and the square is placed at ([x], [y]) from that slot's corner.
+ */
+private fun Modifier.hitBox(width: Dp, height: Dp, x: Dp, y: Dp): Modifier = layout { measurable, _ ->
+    val side = MIN_TARGET.roundToPx()
+    val placeable = measurable.measure(Constraints.fixed(side, side))
+    layout(width.roundToPx(), height.roundToPx()) { placeable.placeRelative(x.roundToPx(), y.roundToPx()) }
 }
 
 /**
@@ -97,7 +114,7 @@ internal fun BlockGutter(
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = { onToggleSelect() },
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(MIN_TARGET)
             )
         }
     } else {
@@ -171,8 +188,12 @@ internal fun BlockGutter(
             imageVector = if (isCollapsed) Icons.AutoMirrored.Filled.KeyboardArrowRight else Icons.Default.KeyboardArrowDown,
             contentDescription = if (isCollapsed) "Expand" else "Collapse",
             modifier = Modifier
-                .size(18.dp)
+                .zIndex(1f)
+                .hitBox(width = 18.dp, height = 18.dp, x = (-4).dp, y = 0.dp)
                 .clickable { onToggleCollapse() }
+                .padding(start = 4.dp)
+                .wrapContentSize(Alignment.TopStart)
+                .size(18.dp)
                 .padding(end = 4.dp),
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -194,12 +215,16 @@ internal fun BlockGutter(
         Checkbox(
             checked = isSelected,
             onCheckedChange = { onToggleSelect() },
-            modifier = Modifier.padding(top = metrics.textVerticalPadding).size(18.dp),
+            modifier = Modifier
+                .zIndex(1f)
+                .padding(top = metrics.textVerticalPadding)
+                .hitBox(width = 18.dp, height = 18.dp, x = (-3).dp, y = (-3).dp),
         )
     } else Box(
         modifier = Modifier
+            .zIndex(1f)
             .padding(end = 12.dp, top = metrics.textVerticalPadding + 6.dp)
-            .size(6.dp)
+            .hitBox(width = 6.dp, height = 6.dp, x = (-2).dp, y = (-9).dp)
             .onGloballyPositioned { bulletCoords = it }
             .dragGesture(
                 useLongPress = useLongPress,
@@ -210,11 +235,15 @@ internal fun BlockGutter(
                 },
                 onDragEnd = onLassoDragEnd,
             )
+            .semantics { contentDescription = "Select blocks" }
+            // The dot, drawn where it was before the hit box grew around it.
+            .padding(start = 2.dp, top = 9.dp)
+            .wrapContentSize(Alignment.TopStart)
+            .size(6.dp)
             .background(
                 color = StelekitTheme.colors.bullet,
                 shape = androidx.compose.foundation.shape.CircleShape
             )
-            .semantics { contentDescription = "Select blocks" }
     )
 
     // DEBUG: Show level to diagnose indentation issues

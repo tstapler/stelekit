@@ -52,6 +52,8 @@ private const val MAX_OUTSTANDING_CONTENTS = 16
 private const val OUTSTANDING_MAX_AGE = 64
 private const val MAX_TRACKED_BLOCKS = 8
 
+internal const val NO_SIBLING_TO_MOVE_PAST = "No sibling to move past"
+
 /**
  * Single source of truth for block state across all screens (JournalsView, PageView).
  *
@@ -163,6 +165,16 @@ class BlockStateManager(
     private suspend fun writeMoveBlockDown(uuid: BlockUuid) =
         writeActor?.execute { blockRepository.moveBlockDown(uuid) }
             ?: blockRepository.moveBlockDown(uuid)
+
+    private val _moveNotices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** Why a move did nothing, for the toolbar to show and announce. */
+    val moveNotices: SharedFlow<String> = _moveNotices.asSharedFlow()
+
+    private fun List<Block>.siblingsOf(blockUuid: BlockUuid): List<Block> {
+        val parent = firstOrNull { it.uuid == blockUuid }?.parentUuid
+        return filter { it.parentUuid == parent }.sortedBy { it.position }
+    }
 
     // ---- Active page sessions ----
 
@@ -1485,6 +1497,10 @@ class BlockStateManager(
     override fun moveBlockUp(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
         val before = takePageSnapshot(pageUuid)
+        if (before.siblingsOf(blockUuid).firstOrNull()?.uuid == blockUuid) {
+            _moveNotices.tryEmit(NO_SIBLING_TO_MOVE_PAST)
+            return@launch
+        }
         writeMoveBlockUp(blockUuid)
         refreshBlocksForPage(blockUuid)
         val after = takePageSnapshot(pageUuid)
@@ -1497,6 +1513,10 @@ class BlockStateManager(
     override fun moveBlockDown(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
         val before = takePageSnapshot(pageUuid)
+        if (before.siblingsOf(blockUuid).lastOrNull()?.uuid == blockUuid) {
+            _moveNotices.tryEmit(NO_SIBLING_TO_MOVE_PAST)
+            return@launch
+        }
         writeMoveBlockDown(blockUuid)
         refreshBlocksForPage(blockUuid)
         val after = takePageSnapshot(pageUuid)
