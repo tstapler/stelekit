@@ -48,12 +48,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: false  # bazel-ci.yml's main runs fill the shared caches
@@ -204,3 +205,7 @@ jobs:
             benchmarks/android-history/
             benchmarks/android-resource-history/
           retention-days: 30
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush

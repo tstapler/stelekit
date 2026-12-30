@@ -52,12 +52,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb xauth unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -112,6 +113,10 @@ jobs:
           test -x opt/stelekit/bin/stelekit
           test -s opt/stelekit/lib/app/stelekit.cfg
           test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
 
   # ── macOS dmg / Windows msi (the same scripts release.yml runs) ─────────────
   bazel-desktop-package-macos:
@@ -307,17 +312,14 @@ jobs:
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs (not job-scoped): their action graphs
-          # heavily overlap (commonMain compile, external repo fetch/build, etc.),
-          # and GitHub evicts the whole repo's caches once combined size crosses
-          # ~10GB, so 4 separate near-duplicate multi-hundred-MB disk-caches were
-          # starving each other out. One shared cache stores that overlap once.
-          disk-cache: shared
           # Shared Maven/artifact download cache across all jobs (keyed by MODULE.bazel).
           repository-cache: true
           # Cache large individual external repos (Compose Desktop, AndroidX) separately.
@@ -389,6 +391,10 @@ jobs:
             ${{ runner.temp }}/bazel-jvm-build.log
             ${{ runner.temp }}/bazel-jvm-test.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Business-logic tests (no UI) ────────────────────────────────────────────
   bazel-business:
     name: Bazel business-logic tests
@@ -403,13 +409,13 @@ jobs:
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -463,6 +469,10 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-business-test.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Incremental coverage over the changed lines (scripts/ci/bazel-diff-coverage.py) ─────────────────────
   # One job per test tier, then the gate. A core-file change selects nearly every test and nothing is cached
   # for it (the change invalidates exactly the selected tests). Worst case seen: JVM 25 min, Android 21 min.
@@ -484,6 +494,7 @@ jobs:
       - uses: ./.github/actions/setup-coverage
         with:
           base-ref: ${{ github.base_ref }}
+          cache-prefix: linux-${{ matrix.tier }}
 
       - name: Run the selected tests under the JaCoCo agent
         env:
@@ -502,6 +513,10 @@ jobs:
           name: bazel-coverage-${{ matrix.tier }}
           path: ~/bazel-diff-coverage/*.xml
           retention-days: 7
+
+      - name: Report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
 
   bazel-diff-coverage:
     name: Bazel incremental coverage (changed lines)
@@ -591,6 +606,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Android build ──────────────────────────────────────────────────────────
   bazel-android:
     name: Bazel Android build
@@ -628,13 +647,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           # Main-only, like the other four jobs. This job used to save on PRs too, writing ~1.9 GB
@@ -699,6 +718,10 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-android-build.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Android unit tests ─────────────────────────────────────────────────────
   bazel-android-tests:
     name: Bazel Android unit tests
@@ -731,13 +754,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -788,6 +811,10 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-android-tests.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Instrumented tests on an emulator ──────────────────────────────────────
   # rules_android 0.7.3 has no android_instrumentation_test, so third_party/android_instrumented
   # installs the APKs with adb and runs `am instrument`.
@@ -817,6 +844,9 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Enable KVM for hardware acceleration
         run: |
@@ -828,7 +858,6 @@ jobs:
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -884,6 +913,10 @@ jobs:
             instrumented-logcat.txt
           retention-days: 14
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── WASM/JS web build ─────────────────────────────────────────────────────
   # //kmp:web_app, built by Bazel alone (third_party/rules_kotlin_wasm, third_party/web_bundler).
   bazel-web:
@@ -899,12 +932,14 @@ jobs:
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-web
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -973,6 +1008,10 @@ jobs:
           path: bazel-bin/kmp/web_dist.tar.gz
           retention-days: 7
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Detekt (ADR-008) ────────────────────────────────────────────────────────
   # The lint gate.
   bazel-detekt:
@@ -987,13 +1026,13 @@ jobs:
           fetch-depth: 0  # full history needed for the baseline-ratchet merge-base diff below
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across the Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -1034,3 +1073,7 @@ jobs:
           name: bazel-detekt-report
           path: bazel-bin/kmp/detekt_detekt_report.*
           retention-days: 7
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush

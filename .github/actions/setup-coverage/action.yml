@@ -5,6 +5,9 @@ inputs:
   base-ref:
     description: PR base branch to diff against
     required: true
+  cache-prefix:
+    description: The Bazel cache to read, linux-jvm or linux-android (see setup-bcp)
+    default: linux-jvm
 
 runs:
   using: composite
@@ -20,12 +23,13 @@ runs:
         packages: "platform-tools"
 
     - uses: ./.github/actions/setup-bcp
+      with:
+        prefix: ${{ inputs.cache-prefix }}
 
     - name: Set up Bazel
       uses: bazel-contrib/setup-bazel@0.19.2
       with:
         bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-        disk-cache: shared
         repository-cache: true
         external-cache: true
         cache-save: false  # only reads the caches the main-branch runs wrote
