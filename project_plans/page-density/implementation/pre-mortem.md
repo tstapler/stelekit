@@ -1,0 +1,20 @@
+# Pre-mortem: page-density
+**Date**: 2026-12-29
+
+Imagined outcome: the feature shipped and failed. These are forecasts from reading the plan, design and source; nothing was built or run.
+
+## Failure Modes
+
+| # | Failure | First Symptom | Prevention | Severity |
+|---|---------|--------------|------------|----------|
+| 1 | The 1.5x test passes on 100 one-line blocks, but the owner's real long notes (headings, wrapped paragraphs) gain much less, so reading them is not noticeably easier. The mockup already shows Compact at 1.38x on such a note (`design/ux.md` section 1: 8 to 11 blocks). | Owner switches to Compact on a real note and still sees "a lot of white space". | plan.md: add a mixed long-note fixture (headings, wrapped text, nesting, code) to Stories 0.1.1 and 2.2.3, report visible text lines per format, and agree a target for it with the owner at G0/G12. Have 0.1.1 also break down where the height goes (row, text padding, heading space, header spacers, toolbar) so tokens target the largest share, and reopen G11 (line height) if spacing alone misses. | P1 |
+| 2 | The dense touch formats cause mis-taps or accidental drags on the phone (24 to 32dp rows and handles, expanded hit areas overlapping neighbours), and this surfaces only at Story 4.2.1, after Phase 3 is built on those tokens. | Wrong block focused or dragged on the first device session; owner returns to Comfortable. | plan.md: add an owner device gate after Story 2.2.2 (APK and web build with Compact and Hidden handle, real notes, a mis-tap and long-press-drag checklist) that must close before Phase 3 starts. | P1 |
+| 3 | Relax while editing does not feel like "lower density while editing": only the focused row grows, below its text, so the next line to tap is as tight as before; held rows (or the spike 0.3.1 fallback) make spacing uneven. | Owner still mis-places the caret while editing in Compact, or sees some rows stay tall and reports the page as jumpy. | Before Story 3.3.1, the owner tries focused-row, neighbours and whole-page relax on a device with a throwaway build (the DOM mockup anchors synchronously and cannot show this), and G5 is closed on that result. State in 3.3.1 which target the user gains on each pointer class. | P2 |
+| 4 | Routing page and journal callbacks through `PageIntentGate` (3.2.1) breaks an edit path in the default, tap-to-edit state, for example a gate built with a stale interaction or page flag, and typed text is dropped. Every user runs this code even with read-only off, and pixel goldens cannot detect it; web deploys on every push to `main`. | A keystroke, split, merge or tag accept does nothing, mostly in Journals or just after a mode or page change. | Task 3.2.1a/b: first add characterization tests that drive every row-table callback in `PageView` and `JournalsView` under default preferences and assert repository content; require the gate to read `Interaction` at call time; re-run them after the rewiring. | P3 |
+| 5 | The work stalls before the owner gets any denser page: one large change (42 tasks, 9-12M CU) with G0-G9 and G16 closing before Phase 2, merged only after 4.2.1, while `BlockList.kt`, `BlockItem.kt` and `PageView.kt` drift on `main`. | Phases 0 and 1 done, then no progress while gates wait; repeated rebase conflicts in the block files. | plan.md Risk Control: ship in slices, each passing the 4.2.1 checks for what it contains: (a) drag fix and tokens, (b) formats and Settings with one device check, (c) mode, read-only and auto-relax. Only G0, G1, G3 and G12 block slice (b). | P2 |
+
+## P1 Items (address before implementation)
+- [x] Failure 1 — Add the mixed long-note fixture, a height breakdown and an owner-agreed target to Stories 0.1.1 and 2.2.3; decide G11/G12 from those numbers. Resolved in the plan (Stories 0.1.1, 2.2.3, gate G17). The target number itself is still to be agreed with the owner.
+- [x] Failure 2 — Add a device-check gate after Story 2.2.2 that blocks Phase 3. Resolved in the plan (Story 2.2.4, gate G18). The check has not been run.
+
+Failure 5's three slices are recorded in the plan ("Delivery slices"), with no scope removed.
