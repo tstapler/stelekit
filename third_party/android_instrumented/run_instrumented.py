@@ -125,31 +125,32 @@ def adb_streaming(*args):
     return proc.returncode, "".join(lines)
 
 
-MIN_HEAP_MB = 256
-HEALED_HEAP = "512m"
+HEAP_PINNED = "debug.stelekit.app_heap_pinned"
 
 
-def heap_mb(prop):
-    """dalvik.vm.heapsize as MB; unset (zygote then falls back to a 16 MB limit) is 0."""
-    m = re.fullmatch(r"(\d+)([mMgG]?)", prop.strip())
-    if not m:
-        return 0
-    return int(m.group(1)) * (1024 if m.group(2).lower() == "g" else 1)
+def getprop(name):
+    return adb("shell", "getprop", name, check=False).stdout.strip()
 
 
-def device_heap_mb():
-    return heap_mb(adb("shell", "getprop", "dalvik.vm.heapsize", check=False).stdout)
+def wait_for_boot():
+    deadline = time.time() + 180
+    while getprop("sys.boot_completed") != "1":
+        if time.time() > deadline:
+            sys.exit("the device did not finish booting within 180 s")
+        time.sleep(3)
 
 
 def ensure_app_heap():
-    """Restart the framework with a sane app heap if the emulator booted without one.
+    """Restart the framework once per boot on emulators that set the app heap after zygote may have started.
 
-    A boot with dalvik.vm.heapsize unset gives every app a 16 MB heap, so the runner dies with
-    OutOfMemoryError before any test starts, on every retry (the state lives until the emulator stops).
+    Every app gets the heap zygote started with. Android 10 and 11 emulator images copy it from the kernel
+    command line into dalvik.vm.heapsize in init's `on boot`, which runs after `zygote-start`. When zygote
+    wins that race it falls back to 16 MB until the emulator stops, and the runner dies with OutOfMemoryError
+    before any test starts. The property reads correctly by then, so it cannot show who won; restarting
+    zygote now that the property is set removes the race.
     """
-    if device_heap_mb() >= MIN_HEAP_MB:
+    if not getprop("ro.kernel.qemu.dalvik.vm.heapsize") or getprop(HEAP_PINNED) == "1":
         return
-    print("dalvik.vm.heapsize is too small; restarting the framework with %s" % HEALED_HEAP, flush=True)
     adb("root", check=False)
     adb("wait-for-device")
     for _ in range(10):  # adbd restarts as root a moment after `adb root` returns
@@ -157,21 +158,17 @@ def ensure_app_heap():
             break
         time.sleep(1)
     else:
-        print("warning: no root on this device; leaving its heap as is", flush=True)
+        print("warning: no root on this device; its apps may have a 16 MB heap", flush=True)
         return
-    adb("shell", "setprop", "dalvik.vm.heapsize", HEALED_HEAP)
+    wait_for_boot()
     adb("shell", "stop")
+    # It would stay 1 across the restart; the framework sets it again once it is back.
+    adb("shell", "setprop", "sys.boot_completed", "0")
     adb("shell", "start")
-    # sys.boot_completed stays 1 across a framework restart; the package service is the readiness signal.
-    deadline = time.time() + 180
-    while time.time() < deadline:
-        time.sleep(3)
-        if adb("shell", "pm", "path", "android", check=False).stdout.startswith("package:"):
-            break
-    else:
-        sys.exit("the framework did not come back within 180 s of the restart")
-    if device_heap_mb() < MIN_HEAP_MB:
-        sys.exit("app heap is still below %d MB after restarting the framework" % MIN_HEAP_MB)
+    wait_for_boot()
+    adb("shell", "setprop", HEAP_PINNED, "1")
+    # zygote logs its options: the first boot's lines show who won the race, the last ones what apps get now.
+    print(adb("logcat", "-d", "-e", r"option\[[0-9]+\]=-Xmx", check=False).stdout, flush=True)
 
 
 def main(argv):

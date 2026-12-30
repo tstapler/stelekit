@@ -34,24 +34,28 @@ case "$1" in
   install) [ "$FAKE" = install_fails ] && { echo "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]" >&2; exit 1; } ;;
   shell)
     case "$2 $3" in
-      "getprop dalvik.vm.heapsize") [ "$FAKE" = heap_unset ] && [ ! -e "$ADBLOG.healed" ] && exit 0
-        [ "$FAKE" = heap_stuck ] && exit 0
-        echo 512m; exit 0 ;;
+      "getprop dalvik.vm.heapsize") echo 512m; exit 0 ;;
+      "getprop ro.kernel.qemu.dalvik.vm.heapsize") case "$FAKE" in late_heap*) echo 512m ;; esac; exit 0 ;;
+      "getprop sys.boot_completed") cat "$ADBLOG.booted" 2>/dev/null || echo 1; exit 0 ;;
+      "getprop debug.stelekit.app_heap_pinned") cat "$ADBLOG.pinned" 2>/dev/null; exit 0 ;;
       "id -u") echo 0; exit 0 ;;
-      "pm path") echo package:/system/framework/framework-res.apk; exit 0 ;;
-      "setprop dalvik.vm.heapsize") echo "setprop $4" >> "$ADBLOG"; touch "$ADBLOG.healed"; exit 0 ;;
-      "stop "|"start ") echo "$2" >> "$ADBLOG"; exit 0 ;;
+      "setprop sys.boot_completed") echo "$4" > "$ADBLOG.booted"; echo "booted=$4" >> "$ADBLOG"; exit 0 ;;
+      "setprop debug.stelekit.app_heap_pinned") echo "$4" > "$ADBLOG.pinned"; echo "pinned=$4" >> "$ADBLOG"; exit 0 ;;
+      "stop "|"start ") echo "$2" >> "$ADBLOG"
+        [ "$2 $FAKE" = "start late_heap" ] && { echo 1 > "$ADBLOG.booted"; touch "$ADBLOG.restarted"; }
+        exit 0 ;;
     esac
     case "$FAKE" in
       hang) echo "INSTRUMENTATION_STATUS: test=slow"; exec sleep 30 ;;
       adb_dies) cat "$FIXTURE"; echo "adb: device offline" >&2; exit 1 ;;
+      late_heap*) [ -e "$ADBLOG.restarted" ] || FIXTURE=$CRASH; cat "$FIXTURE" ;;
       *) cat "$FIXTURE" ;;
     esac ;;
 esac
 exit 0
 ADB
 chmod +x "$tmp/adb"
-export ADBLOG="$tmp/adb.log" PATH="$tmp:$PATH" XML_OUTPUT_FILE="$tmp/test.xml" FIXTURE="$d/skips.txt"
+export ADBLOG="$tmp/adb.log" PATH="$tmp:$PATH" XML_OUTPUT_FILE="$tmp/test.xml" FIXTURE="$d/skips.txt" CRASH="$d/crash.txt"
 device() { FAKE=$1 timeout "${2:-20}" python3 "$run" app.apk test.apk app.pkg test.pkg > "$tmp/out" 2>&1; }
 
 device ok || fail "fake run should pass: $(cat "$tmp/out")"
@@ -82,13 +86,19 @@ grep -q 'adb exited 1: adb: device offline' "$tmp/out" || fail "adb error not re
 device hang 3 && fail "hung run should not pass"
 grep -q '^INSTRUMENTATION_STATUS: test=slow' "$tmp/out" || fail "output not streamed: $(cat "$tmp/out")"
 
-# An emulator that booted without dalvik.vm.heapsize is restarted with one before the tests install.
-rm -f "$ADBLOG" "$ADBLOG.healed"
-device ok; [[ ! -e "$ADBLOG" ]] || fail "healthy heap must not restart the framework: $(cat "$ADBLOG")"
-device heap_unset || fail "unset heap should be healed: $(cat "$tmp/out")"
-[[ $(tr '\n' ' ' < "$ADBLOG") == "root setprop 512m stop start " ]] || fail "heal sequence: $(cat "$ADBLOG")"
-device heap_stuck 60 && fail "a heap that stays unset should fail"
-grep -q 'still below' "$tmp/out" || fail "stuck heap not reported: $(cat "$tmp/out")"
+# An emulator whose init may set the heap after zygote started crashes every run (a fine-looking property included)
+# until the framework restarts. That happens once per boot, before the tests install.
+forget_boot() { rm -f "$ADBLOG" "$ADBLOG.booted" "$ADBLOG.pinned" "$ADBLOG.restarted"; }
+forget_boot
+device ok; [[ ! -e "$ADBLOG" ]] || fail "a device without the race must not be restarted: $(cat "$ADBLOG")"
+device late_heap || fail "late heap should be pinned: $(cat "$tmp/out")"
+[[ $(tr '\n' ' ' < "$ADBLOG") == "root stop booted=0 start pinned=1 " ]] || fail "restart sequence: $(cat "$ADBLOG")"
+[[ $(grep -m1 -E '^\+ adb (install|shell start)' "$tmp/out") == '+ adb shell start' ]] || fail "installed before the restart"
+device late_heap || fail "second run on the same boot should pass: $(cat "$tmp/out")"
+[[ $(grep -c '^stop' "$ADBLOG") == 1 ]] || fail "restarted twice in one boot: $(cat "$ADBLOG")"
+forget_boot
+device late_heap_never_back 5 && fail "a framework that does not come back should not pass"
+grep -q '^+ adb install' "$tmp/out" && fail "installed before the framework was back: $(cat "$tmp/out")"
 
 [[ $fails == 0 ]] && echo ok
 exit $fails
