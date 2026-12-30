@@ -211,6 +211,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.annotate.VoiceHintTest::class,
     dev.stapler.stelekit.ui.annotate.ZoomControlsTest::class,
     dev.stapler.stelekit.ui.assets.AssetDetailScreenTest::class,
+    dev.stapler.stelekit.ui.components.BlockListDragGeometryTest::class,
     dev.stapler.stelekit.ui.components.BlockRowHeightTest::class,
     dev.stapler.stelekit.ui.components.CameraDialogStatesTest::class,
     dev.stapler.stelekit.ui.components.CameraLensChipsTest::class,
