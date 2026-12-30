@@ -1,5 +1,7 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.BlockMetrics
+import dev.stapler.stelekit.ui.density.HandleSpec
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -70,10 +72,12 @@ internal fun BlockGutter(
     onLassoDragStart: (uuid: String) -> Unit = {},
     onLassoDrag: (rootY: Float) -> Unit = {},
     onLassoDragEnd: () -> Unit = {},
+    metrics: BlockMetrics = BlockMetrics.Comfortable,
 ) {
     var isDragging by remember { mutableStateOf(false) }
     var isHovered by remember { mutableStateOf(false) }
     val useLongPress = useLongPressForDrag()
+    val handle = metrics.handle
 
     // Drag Handle or Checkbox (in selection mode).
     // stelekit#238: entering selection mode is a *side effect* of starting a drag
@@ -82,9 +86,14 @@ internal fun BlockGutter(
     // still active. Swapping to the Checkbox mid-drag would dispose that pointerInput scope,
     // silently cancelling the drag before onDragEnd ever fires. Keep rendering the drag handle
     // for the duration of an active drag regardless of isInSelectionMode.
-    if (isInSelectionMode && !isDragging) {
+    if (handle !is HandleSpec.Shown) {
+        // No handle: in selection mode the checkbox takes the bullet's slot, below.
+    } else if (isInSelectionMode && !isDragging) {
         // Same footprint as the drag handle, so rows do not resize or shift when selection starts.
-        Box(modifier = Modifier.padding(end = 4.dp).size(48.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier.padding(end = 4.dp).size(handle.width, handle.height),
+            contentAlignment = Alignment.Center,
+        ) {
             Checkbox(
                 checked = isSelected,
                 onCheckedChange = { onToggleSelect() },
@@ -92,7 +101,7 @@ internal fun BlockGutter(
             )
         }
     } else {
-        // The draggable/clickable hit area must independently meet the app's 48dp minimum
+        // In Comfortable the hit area must independently meet the app's 48dp minimum
         // touch target (ux.md criterion 19) — the same "small glyph, large hit box" pattern
         // IconButton uses internally. The gesture detection (pointerInput/detectDragGestures)
         // is attached to this outer 48dp Box, not the 18dp Icon, so the actual draggable
@@ -103,11 +112,11 @@ internal fun BlockGutter(
         Box(
             modifier = Modifier
                 // padding is applied OUTSIDE the fixed-size touch target (as external gutter
-                // spacing) — it must not be allowed to shrink the 48dp hit area itself. size()
-                // therefore comes after padding so it forces an exact 48dp x 48dp region for
+                // spacing) — it must not be allowed to shrink the hit area itself. size()
+                // therefore comes after padding so it forces the exact handle box for
                 // everything nested inside it (semantics + both pointerInput gesture detectors).
                 .padding(end = 4.dp)
-                .size(48.dp)
+                .size(handle.width, handle.height)
                 .semantics { contentDescription = "Drag to move" }
                 .onGloballyPositioned { handleCoords = it }
                 .pointerInput(Unit) {
@@ -172,7 +181,7 @@ internal fun BlockGutter(
         Spacer(modifier = Modifier.width(4.dp))
     }
 
-    // Bullet point (Always shown). Also the click-and-drag handle for lasso-selecting a
+    // Bullet point. Also the click-and-drag handle for lasso-selecting a
     // contiguous run of blocks: dragging from here across other rows grows the selection to
     // span anchor..pointer, mirroring shift-click's contiguous-range semantics (extendSelectionTo).
     // Deliberately reuses the existing 6dp hit area rather than enlarging it — the drag handle
@@ -180,9 +189,16 @@ internal fun BlockGutter(
     // box would shift row height/layout and risk the Roborazzi screenshot goldens for no gain on
     // desktop, where this gesture is primarily mouse-driven.
     var bulletCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
-    Box(
+    if (handle == HandleSpec.Hidden && isInSelectionMode) {
+        // As wide as the bullet and its end padding, centred on the first text line: nothing moves.
+        Checkbox(
+            checked = isSelected,
+            onCheckedChange = { onToggleSelect() },
+            modifier = Modifier.padding(top = metrics.textVerticalPadding).size(18.dp),
+        )
+    } else Box(
         modifier = Modifier
-            .padding(end = 12.dp, top = 10.dp)
+            .padding(end = 12.dp, top = metrics.textVerticalPadding + 6.dp)
             .size(6.dp)
             .onGloballyPositioned { bulletCoords = it }
             .dragGesture(

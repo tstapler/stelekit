@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -254,7 +255,7 @@ fun WikiLinkText(
         },
         onTextLayout = { textLayoutResult = it },
         modifier = modifier
-            .padding(vertical = 4.dp)
+            .padding(vertical = currentBlockMetrics().textVerticalPadding)
             .onGloballyPositioned { textCoords = it }
             .then(highlightModifier)
             // isInSelectionMode is a key (not just annotatedString) so this coroutine

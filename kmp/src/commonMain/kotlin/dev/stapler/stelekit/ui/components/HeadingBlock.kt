@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -56,6 +57,7 @@ internal fun HeadingBlock(
         )
     }
 
+    val metrics = currentBlockMetrics()
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
 
     // Shared tap-dispatch logic, reused as the onLongPress fallback below so that on
@@ -85,7 +87,7 @@ internal fun HeadingBlock(
         onTextLayout = { textLayoutResult = it },
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp)
+            .padding(top = metrics.headingTopPadding, bottom = metrics.headingBottomPadding)
             .pointerInput(annotatedString, isInSelectionMode) {
                 detectTapGestures(
                     onLongPress = { tapOffset -> onLongPressSelect?.invoke() ?: dispatchTap(tapOffset) },

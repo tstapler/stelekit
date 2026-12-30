@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -99,6 +100,7 @@ internal fun BlockItem(
     onUnavailableLinkTap: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val metrics = currentBlockMetrics()
     val focusRequester = remember { FocusRequester() }
 
     var textFieldValue by remember(block.uuid) {
@@ -293,7 +295,7 @@ internal fun BlockItem(
         repeat(block.level) { level ->
             Box(
                 modifier = Modifier
-                    .padding(start = (level * 24 + 30).dp) // Offset to align with bullet center roughly
+                    .padding(start = metrics.indentStep * level + metrics.indentGuideOffset)
                     .width(1.dp)
                     .fillMaxHeight()
                     .background(StelekitTheme.colors.indentGuide)
@@ -315,8 +317,8 @@ internal fun BlockItem(
             }
         ) {
         val indent = when {
-            dropAsChild -> ((block.level + 1) * 24).dp
-            dropAbove || dropBelow -> (block.level * 24).dp
+            dropAsChild -> metrics.indentStep * (block.level + 1)
+            dropAbove || dropBelow -> metrics.indentStep * block.level
             else -> 0.dp
         }
         if (dropAbove) {
@@ -329,7 +331,11 @@ internal fun BlockItem(
         Row(
             modifier = modifier
                 .fillMaxWidth()
-                .padding(start = (block.level * 24).dp, top = 2.dp, bottom = 2.dp),
+                .padding(
+                    start = metrics.indentStep * block.level,
+                    top = metrics.rowVerticalPadding,
+                    bottom = metrics.rowVerticalPadding,
+                ),
             verticalAlignment = Alignment.Top
         ) {
             // Gutter: drag handle, collapse toggle, bullet, debug info
@@ -351,6 +357,7 @@ internal fun BlockItem(
                 onLassoDragStart = onLassoDragStart,
                 onLassoDrag = onLassoDrag,
                 onLassoDragEnd = onLassoDragEnd,
+                metrics = metrics,
             )
 
             if (!block.isLoaded) {
@@ -358,7 +365,7 @@ internal fun BlockItem(
                     text = "Loading...",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
-                    modifier = Modifier.padding(vertical = 4.dp)
+                    modifier = Modifier.padding(vertical = metrics.textVerticalPadding)
                 )
             } else if (isEditing) {
                 // Edit mode
