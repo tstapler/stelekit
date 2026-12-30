@@ -25,6 +25,7 @@ runs:
     - uses: ./.github/actions/setup-bcp
       with:
         prefix: ${{ inputs.cache-prefix }}
+        max-size: 6 GiB  # fits linux-android
 
     - name: Set up Bazel
       uses: bazel-contrib/setup-bazel@0.19.2
