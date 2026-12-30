@@ -17,6 +17,8 @@ Test rules for every task (repo `CLAUDE.md`): Bazel only. Compose behaviour test
 
 ## Owner gates
 
+**2026-12-29:** asked to decide after reading the planning summary, the owner replied "Okay, start building". Implementation reads that as accepting the recommended defaults, including G13, G14 and G17 (1.3x). This is an interpretation, open to correction. G18 (owner phone check) is not covered and still blocks Phase 3.
+
 Implementation uses the recommended default until the owner says otherwise. Every option stays in scope; a gate changes a default or a value, not the amount of work (G10 is the exception: a "no" drops nothing that was asked for).
 
 | Gate | Choice | Recommended default | Blocks |
