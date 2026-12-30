@@ -673,7 +673,8 @@ class SqlDelightBlockRepository(
     ): Either<DomainError, Unit> = withContext(PlatformDispatcher.DB) {
         try {
             val cycle = wouldCreateCycle(blockUuid, newParentUuid) { uuid ->
-                queries.selectBlockByUuid(uuid.value).executeAsOneOrNull()?.parent_uuid?.let(::BlockUuid)
+                queries.selectBlockByUuid(uuid.value).asFlow().mapToOneOrNull(PlatformDispatcher.DB).first()
+                    ?.parent_uuid?.let(::BlockUuid)
             }
             if (cycle) return@withContext MOVE_CYCLE_ERROR.left()
             queries.transaction {

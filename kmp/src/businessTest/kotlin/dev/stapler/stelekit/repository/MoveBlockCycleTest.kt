@@ -3,6 +3,11 @@
 
 package dev.stapler.stelekit.repository
 
+import app.cash.sqldelight.db.QueryResult
+import app.cash.sqldelight.db.SqlCursor
+import app.cash.sqldelight.db.SqlDriver
+import app.cash.sqldelight.db.SqlPreparedStatement
+import arrow.core.right
 import dev.stapler.stelekit.db.DriverFactory
 import dev.stapler.stelekit.db.SteleDatabase
 import dev.stapler.stelekit.model.Block
@@ -38,6 +43,34 @@ class MoveBlockCycleTest {
             assertTrue(repo.moveBlock(uuid(1), uuid(target), "a5").isLeft(), "under b$target")
             assertEquals(before, parents(), "under b$target")
         }
+    }
+
+    /** Answers queries asynchronously, as the web build's OPFS driver does. */
+    private class AsyncQueryDriver(private val delegate: SqlDriver) : SqlDriver by delegate {
+        override fun <R> executeQuery(
+            identifier: Int?,
+            sql: String,
+            mapper: (SqlCursor) -> QueryResult<R>,
+            parameters: Int,
+            binders: (SqlPreparedStatement.() -> Unit)?,
+        ): QueryResult<R> {
+            val result = delegate.executeQuery(identifier, sql, mapper, parameters, binders)
+            return QueryResult.AsyncValue { result.await() }
+        }
+    }
+
+    @Test
+    fun sqlDelight_should_MoveNestedBlock_When_DriverIsAsync() = runBlocking {
+        val driver = DriverFactory().createDriver("jdbc:sqlite::memory:")
+        SqlDelightPageRepository(SteleDatabase(driver))
+            .savePage(Page(uuid = pageUuid, name = "p", createdAt = now, updatedAt = now))
+        val async = AsyncQueryDriver(driver)
+        val repo = SqlDelightBlockRepository(SteleDatabase(async), async)
+        repo.saveBlocks(tree)
+
+        assertEquals(Unit.right(), repo.moveBlock(uuid(3), uuid(1), "a5"))
+        val moved = repo.getBlocksForPage(pageUuid).first().getOrNull().orEmpty().first { it.uuid == uuid(3) }
+        assertEquals(uuid(1), moved.parentUuid)
     }
 
     @Test
