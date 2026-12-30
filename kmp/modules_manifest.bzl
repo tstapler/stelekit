@@ -1541,6 +1541,9 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/sheet/TableVisualPrefs.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/tags/SuggestionBottomSheet.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/tags/TagChipRow.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/density/BlockMetrics.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/density/PointerClass.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/density/ResolveMetrics.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/drive/DriveFileBrowserScreen.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/drive/DriveFileBrowserViewModel.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/library/LibraryFilterBar.kt",
@@ -1631,6 +1634,7 @@ KMP_MODULES = {
    "jvmMain/kotlin/dev/stapler/stelekit/ui/components/DebugMenuOverlay.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/ui/components/PageDropTarget.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/ui/components/PlatformFrameTimeOverlay.jvm.kt",
+   "jvmMain/kotlin/dev/stapler/stelekit/ui/density/PointerClass.jvm.kt",
    "jvmMain/kotlin/dev/stapler/stelekit/ui/transfer/PlatformCameraPreview.jvm.kt"
   ]
  },

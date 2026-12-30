@@ -216,6 +216,7 @@ kt_jvm_library(
         "dev/stapler/stelekit/ui/components/TableModelTest.kt",
         "dev/stapler/stelekit/ui/components/TableColumnLayoutTest.kt",
         "dev/stapler/stelekit/ui/components/TablePreferencesTest.kt",
+        "dev/stapler/stelekit/ui/density/ResolveMetricsTest.kt",
         "dev/stapler/stelekit/platform/OpfsProbeDirectoryTest.kt",
         "dev/stapler/stelekit/platform/OpfsStorageVerdictTest.kt",
         "dev/stapler/stelekit/platform/V2StorageStatusTest.kt",
