@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -87,6 +88,7 @@ fun MermaidBlock(
     onToggleSelect: () -> Unit = {},
     onLongPressSelect: (() -> Unit)? = null,
     renderer: suspend (MermaidRenderKey) -> MermaidRenderResult = ::renderMermaid,
+    contentVerticalPadding: Dp = 12.dp,
     fallback: @Composable (content: String, modifier: Modifier) -> Unit,
 ) {
     val sourceText = remember(content) { extractCodeBody(content) }
@@ -108,6 +110,7 @@ fun MermaidBlock(
             onToggleSelect = onToggleSelect,
             onLongPressSelect = onLongPressSelect,
             renderer = renderer,
+            contentVerticalPadding = contentVerticalPadding,
             fallback = fallback,
         )
     }
@@ -124,6 +127,7 @@ private fun MermaidRenderGate(
     onToggleSelect: () -> Unit,
     onLongPressSelect: (() -> Unit)?,
     renderer: suspend (MermaidRenderKey) -> MermaidRenderResult,
+    contentVerticalPadding: Dp,
     fallback: @Composable (content: String, modifier: Modifier) -> Unit,
 ) {
     val theme = currentThemeFingerprint()
@@ -148,6 +152,7 @@ private fun MermaidRenderGate(
         MermaidRenderedCard(
             result = rendered,
             accessibilityLabel = remember(sourceText) { mermaidAccessibilityLabel(sourceText) },
+            contentVerticalPadding = contentVerticalPadding,
             onStartEditing = onStartEditing,
             isInSelectionMode = isInSelectionMode,
             onToggleSelect = onToggleSelect,
@@ -179,6 +184,7 @@ private fun MermaidRenderGate(
 private fun MermaidRenderedCard(
     result: MermaidRenderResult.Rendered,
     accessibilityLabel: String,
+    contentVerticalPadding: Dp,
     onStartEditing: () -> Unit,
     isInSelectionMode: Boolean,
     onToggleSelect: () -> Unit,
@@ -208,7 +214,7 @@ private fun MermaidRenderedCard(
                 onClick = { if (isInSelectionMode) onToggleSelect() else onStartEditing() },
             )
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = contentVerticalPadding)) {
             Text(
                 text = "mermaid",
                 style = MaterialTheme.typography.labelSmall,
