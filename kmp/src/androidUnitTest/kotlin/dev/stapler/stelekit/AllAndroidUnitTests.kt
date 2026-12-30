@@ -232,6 +232,8 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.components.MermaidWebViewSecurityDirectiveTest::class,
     dev.stapler.stelekit.ui.components.MermaidWebViewSettingsTest::class,
     dev.stapler.stelekit.ui.components.PageDensityBaselineRenderTest::class,
+    dev.stapler.stelekit.ui.components.PageDensityRenderTest::class,
+    dev.stapler.stelekit.ui.components.DensityLargePageTest::class,
     dev.stapler.stelekit.ui.components.SettingsTableRowsTest::class,
     dev.stapler.stelekit.ui.components.SharePreviewPaneTest::class,
     dev.stapler.stelekit.ui.components.SheetA11yTest::class,
