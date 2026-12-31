@@ -379,7 +379,7 @@ jobs:
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
           disk-cache: shared
-          repository-cache: true
+          # No repository-cache: bazel-ci.yml's macOS job does not save one.
           external-cache: true
           cache-save: false
 
