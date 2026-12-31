@@ -821,11 +821,24 @@ jobs:
   # rules_android 0.7.3 has no android_instrumentation_test, so third_party/android_instrumented
   # installs the APKs with adb and runs `am instrument`.
   bazel-android-emulator:
-    name: Bazel Android emulator tests
+    name: Bazel Android emulator tests (${{ matrix.android }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: Android 10
+            api-level: 29
+            report-only: false
+          # The version the app targets. Report-only until it has a week of clean runs; then it becomes the gate.
+          # Its image sets the app heap before zygote starts, so it does not have the 16 MB heap race of Android 10.
+          - android: Android 16
+            api-level: 36
+            report-only: true
+    continue-on-error: ${{ matrix.report-only }}
     permissions:
       checks: write  # the test-results check run
       contents: read
@@ -874,7 +887,7 @@ jobs:
       - name: Run instrumented tests on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_5
@@ -906,13 +919,13 @@ jobs:
           report_paths: 'instrumented-results/*.xml'
           fail_on_failure: true
           require_tests: true
-          check_name: Android Smoke Test Results
+          check_name: Android Smoke Test Results (${{ matrix.android }})
 
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: bazel-android-emulator-logs
+          name: bazel-android-emulator-logs-api-${{ matrix.api-level }}
           path: |
             bazel-testlogs/androidApp/android_app_instrumented_tests/
             bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests/
