@@ -882,9 +882,12 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
           disable-animations: true
           script: |
-            bazel test --config=android-device --config=remote-cache --flaky_test_attempts=2 //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+            bazel test --config=android-device --config=remote-cache --flaky_test_attempts=2 --test_env=INSTRUMENT_ARGS="-e notClass $BENCHMARKS" //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
             python3 scripts/ci/check-flaky-attempts.py bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests
             bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+        env:
+          # About 6 minutes of benchmarks that android-benchmark.yml runs: the first on every pull request, all three on main.
+          BENCHMARKS: dev.stapler.stelekit.benchmark.AndroidGraphBenchmark,dev.stapler.stelekit.performance.annotation.LibraryScrollSwitchResourceTest,dev.stapler.stelekit.performance.sketch.SketchCanvasBenchmarkTest
 
       # Real copies: the report action does not follow the bazel-testlogs symlink.
       - name: Collect test results
