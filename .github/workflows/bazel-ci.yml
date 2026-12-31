@@ -140,7 +140,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: shared
-          repository-cache: true
+          # No repository-cache: 2.4 GB of the repository's 10 GB, which pushed out the build caches (a Mac build without one takes 23 min, not 8).
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 

@@ -87,7 +87,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: ${{ matrix.cache }}
-          repository-cache: true
+          # No repository-cache: 1.8 GB of the repository's 10 GB, which pushed out the build caches.
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
@@ -183,7 +183,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: ios-x64-tests
-          repository-cache: true
+          # No repository-cache: 1.8 GB of the repository's 10 GB, which pushed out the build caches.
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
