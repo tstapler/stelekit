@@ -21,7 +21,7 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 
 - [ ] Start a sync on a large change set, then Android Settings > Apps > SteleKit > **Force stop** while the status row says Syncing.
 - Relaunch and press **Sync now**.
-- Expect one of: `lock verdict=ClearedDeadOwner` followed by `decision=started` and a normal sync (best case, an automatic clear), or amber "Sync paused - retrying automatically" with `lock verdict=OwnerUnknown(reason=...)` and then, after the two automatic retries (about 30 s and 2 min), the red "Couldn't sync. Your notes are saved on this device." with **Sync now**. Never an unexplained red state and never a deleted lock on an `OwnerUnknown` line.
+- Expect one of: `lock verdict=ClearedDeadOwner` followed by `decision=started` and a normal sync (best case, an automatic clear), or amber "Sync paused - retrying automatically" with `lock verdict=OwnerUnknown(reason=...)` that keeps retrying by itself (about 30 s, 2 min, then every 5 min). Never an unexplained red state and never a deleted lock on an `OwnerUnknown` line.
 - Record which branch happened and the `reason=` value (`LivenessUnknown` means item 3 failed; `ForeignLockSuspected` means the lock was newer than the record).
 - Confirm no data loss: the notes edited before the force-stop are present after the next successful sync.
 
@@ -52,9 +52,10 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 ## 7. Wired Retry now and paused states on the device (stories 1.7a-1.7c)
 
 - [ ] Reach the amber state (item 2 when the verdict is `OwnerUnknown`, or leave a stray `index.lock` with no owner record to get `NoRecord`).
-- Expect: row text "Sync paused - retrying automatically", sheet body without the words "another git operation" or "running", Details "try 1 of 2" with a countdown, a 48 dp "Retry now" button, and a single polite TalkBack announcement "Sync paused. Retrying automatically." per entry.
-- Press **Retry now** five times quickly: at most one extra attempt runs at a time, the "try n of 2" number does not move, the state does not reach Failed from presses alone.
-- After both automatic tries fail: Failed row reads "Couldn't sync. Your notes are saved on this device." with **Sync now** and **Details**; **Sync now** restarts a fresh two-try cycle if the owner is still unknown.
+- Expect: row text "Sync paused - retrying automatically", sheet body without the words "another git operation" or "running", Details "try 1" with a countdown, a 48 dp "Retry now" button, and a single polite TalkBack announcement "Sync paused. Retrying automatically." per entry.
+- Press **Retry now** five times quickly: at most one extra attempt runs at a time, the "try n" number does not move.
+- Leave it alone: after the second try it stays amber and tries again about every 5 min; the red row never appears from waiting. Remove the cause and expect a normal sync at the next try with no press.
+- Put the app in the background for longer than the wait shown, then come back: the overdue retry runs at once.
 - Verify the amber row contrast in light and dark themes by eye (the 4.5:1 check is also asserted by Robolectric).
 
 ## 8. Lock removal entry is not wired yet (known gap, no action for the owner)

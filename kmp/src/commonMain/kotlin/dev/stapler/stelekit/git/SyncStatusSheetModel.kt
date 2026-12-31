@@ -145,7 +145,7 @@ fun syncSheetState(
         rowText = SYNC_PAUSED_ROW_TEXT,
         body = "We couldn't confirm that nothing else is syncing, so we paused to protect your notes. " +
             "We'll retry automatically (next try ${nextTryText(pausedRetry.nextRetryAtMs - nowMs)}). Your notes are saved on this device.",
-        details = "$cause, try ${pausedRetry.tryNumber} of ${PausedRetryInfo.MAX_TRIES}",
+        details = "$cause, try ${pausedRetry.tryNumber}",
         canRemoveLock = true,
     )
 }

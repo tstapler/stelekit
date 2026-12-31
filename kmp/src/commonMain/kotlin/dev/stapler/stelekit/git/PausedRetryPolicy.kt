@@ -6,25 +6,21 @@ package dev.stapler.stelekit.git
 import dev.stapler.stelekit.error.DomainError
 
 /**
- * The automatic retries after a sync paused on an unknown lock owner (ADR-001 decision 14): one wait per try,
- * so [delaysMs].size is the retry budget. After the last try fails the sheet reads Failed.
+ * The automatic retries after a sync paused on an unknown lock owner (ADR-001 decision 14, amended by ADR-008
+ * decision 6): one wait per try, and the last wait repeats until a sync gets through. There is no last try, because
+ * nothing else would bring sync back without the user.
  */
 data class PausedRetryPolicy(val delaysMs: List<Long> = DEFAULT_DELAYS_MS) {
     init {
-        require(delaysMs.isNotEmpty()) { "a paused retry policy needs at least one try" }
+        require(delaysMs.isNotEmpty()) { "a paused retry policy needs at least one wait" }
     }
 
-    val maxTries: Int get() = delaysMs.size
-
     /** The wait before try [tryNumber] (1-based). */
-    fun delayMs(tryNumber: Int): Long = delaysMs[tryNumber - 1]
+    fun delayMs(tryNumber: Int): Long = delaysMs[(tryNumber - 1).coerceAtMost(delaysMs.lastIndex)]
 
     companion object {
-        val DEFAULT_DELAYS_MS: List<Long> = listOf(30_000L, 120_000L)
-
-        init {
-            check(DEFAULT_DELAYS_MS.size == PausedRetryInfo.MAX_TRIES) { "keep the displayed 'of N' in step with the policy" }
-        }
+        /** The first two waits outlast [LockRecovery.PRIVATE_STALE_MS]; the third is the steady pace after them. */
+        val DEFAULT_DELAYS_MS: List<Long> = listOf(30_000L, 120_000L, 300_000L)
 
         /** True for the verdicts that mean the owner could not be determined: the only ones worth waiting out. */
         fun isUnsure(error: DomainError.GitError): Boolean {

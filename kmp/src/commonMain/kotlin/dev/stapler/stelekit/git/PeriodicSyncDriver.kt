@@ -35,6 +35,9 @@ sealed interface SkipReason {
 
     /** [ScheduledSyncPolicy] withheld the full sync for [reason] (anything but busy and offline, which have their own cases). */
     data class Policy(val reason: ScheduledSkipReason) : SkipReason
+
+    /** The sync is paused on a lock it could not judge; [PausedRetryController] keeps trying, so the loop must not give up. */
+    data object LockUnsure : SkipReason
 }
 
 /** Result of one scheduled tick. */
@@ -58,6 +61,7 @@ internal fun Either<DomainError.GitError, FetchResult>.toTickOutcome(): TickOutc
 internal fun DomainError.GitError.toSkipOrFailure(): TickOutcome? = when (this) {
     is DomainError.GitError.Offline -> TickOutcome.Skip(SkipReason.Offline)
     is DomainError.GitError.SyncInProgress -> TickOutcome.Skip(SkipReason.Busy)
+    is DomainError.GitError.StaleLockFile -> TickOutcome.Skip(SkipReason.LockUnsure).takeIf { PausedRetryPolicy.isUnsure(this) }
     else -> null
 }
 
@@ -264,6 +268,7 @@ class PeriodicSyncDriver(
         is TickOutcome.Skip -> when (reason) {
             SkipReason.Busy -> "skip(busy)"
             SkipReason.Offline -> "skip(offline)"
+            SkipReason.LockUnsure -> "skip(lock-unsure)"
             is SkipReason.Policy -> "skip(${reason.reason.name})"
         }
     }
