@@ -2,6 +2,13 @@ package dev.stapler.stelekit.git
 
 import arrow.core.Either
 import dev.stapler.stelekit.error.DomainError
+import io.kotest.property.Arb
+import io.kotest.property.arbitrary.boolean
+import io.kotest.property.arbitrary.element
+import io.kotest.property.arbitrary.enum
+import io.kotest.property.arbitrary.long
+import io.kotest.property.checkAll
+import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -27,6 +34,7 @@ internal class FakeLockFiles(
     var releaseCalls = 0
     private var held = false
 
+    override var externalGitPossible = true
     override fun listAllowListedLocks(): List<LockFileEntry> = locks.toList()
     override fun gitProcessMayBeRunning(): Boolean? = gitRunning
     override fun statLock(path: String): LockFileEntry? =
@@ -156,6 +164,69 @@ class LockRecoveryClaimTest {
         assertEquals(listOf("delete:index.lock", "delete:refs/heads/b1.lock", "deleteRecord", "create"), files.mutations)
         assertEquals(self.encode(), files.record?.content)
         assertEquals(1, files.releaseCalls, "recovery lock must be released in finally")
+    }
+
+    @Test
+    fun claim_should_ClearAnIdleAppPrivateRepository_When_TheOwnerCannotBeJudged() {
+        val unknown = ProcessLiveness { _, _, _, _ -> Liveness.Unknown }
+        val idleSince = 100_000L - LockRecovery.PRIVATE_STALE_MS
+        fun files(lockMtime: Long, recordMtime: Long) = FakeLockFiles(
+            locks = mutableListOf(LockFileEntry("index.lock", lockMtime)),
+            record = RecordRead(deadOwner.encode(), recordMtime),
+        ).apply { externalGitPossible = false }
+
+        val idle = files(idleSince, idleSince)
+        assertEquals(LockVerdict.ClearedAbandoned, claim(idle, liveness = unknown).getOrNullForTest()?.verdict)
+        assertEquals(listOf("delete:index.lock", "deleteRecord", "create"), idle.mutations)
+
+        for (busy in listOf(files(idleSince + 1, idleSince), files(idleSince, idleSince + 1))) {
+            assertIs<Either.Left<*>>(claim(busy, liveness = unknown))
+            assertTrue(busy.mutations.isEmpty(), "one recent change is enough to keep everything: ${busy.mutations}")
+        }
+    }
+
+    @Test
+    fun claim_should_KeepAnAbandonedLookingRepository_When_ItChangesUnderTheRecoveryLock() {
+        val torn = { FakeLockFiles(locks = mutableListOf(LockFileEntry("index.lock", -900_000)), record = RecordRead("{torn", -900_000)).apply { externalGitPossible = false } }
+
+        val touched = torn().apply { onTryLock = { locks[0] = LockFileEntry("index.lock", 99_000) } }
+        assertIs<Either.Left<*>>(claim(touched))
+        assertTrue(touched.mutations.isEmpty())
+
+        val replaced = torn().apply { onTryLock = { record = RecordRead("{torn too", -900_000) } }
+        assertEquals(DomainError.GitError.SyncInProgress(null), claim(replaced).leftOrNull())
+        assertTrue(replaced.mutations.isEmpty())
+    }
+
+    @Test
+    fun claim_should_NeverDelete_When_TheOwnerIsAlive_OrUnjudgedAndEitherRecentOrReachableByOtherGit() = runTest {
+        val now = 100_000L
+        checkAll(
+            Arb.enum<Liveness>(),
+            Arb.element(listOf("none", "torn", "other-process", "other-machine")),
+            Arb.long(0L..400_000L),
+            Arb.long(0L..400_000L),
+            Arb.boolean(),
+        ) { alive, recordKind, lockIdleMs, recordIdleMs, externalGit ->
+            val content = when (recordKind) {
+                "none" -> null
+                "torn" -> "{torn"
+                "other-process" -> testRecord(startedAtMs = now - recordIdleMs - 60_000).encode()
+                else -> testRecord(host = "elsewhere").encode()
+            }
+            val files = FakeLockFiles(
+                locks = mutableListOf(LockFileEntry("index.lock", now - lockIdleMs)),
+                record = content?.let { RecordRead(it, now - recordIdleMs) },
+            ).apply { externalGitPossible = externalGit }
+
+            claim(files, liveness = { _, _, _, _ -> alive })
+
+            val judged = recordKind == "other-process" && alive == Liveness.Dead
+            val live = recordKind == "other-process" && alive == Liveness.Alive
+            val idle = lockIdleMs >= LockRecovery.PRIVATE_STALE_MS && (content == null || recordIdleMs >= LockRecovery.PRIVATE_STALE_MS)
+            if (live || (!judged && (externalGit || !idle))) assertTrue(files.deletions.isEmpty(), "deleted ${files.deletions}")
+            if (!live && !externalGit && idle) assertTrue(files.locks.isEmpty(), "an abandoned private repository must clear")
+        }
     }
 
     @Test

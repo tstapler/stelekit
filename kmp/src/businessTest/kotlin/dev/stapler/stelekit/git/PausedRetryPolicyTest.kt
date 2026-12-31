@@ -20,6 +20,11 @@ class PausedRetryPolicyTest {
     }
 
     @Test
+    fun default_should_OutlastTheIdleRule_SoAPausedPrivateRepositoryClearsBeforeTheRetriesEnd() {
+        assertTrue(PausedRetryPolicy().delaysMs.sum() > LockRecovery.PRIVATE_STALE_MS)
+    }
+
+    @Test
     fun emptyPolicy_should_BeRejected() {
         assertFailsWith<IllegalArgumentException> { PausedRetryPolicy(emptyList()) }
     }

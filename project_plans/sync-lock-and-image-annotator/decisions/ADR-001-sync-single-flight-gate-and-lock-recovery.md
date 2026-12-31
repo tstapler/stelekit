@@ -2,6 +2,7 @@
 
 **Status**: Accepted pending owner review (Phase 4 patch, 2026-11-14; was Proposed, revised after architecture and adversarial review, iteration 2)
 **Date**: 2026-11-14
+**Amended by**: [ADR-008](ADR-008-lock-recovery-on-android.md) (how a killed sync is recognised on Android, and when an app-private repository counts as abandoned)
 **Project**: sync-lock-and-image-annotator (Epic 1)
 
 ## Context

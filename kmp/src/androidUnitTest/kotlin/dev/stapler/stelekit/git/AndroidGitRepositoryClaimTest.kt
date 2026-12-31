@@ -92,6 +92,27 @@ class AndroidGitRepositoryClaimTest {
         assertFalse(File(gitDir, JavaIoLockFiles.RECORD_NAME).exists())
     }
 
+    // The phone in the field: no pid namespaces in the kernel, and the last sync was killed before it could sign off.
+    @Test
+    fun beginOwnedOperation_should_TakeOverFromAKilledSync_When_TheKernelHasNoPidNamespaces() = runTest {
+        val (root, config) = plainRepo()
+        val absentPid = Long.MAX_VALUE
+        val phone = self.copy(pidNs = null, bootId = "boot-1", machineId = "install")
+        val killed = LockOwnerRecord(InstanceId("killed"), absentPid, 7, null, phone.host, phone.bootId, "sync", "Scheduled", now - 60_000, phone.machineId)
+        File(root, ".git/${JavaIoLockFiles.RECORD_NAME}").apply { writeText(killed.encode()); setLastModified(now - 30_000) }
+        val repo = AndroidGitRepository(
+            context = context,
+            sshKeyProvider = null,
+            credentialAccess = FakeCredentialAccess(),
+            pathResolver = { null },
+            fileSystem = FakeSafFileSystem(),
+            ownedOperations = OwnedOperationSupport(AndroidProcessLiveness(selfPidNs = null), phone, ActiveRunRegistry(), nowMs = { now }),
+        )
+
+        assertEquals(Either.Right(LockVerdict.ClearedDeadOwner), repo.beginOwnedOperation(config, info))
+        repo.endOwnedOperation(config)
+    }
+
     @Test
     fun beginOwnedOperation_should_LeaveLiveOwnersFiles() = runTest {
         val (root, config) = plainRepo()

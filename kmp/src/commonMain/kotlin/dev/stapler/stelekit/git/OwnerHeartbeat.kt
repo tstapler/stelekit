@@ -14,7 +14,8 @@ import kotlinx.coroutines.launch
 /**
  * Touches the owner record's mtime every [intervalMs] while a run holds the lease. The mtime is the owner's last
  * proof of life and bounds which locks a later claimer may call the dead owner's (see `LockRecovery` step 5).
- * A starved heartbeat only makes a later claim fail closed with `ForeignLockSuspected`; it never causes a delete.
+ * A starved heartbeat never endangers a live run: the gate, the run registry and the pid probe protect that. It makes a
+ * later claim wait (`ForeignLockSuspected`), or, in an app-private repository, wait for the idle rule (ADR-008).
  * The [scope] belongs to the entry point that claimed the run, never to a composable.
  */
 class OwnerHeartbeat(

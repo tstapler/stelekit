@@ -23,6 +23,12 @@ sealed interface LockVerdict {
     /** The writer is provably dead. Deleting verdict. */
     data object ClearedDeadOwner : LockVerdict
 
+    /**
+     * The owner could not be judged, but no live one is possible: only this app can write to the repository, this run
+     * holds its gate, and the record and every lock have been idle for minutes (ADR-008). Deleting verdict.
+     */
+    data object ClearedAbandoned : LockVerdict
+
     /** The writer is, or may well be, running. */
     data object OwnerAlive : LockVerdict
 
@@ -33,5 +39,5 @@ sealed interface LockVerdict {
     data object NoRecord : LockVerdict
 
     /** Only these verdicts permit deleting lock files (and then only allow-listed ones). */
-    val deletes: Boolean get() = this == ClearedOwn || this == ClearedDeadOwner
+    val deletes: Boolean get() = this == ClearedOwn || this == ClearedDeadOwner || this == ClearedAbandoned
 }

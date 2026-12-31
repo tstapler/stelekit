@@ -693,7 +693,7 @@ class AndroidGitRepository(
     private fun gitDirOf(config: GitConfig): File =
         JavaIoLockFiles.resolveGitDir(File(shadow.resolveForJGit(config.repoRoot.value)))
 
-    /** Retry hook for the transport loops: clears only a provably dead owner's locks, via the claim. */
+    /** Retry hook for the transport loops: clears only locks the claim calls dead or abandoned. */
     private fun recoverLocksBeforeRetry(config: GitConfig) = ownedOperations.recoverBeforeRetry(gitDirOf(config))
 
     // ── Private helpers ───────────────────────────────────────────────────────

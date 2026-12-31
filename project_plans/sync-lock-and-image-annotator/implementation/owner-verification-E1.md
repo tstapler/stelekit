@@ -1,6 +1,6 @@
 # Owner verification checklist: Epic 1 (sync single-flight and safe lock recovery)
 
-Task 1.8c. Every item below is a **remaining wall-clock blocker** on Tyler's phone; none was run by an agent and none can be closed by CI. E1 may merge CI-green without them. Until item 2 and 3 are ticked, every unreadable liveness probe stays `OwnerUnknown` (fail closed), so the unverified Android `/proc` behaviour can only produce the amber "Sync paused" state, never a delete on a guess.
+Task 1.8c. Every item below is a **remaining wall-clock blocker** on Tyler's phone; none was run by an agent and none can be closed by CI. E1 may merge CI-green without them. Until item 2 and 3 are ticked, every unreadable liveness probe stays `OwnerUnknown` (fail closed), so the unverified Android `/proc` behaviour can only produce the amber "Sync paused" state, never a delete on a guess. (Since ADR-008, an app-private repository that has been idle for two minutes is also cleared, logged as `ClearedAbandoned`.)
 
 Where to read evidence: in-app **Logs** screen (filter on `SyncSingleFlight`, `AndroidGitRepository`, `GitSyncService`). On the next launch after a crash or force-stop the previous session's tail is replayed there too (`PreviousSessionLog`); the files behind it are `filesDir/logs/current.log` and `previous.log`. Do not use `adb logcat`.
 
@@ -9,7 +9,7 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 - `sync origin=<Origin> decision=started key=<hash>` (a run took the gate and the claim passed)
 - `sync origin=<Origin> decision=coalesced key=<hash> heldBy=<Origin|null> followUpQueued=<true|false>` (a press was folded into a running sync)
 - `sync origin=<Origin> decision=skipped reason=<StaleLockFile|config-unreadable>` (claim refused or config unreadable)
-- `lock verdict=<NoLock|ClearedOwn|ClearedDeadOwner|OwnerAlive|OwnerUnknown(reason=...)|NoRecord>` (one line per claim)
+- `lock verdict=<NoLock|ClearedOwn|ClearedDeadOwner|ClearedAbandoned|OwnerAlive|OwnerUnknown(reason=...)|NoRecord>` (one line per claim)
 
 ## 1. Triple-press during a slow sync (story 1.4)
 
@@ -30,6 +30,7 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 - [ ] After item 2, the claim logs `lock verdict=ClearedDeadOwner` only if `/proc/<pid>/stat` for the dead pid returned ENOENT (Absent) and the start-tick comparison ran. Record the Android version and outcome:
   - `ClearedDeadOwner`: ENOENT is readable as Dead on this device (closes the question; `ProcfsProbe.probe` Absent path confirmed).
   - `OwnerUnknown(reason=LivenessUnknown)` on every force-stop: the probe returned Unreadable (EACCES or parse failure), which is the fail-closed outcome; file a follow-up to add a different liveness source.
+- **Update 2026-12-31 (ADR-008):** the field report showed the fail-closed outcome. Stock Android kernels have no pid namespaces, so the probe now relies on the install id instead. With that fix, `LivenessUnknown` after a force-stop is a bug; expect `ClearedDeadOwner` on the first **Sync now** after relaunch, with no amber step.
 - Also record whether `pidNs` matched: a `OwnerUnknown(reason=DifferentHost)` or an absent pid in a different pid namespace is expected to stay Unknown.
 
 ## 4. `/proc/sys/kernel/random/boot_id` readable on this Android version (plan "Unresolved questions")

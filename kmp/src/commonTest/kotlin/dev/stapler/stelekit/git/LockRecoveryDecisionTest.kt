@@ -80,7 +80,7 @@ class LockRecoveryDecisionTest {
             val verdict = LockRecovery.decide(read, files, { _, _, _, _ -> liveness }, selfRecord)
 
             assertTrue(files.mutations.isEmpty(), "decide must be read-only, did ${files.mutations}")
-            val deletable = LockRecovery.deletableLocks(verdict, files)
+            val deletable = LockRecovery.deletableLocks(verdict, files.listAllowListedLocks())
             if (!verdict.deletes) assertTrue(deletable.isEmpty(), "$verdict must delete nothing")
             assertTrue(deletable.all { LockAllowList.isAllowListed(it.path) }, "only allow-listed locks, got $deletable")
             assertTrue(deletable.none { it.path.startsWith("objects/") })
@@ -122,7 +122,7 @@ class LockRecoveryDecisionTest {
         val files = RecordingLockFiles(listOf(lock))
         val verdict = LockRecovery.decide(null, files, { _, _, _, _ -> Liveness.Dead }, self)
         assertEquals(LockVerdict.NoRecord, verdict)
-        assertTrue(LockRecovery.deletableLocks(verdict, files).isEmpty())
+        assertTrue(LockRecovery.deletableLocks(verdict, files.listAllowListedLocks()).isEmpty())
         assertTrue(files.mutations.isEmpty())
     }
 

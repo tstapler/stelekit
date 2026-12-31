@@ -80,6 +80,7 @@ import dev.stapler.stelekit.git.JvmGitCloneWorkerLauncherTest
 import dev.stapler.stelekit.git.JgitCancelLockTest
 import dev.stapler.stelekit.git.LockClaimIntegrationTest
 import dev.stapler.stelekit.git.BeginOwnedOperationOrderingTest
+import dev.stapler.stelekit.git.KilledMergeRecoveryTest
 import dev.stapler.stelekit.git.ProcessKillOrphanLockTest
 import dev.stapler.stelekit.git.TwoJvmRecoveryRaceTest
 import dev.stapler.stelekit.git.CrossProcessSyncOverDeadRecordTest
@@ -294,6 +295,7 @@ import org.junit.runners.Suite
     JgitCancelLockTest::class,
     LockClaimIntegrationTest::class,
     BeginOwnedOperationOrderingTest::class,
+    KilledMergeRecoveryTest::class,
     ProcessKillOrphanLockTest::class,
     TwoJvmRecoveryRaceTest::class,
     CrossProcessSyncOverDeadRecordTest::class,
