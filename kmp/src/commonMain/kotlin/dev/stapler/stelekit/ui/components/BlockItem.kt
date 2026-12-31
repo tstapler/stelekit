@@ -116,7 +116,29 @@ internal fun BlockItem(
         mutableStateOf(TextFieldValue(text = block.content))
     }
 
-    var localVersion by remember(block.uuid) { mutableLongStateOf(block.version) }
+    val textSync = remember(block.uuid) { BlockTextSync(block.content, block.version) }
+    val nextVersion = { textSync.nextVersion() }
+    // For text that is already in the field. Text put in the block only (an accepted suggestion) goes straight to
+    // onContentChange, so that the field takes it when the block comes back.
+    val sendFieldText: (String, Long) -> Unit = { text, version ->
+        textSync.onSent(text)
+        onContentChange(text, version)
+    }
+    // The cursor the manager asked for, until something is typed or tapped. Its text and its cursor are separate flows,
+    // so while this holds, the text that arrives is the text the cursor was meant for.
+    var askedCursor by remember(block.uuid) { mutableStateOf<Int?>(null) }
+
+    fun showInField(value: TextFieldValue) {
+        textFieldValue = value
+        if (isEditing) onSelectionChange?.invoke(IntRange(value.selection.min, value.selection.max))
+    }
+
+    val takeFieldEdit = { value: TextFieldValue ->
+        if (value.text != textFieldValue.text || value.selection != textFieldValue.selection) askedCursor = null
+        textFieldValue = value
+        onSelectionChange?.invoke(IntRange(value.selection.min, value.selection.max))
+        Unit
+    }
 
     // Autocomplete State
     var autocompleteState by remember { mutableStateOf<AutocompleteState?>(null) }
@@ -163,8 +185,8 @@ internal fun BlockItem(
         if (query != null) {
             onSearchPages(query).collect { results ->
                 searchResults = results
-                // Default to first real result (index 1) so CreatePageItem at top is reachable via Up
-                selectedIndex = if (results.firstOrNull() is SearchResultItem.CreatePageItem) 1 else 0
+                // Default to the first real result; CreatePageItem at the top is reachable via Up
+                selectedIndex = defaultAutocompleteIndex(results)
                 filterText = ""
                 isFilterActive = false
             }
@@ -173,19 +195,11 @@ internal fun BlockItem(
         }
     }
 
-    // Handle external updates to block content (e.g. undo/redo, sync)
-    // Only update if the incoming version is newer than our local version
-    LaunchedEffect(block.version) {
-        if (block.version > localVersion) {
-            val newSelection = when {
-                // Programmatic insertion (link/text): requestEditBlock supplies the confirmed new cursor
-                isEditing && initialCursorPosition != null ->
-                    TextRange(initialCursorPosition.coerceIn(0, block.content.length))
-                textFieldValue.selection.max <= block.content.length -> textFieldValue.selection
-                else -> TextRange(block.content.length)
-            }
-            textFieldValue = TextFieldValue(text = block.content, selection = newSelection)
-            localVersion = block.version
+    // Text written by anything but this field: undo and redo, links, splits and merges, sync.
+    LaunchedEffect(block.content, block.version) {
+        if (textSync.mustAdopt(block.content, block.version, textFieldValue.text)) {
+            val asked = askedCursor?.takeIf { isEditing }
+            showInField(if (asked != null) TextFieldValue(block.content, TextRange(asked)) else textFieldValue.withContent(block.content))
         }
     }
 
@@ -225,13 +239,18 @@ internal fun BlockItem(
     // Request focus when entering edit mode
     LaunchedEffect(isEditing) {
         if (isEditing) {
-            if (initialCursorPosition != null) {
-                textFieldValue = textFieldValue.copy(selection = TextRange(initialCursorPosition))
-            }
             focusRequester.requestFocus()
         } else {
             hasFocused = false
+            askedCursor = null
             autocompleteState = null // Clear autocomplete when exiting edit mode
+        }
+    }
+
+    LaunchedEffect(isEditing, initialCursorPosition) {
+        if (isEditing && initialCursorPosition != null) {
+            askedCursor = initialCursorPosition
+            showInField(textFieldValue.copy(selection = TextRange(initialCursorPosition)))
         }
     }
 
@@ -241,9 +260,9 @@ internal fun BlockItem(
             formatEvents.collect { action ->
                 applyFormatAction(
                     action, textFieldValue,
-                    onTextFieldValueChange = { textFieldValue = it; onSelectionChange?.invoke(IntRange(it.selection.min, it.selection.max)) },
-                    onLocalVersionIncrement = { ++localVersion },
-                    onContentChange = onContentChange
+                    onTextFieldValueChange = takeFieldEdit,
+                    onLocalVersionIncrement = nextVersion,
+                    onContentChange = sendFieldText
                 )
             }
         }
@@ -259,10 +278,8 @@ internal fun BlockItem(
         if (isEditing && todoToggleEvents != null) {
             todoToggleEvents.collect {
                 val newValue = applyTodoToggle(textFieldValue)
-                textFieldValue = newValue
-                onSelectionChange?.invoke(IntRange(newValue.selection.min, newValue.selection.max))
-                val newVersion = ++localVersion
-                onContentChange(newValue.text, newVersion)
+                takeFieldEdit(newValue)
+                sendFieldText(newValue.text, nextVersion())
             }
         }
     }
@@ -383,7 +400,7 @@ internal fun BlockItem(
                 // Edit mode
                 BlockEditor(
                     textFieldValue = textFieldValue,
-                    onTextFieldValueChange = { textFieldValue = it; onSelectionChange?.invoke(IntRange(it.selection.min, it.selection.max)) },
+                    onTextFieldValueChange = takeFieldEdit,
                     focusRequester = focusRequester,
                     isEditing = isEditing,
                     hasFocused = hasFocused,
@@ -397,11 +414,12 @@ internal fun BlockItem(
                     onEnterFilterMode = {
                         isFilterActive = true
                         // Reset to first real result index when entering filter
-                        selectedIndex = if (filteredResults.firstOrNull() is SearchResultItem.CreatePageItem) 1 else 0
+                        selectedIndex = defaultAutocompleteIndex(filteredResults)
                     },
-                    localVersion = localVersion,
-                    onLocalVersionIncrement = { ++localVersion },
-                    onContentChange = onContentChange,
+                    localVersion = textSync.version,
+                    onLocalVersionIncrement = nextVersion,
+                    onContentChange = sendFieldText,
+                    currentValue = { textFieldValue },
                     onStopEditing = { if (!isFilterFocused) onStopEditing() },
                     onNewBlock = onNewBlock,
                     onSplitBlock = onSplitBlock,
@@ -549,8 +567,8 @@ internal fun BlockItem(
                             } else onStartEditing,
                             blockUuid = block.uuid,
                             onCommit = { s ->
-                                if (tableCommit != null) tableCommit(block.uuid, s, localVersion)
-                                else onContentChange(s, maxOf(++localVersion, block.version + 1))
+                                if (tableCommit != null) tableCommit(block.uuid, s, textSync.version)
+                                else onContentChange(s, maxOf(nextVersion(), block.version + 1))
                             },
                             onOpenSheet = openSheet?.let { open -> { open(block.uuid) } },
                             inBlockSelectionMode = isInSelectionMode,
@@ -588,7 +606,7 @@ internal fun BlockItem(
                                 onAnnotate = if (sketchSlug != null) null else annotateImage?.let { action -> { action(url, block) } },
                                 onOpenSketch = if (sketchSlug != null && openSketch != null) ({ openSketch(sketchSlug) }) else null,
                                 sketchSlug = sketchSlug,
-                                onRemoveSketchEmbed = if (sketchSlug != null) ({ onContentChange("", ++localVersion) }) else null,
+                                onRemoveSketchEmbed = if (sketchSlug != null) ({ onContentChange("", nextVersion()) }) else null,
                                 isInSelectionMode = isInSelectionMode,
                                 onToggleSelect = onToggleSelect,
                                 onLongPressSelect = onLongPressSelect,
@@ -647,7 +665,7 @@ internal fun BlockItem(
                         val newContent = content.substring(0, safeStart) +
                             "[[${pending.canonicalName}]]" +
                             content.substring(safeEnd)
-                        onContentChange(newContent, ++localVersion)
+                        onContentChange(newContent, nextVersion())
                         suggestionState = null
                     }
                 },
@@ -673,7 +691,7 @@ internal fun BlockItem(
                         val newContent = content.substring(0, safeStart) +
                             "[[${ctxMenu.canonicalName}]]" +
                             content.substring(safeEnd)
-                        onContentChange(newContent, ++localVersion)
+                        onContentChange(newContent, nextVersion())
                         contextMenuState = null
                     }
                 },
@@ -696,11 +714,11 @@ internal fun BlockItem(
                         searchResults = filteredResults,
                         selectedIndex = filteredResults.indexOf(item).coerceAtLeast(0),
                         textFieldValue = textFieldValue,
-                        onTextFieldValueChange = { textFieldValue = it; onSelectionChange?.invoke(IntRange(it.selection.min, it.selection.max)) },
+                        onTextFieldValueChange = takeFieldEdit,
                         autocompleteState = capturedAutocompleteState,
                         onAutocompleteStateChange = { autocompleteState = it },
-                        onLocalVersionIncrement = { ++localVersion },
-                        onContentChange = onContentChange,
+                        onLocalVersionIncrement = nextVersion,
+                        onContentChange = sendFieldText,
                     )
                 },
                 onDismiss = { autocompleteState = null },
@@ -710,8 +728,7 @@ internal fun BlockItem(
                 onFilterTextChange = { newFilter ->
                     filterText = newFilter
                     // Reset selection to first real result when filter changes
-                    val startIdx = if (searchResults.firstOrNull() is SearchResultItem.CreatePageItem) 1 else 0
-                    selectedIndex = startIdx
+                    selectedIndex = defaultAutocompleteIndex(filteredResults)
                 },
                 onFilterFocusChange = { focused -> isFilterFocused = focused },
                 onDeactivateFilter = {

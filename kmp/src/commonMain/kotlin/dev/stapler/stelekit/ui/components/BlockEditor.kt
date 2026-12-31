@@ -82,8 +82,56 @@ internal fun detectAutocompleteMatch(newValue: TextFieldValue): Pair<MatchResult
     val wikiMatch = WIKI_LINK_AUTOCOMPLETE_REGEX.find(textBeforeCursor)
     if (wikiMatch != null) return Pair(wikiMatch, AutocompleteTrigger.WIKI_LINK)
     val hashMatch = HASHTAG_AUTOCOMPLETE_REGEX.find(textBeforeCursor)
-    if (hashMatch != null) return Pair(hashMatch, AutocompleteTrigger.HASHTAG)
+    if (hashMatch != null && startsTag(textBeforeCursor, hashMatch.range.first)) return Pair(hashMatch, AutocompleteTrigger.HASHTAG)
     return null
+}
+
+/**
+ * False for a `#` in a web address (`page#part`) or after a plain letter or digit (`C#`), where the popup would take the
+ * next Enter. Other scripts write no space before a tag.
+ */
+private fun startsTag(text: String, hash: Int): Boolean {
+    val before = text.substring(0, hash).takeLastWhile { !it.isWhitespace() }
+    val last = before.lastOrNull() ?: return true
+    return last != '#' && last !in 'a'..'z' && last !in 'A'..'Z' && last !in '0'..'9' && "://" !in before
+}
+
+/** The result Enter picks: the first real page, or "create page" when that is all there is. */
+internal fun defaultAutocompleteIndex(results: List<SearchResultItem>): Int =
+    if (results.size > 1 && results.first() is SearchResultItem.CreatePageItem) 1 else 0
+
+/** [range] without the spaces at its ends, which a phone's word selection often includes; as is when all spaces. */
+internal fun trimmedRange(text: String, range: TextRange): TextRange {
+    var start = range.min.coerceIn(0, text.length)
+    var end = range.max.coerceIn(start, text.length)
+    if (text.substring(start, end).isBlank()) return TextRange(start, end)
+    while (text[start].isWhitespace()) start++
+    while (text[end - 1].isWhitespace()) end--
+    return TextRange(start, end)
+}
+
+/** [text] with [selection] in `[[ ]]`, the same words still selected. */
+private fun wrapInLink(text: String, selection: TextRange): TextFieldValue {
+    val range = trimmedRange(text, selection)
+    return TextFieldValue(
+        text.substring(0, range.min) + "[[" + text.substring(range.min, range.max) + "]]" + text.substring(range.max),
+        TextRange(range.min + 2, range.max + 2),
+    )
+}
+
+/** True between the fences of a code block that is closed further down: Enter there adds a line of code. */
+internal fun isInsideCodeFence(text: String, cursor: Int): Boolean {
+    var open: Char? = null
+    var lineStart = 0
+    for (line in text.split('\n')) {
+        val fence = line.trimStart().firstOrNull()?.takeIf { it in "`~" && line.trimStart().startsWith("$it$it$it") }
+        if (fence != null && (open == null || open == fence)) {
+            if (lineStart >= cursor) return open != null
+            open = if (open == null) fence else null
+        }
+        lineStart += line.length + 1
+    }
+    return false
 }
 
 @Composable
@@ -119,6 +167,11 @@ internal fun BlockEditor(
     /** The viewer's style and inset for this block type, so the text stays put on focus. */
     textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
     contentPadding: PaddingValues = PaddingValues(vertical = currentBlockMetrics().textVerticalPadding),
+    /**
+     * The value now, not as last composed. A keyboard can send several edits within one frame, and an edit compared
+     * with the composed text could look like no change and never be saved.
+     */
+    currentValue: () -> TextFieldValue = { textFieldValue },
 ) {
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val openSearchWithText = LocalOpenSearchWithText.current
@@ -126,8 +179,8 @@ internal fun BlockEditor(
     BasicTextField(
         value = textFieldValue,
         onValueChange = { newValue ->
-            val oldText = textFieldValue.text
-            val oldSelection = textFieldValue.selection
+            val oldText = currentValue().text
+            val oldSelection = currentValue().selection
 
             // Soft-keyboard [[ ]] wrapping: on mobile, typing '[' replaces the selection via
             // onValueChange rather than firing Key.LeftBracket (handled separately in onKeyEvent
@@ -186,7 +239,7 @@ internal fun BlockEditor(
             .onPreviewKeyEvent { event ->
                 handleKeyEvent(
                     event = event,
-                    textFieldValue = textFieldValue,
+                    textFieldValue = currentValue(),
                     onTextFieldValueChange = onTextFieldValueChange,
                     textLayoutResult = textLayoutResult,
                     autocompleteState = autocompleteState,
@@ -369,16 +422,10 @@ private fun handleKeyEvent(
     if (event.type == KeyEventType.KeyDown && event.key == Key.LeftBracket) {
         val selection = textFieldValue.selection
         if (!selection.collapsed) {
-            val text = textFieldValue.text
-            val start = selection.min
-            val end = selection.max
-            val selected = text.substring(start, end)
-            val newText = text.substring(0, start) + "[[" + selected + "]]" + text.substring(end)
-            val newCursor = TextRange(start + 2, end + 2)
-            onTextFieldValueChange(TextFieldValue(newText, newCursor))
-            val newVersion = onLocalVersionIncrement()
-            onContentChange(newText, newVersion)
-            return true
+            val wrapped = wrapInLink(textFieldValue.text, selection)
+            return commit(
+                wrapped.text, wrapped.selection, onTextFieldValueChange, onLocalVersionIncrement, onContentChange,
+            )
         }
     }
 
@@ -442,7 +489,7 @@ private fun handleKeyEvent(
     if (event.type == KeyEventType.KeyDown) {
         return when (event.key) {
             Key.Enter -> {
-                if (event.isShiftPressed) {
+                if (event.isShiftPressed || isInsideCodeFence(textFieldValue.text, textFieldValue.selection.min)) {
                     if (textFieldValue.composition != null) {
                         // Active IME composition (CJK/Korean) — let the platform handle Enter.
                         false
@@ -752,8 +799,9 @@ private fun applySelectionWrap(
         newCursor = TextRange(pos + prefix.length)
     } else {
         // Wrap selection
-        val start = selection.min
-        val end = selection.max
+        val range = trimmedRange(text, selection)
+        val start = range.min
+        val end = range.max
         val selected = text.substring(start, end)
 
         // If already wrapped with the same markers, unwrap instead (toggle)
@@ -861,7 +909,5 @@ internal fun detectSoftKeyboardBracketWrap(
     val selEnd = oldSelection.max
     val expectedAfterBracket = oldText.substring(0, selStart) + "[" + oldText.substring(selEnd)
     if (newValue.text != expectedAfterBracket || newValue.selection != TextRange(selStart + 1)) return null
-    val selected = oldText.substring(selStart, selEnd)
-    val wrapped = oldText.substring(0, selStart) + "[[" + selected + "]]" + oldText.substring(selEnd)
-    return TextFieldValue(wrapped, TextRange(selStart + 2, selEnd + 2))
+    return wrapInLink(oldText, oldSelection)
 }

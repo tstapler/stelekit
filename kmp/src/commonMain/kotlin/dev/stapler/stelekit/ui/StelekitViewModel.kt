@@ -178,6 +178,7 @@ class StelekitViewModel(
     private val llmSuggestionWriter: dev.stapler.stelekit.llm.LlmSuggestionWriter =
         deps.llmSuggestionWriter ?: dev.stapler.stelekit.llm.LlmSuggestionWriter(
             pageRepository, blockRepository, graphWriter,
+            editBlock = deps.blockStateManager?.let { it::replaceContentIfUnchanged },
         )
     // Default scope owns its lifecycle; callers in remember{} must not pass rememberCoroutineScope()
     // which is cancelled when the composable leaves composition. Tests inject a TestCoroutineScope.

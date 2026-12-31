@@ -43,6 +43,7 @@ import dev.stapler.stelekit.ui.components.EditorToolbar
 import dev.stapler.stelekit.ui.components.LocalNotesPath
 import dev.stapler.stelekit.ui.components.asLazyKey
 import dev.stapler.stelekit.ui.components.SuggestionItem
+import dev.stapler.stelekit.ui.components.linkAt
 import dev.stapler.stelekit.ui.components.typedItems
 import dev.stapler.stelekit.ui.components.SuggestionNavigatorPanel
 import dev.stapler.stelekit.performance.NavigationTracingEffect
@@ -308,17 +309,11 @@ fun JournalsView(
                 suggestions = navigatorSuggestions,
                 currentIndex = navigatorIndex,
                 onLink = {
-                    val item = navigatorSuggestions[navigatorIndex]
-                    val block = allBlocks.values.flatten().find { it.uuid.value == item.blockUuid }
-                    if (block != null) {
-                        val safeEnd = item.contentEnd.coerceAtMost(block.content.length)
-                        val safeStart = item.contentStart.coerceIn(0, safeEnd)
-                        val newContent = block.content.substring(0, safeStart) +
-                            "[[${item.canonicalName}]]" +
-                            block.content.substring(safeEnd)
-                        viewModel.updateBlockContent(BlockUuid(item.blockUuid), newContent, block.version)
-                    }
-                    val updated = navigatorSuggestions.toMutableList().also { it.removeAt(navigatorIndex) }
+                    val updated = navigatorSuggestions.linkAt(
+                        navigatorIndex,
+                        content = { uuid -> viewModel.blockStateManager.contentOf(BlockUuid(uuid)) },
+                        write = { uuid, text -> viewModel.blockStateManager.linkInBlock(BlockUuid(uuid), text) },
+                    )
                     navigatorSuggestions = updated
                     if (updated.isNotEmpty()) navigatorIndex = navigatorIndex.coerceAtMost(updated.size - 1)
                 },
@@ -570,6 +565,7 @@ private fun JournalEntry(
             isInSelectionMode = isInSelectionMode,
             suggestionMatcher = suggestionMatcher,
             formatEvents = formatEvents,
+            todoToggleEvents = todoToggleEvents,
             onAddBlockToPage = { onAddBlockToPage(page.uuid.value) },
             onStartEditing = onStartEditing,
             onStopEditing = onStopEditing,

@@ -93,9 +93,9 @@ private const val LONG_BLOCK =
         "with **bold**, *italic*, `inline code` and a link to https://example.com/some/long/path/segment."
 
 private val sampleSuggestions = listOf(
-    SuggestionItem("b1", "Kotlin Multiplatform", 4, 24),
-    SuggestionItem("b2", "Roborazzi", 0, 9),
-    SuggestionItem("b3", "Compose", 10, 17),
+    SuggestionItem("b1", "Kotlin Multiplatform", 4, 24, "Kotlin Multiplatform"),
+    SuggestionItem("b2", "Roborazzi", 0, 9, "Roborazzi"),
+    SuggestionItem("b3", "Compose", 10, 17, "Compose"),
 )
 
 internal val blockStories: List<GalleryStory> = listOf(

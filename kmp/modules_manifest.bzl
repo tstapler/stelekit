@@ -1386,6 +1386,7 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/BlockItemUtils.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/BlockList.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/BlockRenderer.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/components/BlockTextSync.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/BlockViewer.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/BlockquoteBlock.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/BrowserOnlySyncBanner.kt",
