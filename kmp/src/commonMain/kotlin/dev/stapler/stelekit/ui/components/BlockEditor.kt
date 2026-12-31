@@ -1,5 +1,8 @@
 package dev.stapler.stelekit.ui.components
 
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.platform.testTag
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import kotlinx.coroutines.CancellationException
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.BasicTextField
@@ -14,10 +17,12 @@ import androidx.compose.ui.input.key.*
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.unit.dp
 import dev.stapler.stelekit.ui.LocalOpenSearchWithText
 import dev.stapler.stelekit.ui.screens.FormatAction
 import dev.stapler.stelekit.ui.screens.SearchResultItem
+
+/** Marks the box whose top-left corner is where the editor draws its text. */
+internal const val BLOCK_EDITOR_TEXT_TAG = "block-editor-text"
 
 /**
  * The editable text field for a block in edit mode, including keyboard
@@ -111,6 +116,9 @@ internal fun BlockEditor(
     onFocusUp: () -> Unit,
     onFocusDown: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The viewer's style and inset for this block type, so the text stays put on focus. */
+    textStyle: TextStyle = MaterialTheme.typography.bodyMedium,
+    contentPadding: PaddingValues = PaddingValues(vertical = currentBlockMetrics().textVerticalPadding),
 ) {
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val openSearchWithText = LocalOpenSearchWithText.current
@@ -171,9 +179,7 @@ internal fun BlockEditor(
             }
         },
         onTextLayout = { textLayoutResult = it },
-        textStyle = MaterialTheme.typography.bodyMedium.copy(
-            color = MaterialTheme.colorScheme.onBackground
-        ),
+        textStyle = textStyle.copy(color = MaterialTheme.colorScheme.onBackground),
         cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
         modifier = modifier
             .focusRequester(focusRequester)
@@ -218,7 +224,8 @@ internal fun BlockEditor(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 4.dp) // Match BlockViewer padding
+                    .padding(contentPadding)
+                    .testTag(BLOCK_EDITOR_TEXT_TAG)
             ) {
                 innerTextField()
             }

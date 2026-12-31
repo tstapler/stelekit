@@ -102,6 +102,7 @@ import dev.stapler.stelekit.platform.FileSystemStoragePortsTest
 import dev.stapler.stelekit.platform.StaleTempSweeperTest
 import dev.stapler.stelekit.repository.ImageAnnotationTagEscapingTest
 import dev.stapler.stelekit.repository.MeasurementOverridePersistenceTest
+import dev.stapler.stelekit.repository.MoveBlockCycleTest
 import dev.stapler.stelekit.repository.RealActorOrderingTest
 import dev.stapler.stelekit.repository.SketchDeleteProjectTest
 import dev.stapler.stelekit.repository.SketchRepositoryContractTest
@@ -218,6 +219,7 @@ import org.junit.runners.Suite
     StaleTempSweeperTest::class,
     ImageAnnotationTagEscapingTest::class,
     MeasurementOverridePersistenceTest::class,
+    MoveBlockCycleTest::class,
     RealActorOrderingTest::class,
     SketchDeleteProjectTest::class,
     SketchRepositoryContractTest::class,

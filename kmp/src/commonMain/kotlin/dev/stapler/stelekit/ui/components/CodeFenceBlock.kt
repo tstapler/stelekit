@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
@@ -37,6 +38,7 @@ internal fun CodeFenceBlock(
     onLongPressSelect: (() -> Unit)? = null,
 ) {
     val codeText = remember(content) { extractCodeBody(content) }
+    val cardPadding = currentBlockMetrics().cardVerticalPadding
 
     Box(
         modifier = modifier
@@ -48,7 +50,7 @@ internal fun CodeFenceBlock(
             )
     ) {
         Column(
-            modifier = Modifier.padding(12.dp)
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = cardPadding)
         ) {
             if (language.isNotBlank()) {
                 Text(

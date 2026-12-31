@@ -3,6 +3,7 @@
 
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import dev.stapler.stelekit.model.BlockPropertyKeys
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
@@ -60,7 +61,7 @@ internal fun ImageAnnotationBlockItem(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(vertical = 4.dp),
+            .padding(vertical = currentBlockMetrics().imageVerticalPadding),
         verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         // Thumbnail with measurement count badge

@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -42,7 +43,7 @@ internal fun BlockquoteBlock(
 
     Row(
         modifier = modifier
-            .padding(vertical = 4.dp)
+            .padding(vertical = currentBlockMetrics().quoteVerticalPadding)
             .width(IntrinsicSize.Max),
     ) {
         Box(

@@ -261,6 +261,7 @@ internal val MODULE_BUSINESS_TESTS: Map<String, String> = mapOf(
     "dev.stapler.stelekit.repository.ImageAnnotationTagEscapingTest" to "git",
     "dev.stapler.stelekit.repository.MeasurementOverridePersistenceTest" to "git",
     "dev.stapler.stelekit.repository.MeasurementWritesPriorityTest" to "persist",
+    "dev.stapler.stelekit.repository.MoveBlockCycleTest" to "git",
     "dev.stapler.stelekit.repository.RealActorOrderingTest" to "git",
     "dev.stapler.stelekit.repository.SketchDeleteProjectTest" to "git",
     "dev.stapler.stelekit.repository.SketchRepositoryContractTest" to "git",

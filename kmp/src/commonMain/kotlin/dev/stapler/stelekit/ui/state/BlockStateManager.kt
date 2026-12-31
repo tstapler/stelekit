@@ -13,6 +13,7 @@ import dev.stapler.stelekit.model.PageUuid
 import dev.stapler.stelekit.outliner.BlockSorter
 import dev.stapler.stelekit.performance.DebounceManager
 import dev.stapler.stelekit.repository.BlockRepository
+import dev.stapler.stelekit.repository.wouldCreateCycle
 import dev.stapler.stelekit.repository.DirectRepositoryWrite
 import dev.stapler.stelekit.repository.PageRepository
 import dev.stapler.stelekit.ui.screens.FormatAction
@@ -51,6 +52,8 @@ import dev.stapler.stelekit.model.EffectiveNotesPath
 private const val MAX_OUTSTANDING_CONTENTS = 16
 private const val OUTSTANDING_MAX_AGE = 64
 private const val MAX_TRACKED_BLOCKS = 8
+
+internal const val NO_SIBLING_TO_MOVE_PAST = "No sibling to move past"
 
 /**
  * Single source of truth for block state across all screens (JournalsView, PageView).
@@ -163,6 +166,16 @@ class BlockStateManager(
     private suspend fun writeMoveBlockDown(uuid: BlockUuid) =
         writeActor?.execute { blockRepository.moveBlockDown(uuid) }
             ?: blockRepository.moveBlockDown(uuid)
+
+    private val _moveNotices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** Why a move did nothing, for the toolbar to show and announce. */
+    val moveNotices: SharedFlow<String> = _moveNotices.asSharedFlow()
+
+    private fun List<Block>.siblingsOf(blockUuid: BlockUuid): List<Block> {
+        val parent = firstOrNull { it.uuid == blockUuid }?.parentUuid
+        return filter { it.parentUuid == parent }.sortedBy { it.position }
+    }
 
     // ---- Active page sessions ----
 
@@ -582,6 +595,13 @@ class BlockStateManager(
         val pageUuid = _blocks.value.entries
             .find { (_, blocks) -> blocks.any { it.uuid.value in selected } }
             ?.key ?: return@launch
+
+        // A target inside the moved subtree would detach it from the page: move nothing.
+        val parents = _blocks.value[pageUuid].orEmpty().associate { it.uuid to it.parentUuid }
+        if (selected.any { wouldCreateCycle(BlockUuid(it), newParentUuid) { uuid -> parents[uuid] } }) {
+            clearSelection()
+            return@launch
+        }
 
         val before = takePageSnapshot(pageUuid)
 
@@ -1485,6 +1505,10 @@ class BlockStateManager(
     override fun moveBlockUp(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
         val before = takePageSnapshot(pageUuid)
+        if (before.siblingsOf(blockUuid).firstOrNull()?.uuid == blockUuid) {
+            _moveNotices.tryEmit(NO_SIBLING_TO_MOVE_PAST)
+            return@launch
+        }
         writeMoveBlockUp(blockUuid)
         refreshBlocksForPage(blockUuid)
         val after = takePageSnapshot(pageUuid)
@@ -1497,6 +1521,10 @@ class BlockStateManager(
     override fun moveBlockDown(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
         val before = takePageSnapshot(pageUuid)
+        if (before.siblingsOf(blockUuid).lastOrNull()?.uuid == blockUuid) {
+            _moveNotices.tryEmit(NO_SIBLING_TO_MOVE_PAST)
+            return@launch
+        }
         writeMoveBlockDown(blockUuid)
         refreshBlocksForPage(blockUuid)
         val after = takePageSnapshot(pageUuid)
@@ -1880,8 +1908,8 @@ class BlockStateManager(
             while (queue.isNotEmpty()) {
                 val current = queue.removeFirst()
                 childrenByParent[current]?.forEach { child ->
-                    descendants.add(child.uuid.value)
-                    queue.add(child.uuid.value)
+                    // The add guard doubles as the visited set, so a cycle terminates.
+                    if (descendants.add(child.uuid.value)) queue.add(child.uuid.value)
                 }
             }
             return descendants

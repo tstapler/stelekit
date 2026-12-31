@@ -1,5 +1,10 @@
 package dev.stapler.stelekit.ui.screens
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
+import dev.stapler.stelekit.ui.density.rememberDensityAnchor
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
@@ -281,12 +286,18 @@ fun PageView(
             else -> false
         }
     }) {
+        val metrics = currentBlockMetrics()
+        val listState = rememberLazyListState()
+        val densityAnchor = rememberDensityAnchor(listState)
+        CompositionLocalProvider(LocalDensityAnchor provides densityAnchor) {
         LazyColumn(
+            state = listState,
             // GAP-010: suspend scroll for the duration of any active block drag.
             userScrollEnabled = !isBlockDragging,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp)
+                .onGloballyPositioned { densityAnchor?.viewport = it }
+                .padding(horizontal = metrics.pageHorizontalPadding)
                 .let { m -> if (capabilities.onFileDrop != null) m.pageDropTarget(capabilities.onFileDrop) else m }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = {
@@ -297,7 +308,7 @@ fun PageView(
                         blockStateManager.clearSelection()
                     })
                 },
-            contentPadding = PaddingValues(top = 16.dp, bottom = toolbarHeightDp + 8.dp)
+            contentPadding = PaddingValues(top = metrics.chrome.pageTopPadding, bottom = toolbarHeightDp + 8.dp)
         ) {
             // Page header
             item {
@@ -471,9 +482,9 @@ fun PageView(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.headerGap))
                 HorizontalDivider()
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.headerGap))
             }
 
             if (tagSuggestionViewModel != null && tagSuggestionViewModel.hasLlmProvider) {
@@ -548,9 +559,9 @@ fun PageView(
 
             // References section
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.referencesGap))
                 HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.referencesDividerGap))
                 ReferencesPanel(
                     page = page,
                     blockRepository = blockRepository,
@@ -561,6 +572,7 @@ fun PageView(
                 )
             }
         }
+        } // CompositionLocalProvider(LocalDensityAnchor)
 
         // Suggestion navigator panel — shown above toolbar when active
         if (navigatorSuggestions.isNotEmpty()) {

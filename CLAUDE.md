@@ -611,6 +611,17 @@ Reading Compose code is not seeing it. For any change under `ui/` (the sketch ed
 - **Web.** `scripts/serve-web.sh` serves the app on port 8765; open it with the Chrome tools, resize the window to a phone width (about 390 px) and to desktop width, and screenshot both. The browser tests run from `//kmp:web_test_bundle` (above). Desktop: `./dev.sh` (or the `stelekit-ui` skill).
 - Check at least: the narrow phone width, a long label or title, the large-font setting, and that every tool and panel is reachable without a keyboard.
 
+### Owner approval of UI/UX: send renders
+
+The owner approves from a phone, without running the app. When a change needs that approval (new layout, competing variants, visible restyle):
+
+1. Copy `kmp/src/androidUnitTest/kotlin/dev/stapler/stelekit/review/LongPageReviewRenderTest.kt`, mount the screen, and capture `<set>__<label>-<description>__<condition>.png` per variant (`A-current`, `B-compact`; for before/after use `A-before`, `B-after`; condition `light`/`dark` when colour matters). Register it in `AllAndroidUnitTests`.
+2. `export ANDROID_HOME=$HOME/Android/Sdk; scripts/ui-review.sh <TestClass> [--columns 2]` prints the image paths (needs Pillow). The default is one image per option, which is what the owner can read on a phone; `--columns 2` makes a side-by-side sheet.
+3. Open every image yourself, then send each option as its own file in the session (`SendUserFile` when available) and ask for a choice by label. Say what stills cannot show: touch targets, gestures, IME, motion.
+4. Record the answer and date where the decision lives (the feature's `project_plans/` doc, else the PR body).
+
+Review sheets are scratch in `~/.cache/stelekit-ui-review/`, never committed: the test captures only under `scripts/ui-review.sh`, so rejected options never become goldens. Once a look is approved and worth guarding, add an ordinary golden capture for that one.
+
 ## Release Process
 
 Releases are managed by [Release Please](https://github.com/googleapis/release-please) (`.github/workflows/release.yml`), driven by Conventional Commits on `main`. There is no manual version bump — `version.txt` and `CHANGELOG.md` are only ever edited by the bot.

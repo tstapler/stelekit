@@ -318,6 +318,9 @@ class DatalogBlockRepository : BlockRepository {
                 val currentBlocks = blocks.value
                 val block = currentBlocks[blockUuid.value] ?: return@withLock Unit.right()
 
+                if (wouldCreateCycle(blockUuid, newParentUuid) { currentBlocks[it.value]?.parentUuid }) {
+                    return@withLock MOVE_CYCLE_ERROR.left()
+                }
                 if (block.parentUuid == newParentUuid && block.position == newPosition) {
                     return@withLock Unit.right()
                 }
