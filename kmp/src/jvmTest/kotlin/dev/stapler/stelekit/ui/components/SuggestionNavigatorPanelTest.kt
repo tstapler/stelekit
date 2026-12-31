@@ -23,6 +23,7 @@ class SuggestionNavigatorPanelTest {
             canonicalName = name,
             contentStart = idx * 10,
             contentEnd = idx * 10 + name.length,
+            matchedText = name,
         )
 
     // ── Visibility ────────────────────────────────────────────────────────────

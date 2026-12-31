@@ -196,7 +196,7 @@ fun EditorToolbar(
                     block?.content?.substring(
                         sel.first.coerceAtMost(block.content.length),
                         sel.last.coerceAtMost(block.content.length)
-                    )
+                    )?.trim()
                 } else null
                 showLinkPicker = true
             }

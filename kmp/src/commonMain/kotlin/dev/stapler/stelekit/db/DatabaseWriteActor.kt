@@ -258,6 +258,9 @@ class DatabaseWriteActor(
     val hasPendingWrites: Boolean
         get() = !highPriority.isEmpty || !lowPriority.isEmpty || _isActorProcessing || _activeOps.value != 0
 
+    /** Writes whose caller has no result yet: queued ones and the one being processed. */
+    val pendingWriteCount: Int get() = _activeOps.value
+
     // Own scope so the actor loop survives Compose scope cancellation (e.g. key(activeGraphId)
     // graph switch). Callers must call close() to stop the actor.
     // When a scope is injected (e.g. from tests with UnconfinedTestDispatcher), use it directly

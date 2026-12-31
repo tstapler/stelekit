@@ -104,7 +104,8 @@ object BlockTreeAlgorithms {
 
     /**
      * Merge incoming DB blocks with local state using dirty-set semantics.
-     * Dirty blocks keep their local version; clean blocks accept the DB version.
+     * Dirty blocks keep their local text and take everything else (place, parent, properties) from the DB,
+     * since only text is edited ahead of it; clean blocks accept the DB version.
      * Pending new blocks (optimistically inserted, DB write still in-flight) are
      * preserved at the end of the list so they don't disappear on reactive re-emissions.
      */
@@ -119,7 +120,7 @@ object BlockTreeAlgorithms {
             val dirtyVersion = dirtyBlocks[incoming.uuid.value]
             if (dirtyVersion != null && dirtyVersion > incoming.version) {
                 val local = localBlocks.find { it.uuid == incoming.uuid }
-                local ?: incoming
+                if (local != null) incoming.withTextOf(local) else incoming
             } else {
                 if (dirtyBlocks.containsKey(incoming.uuid.value)) {
                     clearedDirty.add(incoming.uuid.value)
@@ -153,7 +154,7 @@ object BlockTreeAlgorithms {
             } else {
                 val dirtyVersion = dirtyBlocks[block.uuid.value]
                 if (dirtyVersion != null && dirtyVersion > incoming.version) {
-                    block
+                    incoming.withTextOf(block)
                 } else {
                     if (dirtyBlocks.containsKey(block.uuid.value)) {
                         clearedDirty.add(block.uuid.value)
@@ -164,4 +165,11 @@ object BlockTreeAlgorithms {
         }
         return MergeResult(merged, clearedDirty)
     }
+
+    private fun Block.withTextOf(local: Block): Block = copy(
+        content = local.content,
+        version = local.version,
+        contentHash = local.contentHash,
+        blockType = local.blockType,
+    )
 }

@@ -4,11 +4,14 @@ import dev.stapler.stelekit.jobs.BackgroundJobsTest
 import dev.stapler.stelekit.table.TableStripPolicyTest
 import dev.stapler.stelekit.ui.assets.AssetDetailViewModelTest
 import dev.stapler.stelekit.ui.assets.ImageViewerPanBoundsTest
+import dev.stapler.stelekit.ui.components.BlockEditorTextRulesTest
+import dev.stapler.stelekit.ui.components.BlockTextSyncTest
 import dev.stapler.stelekit.ui.components.CrossBlockSelectionTest
 import dev.stapler.stelekit.ui.components.EditorToolbarCursorResolutionTest
 import dev.stapler.stelekit.ui.components.ExtractSuggestionsTest
 import dev.stapler.stelekit.ui.components.HeadingScaleTest
 import dev.stapler.stelekit.ui.components.QueryResultCountTextTest
+import dev.stapler.stelekit.ui.components.SuggestionItemTest
 import dev.stapler.stelekit.ui.components.TableMessagesTest
 import dev.stapler.stelekit.ui.components.TableReviewFixesTest
 import dev.stapler.stelekit.ui.components.UuidKeysTest
@@ -34,11 +37,13 @@ import dev.stapler.stelekit.ui.screens.git.HunkBlockPickerTest
 import dev.stapler.stelekit.ui.screens.llm.ParseMcpClientNameTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerCopyPasteTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerDefaultPathTest
+import dev.stapler.stelekit.ui.state.BlockStateManagerLeftPageTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerPositionTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerReorderTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerTableUndoTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerTest
 import dev.stapler.stelekit.ui.state.BlockStateManagerDirtyPageUuidsTest
+import dev.stapler.stelekit.ui.state.BlockUndoManagerTest
 import dev.stapler.stelekit.ui.transfer.QrTransferContrastTest
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
@@ -50,11 +55,14 @@ import org.junit.runners.Suite
     TableStripPolicyTest::class,
     AssetDetailViewModelTest::class,
     ImageViewerPanBoundsTest::class,
+    BlockEditorTextRulesTest::class,
+    BlockTextSyncTest::class,
     CrossBlockSelectionTest::class,
     EditorToolbarCursorResolutionTest::class,
     ExtractSuggestionsTest::class,
     HeadingScaleTest::class,
     QueryResultCountTextTest::class,
+    SuggestionItemTest::class,
     TableMessagesTest::class,
     TableReviewFixesTest::class,
     UuidKeysTest::class,
@@ -80,11 +88,13 @@ import org.junit.runners.Suite
     ParseMcpClientNameTest::class,
     BlockStateManagerCopyPasteTest::class,
     BlockStateManagerDefaultPathTest::class,
+    BlockStateManagerLeftPageTest::class,
     BlockStateManagerPositionTest::class,
     BlockStateManagerReorderTest::class,
     BlockStateManagerTableUndoTest::class,
     BlockStateManagerTest::class,
     BlockStateManagerDirtyPageUuidsTest::class,
+    BlockUndoManagerTest::class,
     QrTransferContrastTest::class,
 )
 class AllUiMainModuleTests

@@ -56,6 +56,7 @@ import dev.stapler.stelekit.ui.components.parseMarkdownWithStyling
 import dev.stapler.stelekit.ui.components.pageDropTarget
 import dev.stapler.stelekit.ui.components.ReferencesPanel
 import dev.stapler.stelekit.ui.components.SuggestionItem
+import dev.stapler.stelekit.ui.components.linkAt
 import dev.stapler.stelekit.ui.components.SuggestionNavigatorPanel
 import dev.stapler.stelekit.ui.i18n.t
 import dev.stapler.stelekit.llm.PendingLlmSuggestion
@@ -514,6 +515,7 @@ fun PageView(
                     localPageNames = localPageNames,
                     hasSectionFilter = hasSectionFilter,
                     formatEvents = blockStateManager.formatEvents,
+                    todoToggleEvents = blockStateManager.todoToggleEvents,
                     onAddBlockToPage = { blockStateManager.addBlockToPage(page.uuid) },
                     onStartEditing = { uuid -> blockStateManager.requestEditBlock(BlockUuid(uuid)) },
                     onStopEditing = { uuid -> blockStateManager.stopEditingBlock(BlockUuid(uuid)) },
@@ -580,17 +582,11 @@ fun PageView(
                 suggestions = navigatorSuggestions,
                 currentIndex = navigatorIndex,
                 onLink = {
-                    val item = navigatorSuggestions[navigatorIndex]
-                    val block = blocks.find { it.uuid.value == item.blockUuid }
-                    if (block != null) {
-                        val safeEnd = item.contentEnd.coerceAtMost(block.content.length)
-                        val safeStart = item.contentStart.coerceIn(0, safeEnd)
-                        val newContent = block.content.substring(0, safeStart) +
-                            "[[${item.canonicalName}]]" +
-                            block.content.substring(safeEnd)
-                        blockStateManager.updateBlockContent(BlockUuid(item.blockUuid), newContent, block.version)
-                    }
-                    val updated = navigatorSuggestions.toMutableList().also { it.removeAt(navigatorIndex) }
+                    val updated = navigatorSuggestions.linkAt(
+                        navigatorIndex,
+                        content = { uuid -> blockStateManager.contentOf(BlockUuid(uuid)) },
+                        write = { uuid, text -> blockStateManager.linkInBlock(BlockUuid(uuid), text) },
+                    )
                     navigatorSuggestions = updated
                     if (updated.isNotEmpty()) navigatorIndex = navigatorIndex.coerceAtMost(updated.size - 1)
                 },

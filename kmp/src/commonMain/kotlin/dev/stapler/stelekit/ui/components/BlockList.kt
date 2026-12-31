@@ -493,7 +493,10 @@ fun BlockList(
                                 .flatMap { b ->
                                     extractSuggestions(b.content, suggestionMatcher)
                                         .map { span ->
-                                            SuggestionItem(b.uuid.value, span.canonicalName, span.start, span.end)
+                                            SuggestionItem(
+                                                b.uuid.value, span.canonicalName, span.start, span.end,
+                                                matchedText = b.content.substring(span.start, span.end),
+                                            )
                                         }
                                 }
                             onNavigateAllSuggestions(allSuggestions)

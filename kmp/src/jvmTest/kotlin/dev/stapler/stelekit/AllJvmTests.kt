@@ -173,6 +173,11 @@ import dev.stapler.stelekit.ui.transfer.QrSendEntryPointUxTest
 import dev.stapler.stelekit.ui.transfer.QrTransferAccessibilityUxTest
 import dev.stapler.stelekit.ui.transfer.QrTransferEntryPointsTest
 import dev.stapler.stelekit.ui.VoiceCaptureStateTransitionTest
+import dev.stapler.stelekit.ui.editor.EditorBurstTest
+import dev.stapler.stelekit.ui.editor.EditorCommandsTest
+import dev.stapler.stelekit.ui.editor.EditorKeyboardTest
+import dev.stapler.stelekit.ui.editor.JournalEditorKeepsTextTest
+import dev.stapler.stelekit.ui.editor.PageEditorKeepsTextTest
 import dev.stapler.stelekit.mcp.ListBacklinksToolTest
 import dev.stapler.stelekit.mcp.ListGraphsToolTest
 import dev.stapler.stelekit.mcp.McpAdapterTest
@@ -359,6 +364,11 @@ import org.junit.runners.Suite
     AnnotationToolbarShortcutTest::class,
     LibraryScreenTest::class,
     CommandPaletteFocusRetentionTest::class,
+    EditorBurstTest::class,
+    EditorCommandsTest::class,
+    EditorKeyboardTest::class,
+    JournalEditorKeepsTextTest::class,
+    PageEditorKeepsTextTest::class,
     BlockItemGestureTest::class,
     QueryBlockTest::class,
     StorageMoveChoiceDialogTest::class,
