@@ -1,7 +1,7 @@
 # Cask managed by the release workflow — do not edit sha256/version manually.
 cask "stelekit" do
-  version "0.127.14"
-  sha256 "2a5b1c78cda4d3defded5708d0d43a1ebadbed16dafc37a028ffe9ff24c2da19"
+  version "0.128.0"
+  sha256 "9ee488cb46c12d1973204204b8ff8feef96176037e2fc235627cf6fca168e43e"
 
   url "https://github.com/tstapler/stelekit/releases/download/v#{version}/SteleKit-v#{version}-macos.dmg"
   name "SteleKit"
