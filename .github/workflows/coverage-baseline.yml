@@ -65,3 +65,7 @@ jobs:
             coverage-baseline-out/runtime.json
             coverage-baseline-out/totals.json
           retention-days: 30
+
+      - name: Report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush

@@ -128,10 +128,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
       - uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -184,6 +185,10 @@ jobs:
         with:
           name: release-jvm-test-logs
           targets-dir: kmp
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
 
   test-kmp-android:
     name: Test KMP (safety gate) / Android
@@ -427,7 +432,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: shared
-          repository-cache: true
+          # No repository-cache: 2.4 GB of the repository's 10 GB for no gain while the disk cache hits (6.9 min without, 6.2-6.8 with).
           external-cache: true
           cache-save: false
 
