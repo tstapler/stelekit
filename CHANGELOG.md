@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.128.0](https://github.com/tstapler/stelekit/compare/v0.127.14...v0.128.0) (2026-12-31)
+
+
+### Features
+
+* configurable page density with four formats ([#856](https://github.com/tstapler/stelekit/issues/856)) ([9d65edc](https://github.com/tstapler/stelekit/commit/9d65edcf2b5d2a610a15d3028afb6f3dbac1c573))
+
+
+### Bug Fixes
+
+* **ci:** restart the emulator framework before tests so apps get the full heap ([#853](https://github.com/tstapler/stelekit/issues/853)) ([8166433](https://github.com/tstapler/stelekit/commit/8166433386ac61e8e44d06bdaf2fd4a3c01d9b63))
+
 ## [0.127.14](https://github.com/tstapler/stelekit/compare/v0.127.13...v0.127.14) (2026-12-13)
 
 
