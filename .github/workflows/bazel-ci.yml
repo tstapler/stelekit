@@ -233,7 +233,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: shared
-          repository-cache: true
+          # No repository-cache: 2.4 GB of the repository's 10 GB for no gain while the disk cache hits (6.9 min without, 6.2-6.8 with).
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
