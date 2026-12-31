@@ -60,6 +60,7 @@ runs:
         upload = $UPLOAD
         max_local_bytes = "$MAX_SIZE"
         max_pack_bytes = "256 MiB"
+        max_packs = 40  # must exceed max-size / max_pack_bytes, or every run republishes the whole cache
         compression_level = 3
         flush_deadline_secs = 300
         TOML
