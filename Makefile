@@ -5,7 +5,18 @@ GDRIVE_FOLDER ?= SteleKit/APKs
 GIT_HASH  := $(shell git rev-parse --short HEAD)
 APK_NAME  := stelekit-$(GIT_HASH)-debug.apk
 
-.PHONY: build-android upload-android
+.PHONY: build-android upload-android provision provision-jules
+
+# Local dev: install JDK/Android SDK/Xvfb if missing and warm the Gradle cache.
+# Skips the ~10-minute smoke-test gauntlet; run `make provision-jules` for that.
+provision:
+	SKIP_SMOKE=1 bash scripts/jules-setup.sh
+
+# Full environment bootstrap, identical to what Jules runs on snapshot build.
+# Use locally to reproduce a Jules failure, or paste scripts/jules-setup.sh
+# into the Jules "Initial Setup" panel instead.
+provision-jules:
+	bash scripts/jules-setup.sh
 
 build-android:
 	./gradlew :androidApp:assembleDebug

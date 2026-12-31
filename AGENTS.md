@@ -1,1 +1,1 @@
-/home/tstapler/.claude/CLAUDE.md
+CLAUDE.md

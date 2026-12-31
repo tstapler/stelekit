@@ -21,7 +21,9 @@ Jules container.
 3. **Paste the setup script.** Copy the contents of
    [`scripts/jules-setup.sh`](../scripts/jules-setup.sh) into the
    *Initial Setup* window. (Alternatively, paste a single line that fetches
-   and runs it: `bash scripts/jules-setup.sh`.)
+   and runs it: `bash scripts/jules-setup.sh`.) The same script is wrapped
+   by `make provision-jules` for local reproduction, and `make provision`
+   runs it with `SKIP_SMOKE=1` for faster everyday-dev bootstraps.
 4. **Run and Snapshot.** Click *Run and Snapshot*. The first run takes 10–15
    minutes because it downloads the Android SDK, JDK 21, Xvfb, and warms up
    the full Gradle dependency cache. Subsequent tasks reuse the snapshot.
@@ -37,9 +39,9 @@ Jules container.
    `main`, that the PR triggers `.github/workflows/ci.yml`, and that the
    in-Jules `:kmp:jvmTest` output matches what CI reports.
 3. **Tune `AGENTS.md` if needed.** Jules reads `AGENTS.md` (and `README.md`)
-   for behavioural hints. The repo currently symlinks `AGENTS.md` to a
-   personal Claude config; replace it with project-specific guidance for
-   Jules if you want different defaults from Claude Code.
+   for behavioural hints. `AGENTS.md` is a relative symlink to `CLAUDE.md`,
+   so both agents start from the same project guide; split them into
+   separate files only if you want different defaults between them.
 
 ## What the setup script does
 

@@ -85,12 +85,18 @@ log "Warming up Gradle (this populates ~/.gradle and is the slowest step)"
 # ──────────────────────────────────────────────────────────────────────────────
 # 5. Smoke tests — mirror what `./gradlew ciCheck` runs in CI
 # ──────────────────────────────────────────────────────────────────────────────
-log "Running smoke tests (detekt + jvmTest + Android unit tests + assembleDebug)"
-xvfb-run --auto-servernum ./gradlew \
-  :kmp:detekt \
-  :kmp:jvmTest \
-  :kmp:testDebugUnitTest \
-  :androidApp:assembleDebug \
-  --no-daemon --build-cache
+# Set SKIP_SMOKE=1 to skip the smoke tests (used by `make provision` for local
+# dev where the full build takes ~10 minutes).
+if [[ "${SKIP_SMOKE:-0}" == "1" ]]; then
+  log "Skipping smoke tests (SKIP_SMOKE=1)"
+else
+  log "Running smoke tests (detekt + jvmTest + Android unit tests + assembleDebug)"
+  xvfb-run --auto-servernum ./gradlew \
+    :kmp:detekt \
+    :kmp:jvmTest \
+    :kmp:testDebugUnitTest \
+    :androidApp:assembleDebug \
+    --no-daemon --build-cache
+fi
 
-log "Jules environment ready. Click 'Run and Snapshot' to save."
+log "Environment ready. (For Jules: click 'Run and Snapshot' to save.)"
