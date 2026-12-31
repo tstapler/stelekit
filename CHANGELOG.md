@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.128.1](https://github.com/tstapler/stelekit/compare/v0.128.0...v0.128.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ci:** make the Linux Bazel cache work ([#858](https://github.com/tstapler/stelekit/issues/858)) ([fccc7c1](https://github.com/tstapler/stelekit/commit/fccc7c1545aa4a728e40e8d969fad6ac85b8f1f6))
+* **ci:** stop six emulator tests from waiting 45 seconds each ([#859](https://github.com/tstapler/stelekit/issues/859)) ([87a6b29](https://github.com/tstapler/stelekit/commit/87a6b29e98b3d3beadd4eb6bbfc4784d3dfd80fa))
+* **editor:** keep saved links and typed text when a line is edited ([#868](https://github.com/tstapler/stelekit/issues/868)) ([ee82bb6](https://github.com/tstapler/stelekit/commit/ee82bb6378703a35f198280f8c229983e17e4eda))
+
 ## [0.128.0](https://github.com/tstapler/stelekit/compare/v0.127.14...v0.128.0) (2026-12-31)
 
 
