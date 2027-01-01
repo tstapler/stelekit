@@ -4,31 +4,36 @@
 
 package dev.stapler.stelekit.capture
 
+import dev.stapler.stelekit.capture.CaptureDelivery.Refused
+import dev.stapler.stelekit.capture.CaptureDelivery.Waiting
+import dev.stapler.stelekit.capture.CaptureDelivery.Written
 import dev.stapler.stelekit.db.GraphManager
-import dev.stapler.stelekit.platform.PlatformFileSystem
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
+import dev.stapler.stelekit.model.GraphId
+import dev.stapler.stelekit.platform.FileSystem
+import java.nio.file.Path
 
 /**
- * Writes captures that another process handed over: a CLI capture or a page saved from the browser, arriving on
+ * Writes captures that another program handed over: a CLI capture or a page saved from the browser, arriving on
  * the socket ([CaptureSocketListener]) or as a file ([PendingCapturePoller]).
  *
- * They land where the popup's captures land: the graph chosen in Settings for captures, else the open one. Both
- * sources share one instance in the app, because a write reads the journal and then saves it whole: a file replay
- * running beside a socket write would otherwise drop one of the two from the page.
+ * They go to the graph chosen in Settings for captures, else the open one. Nothing is queued here: the sender, or the
+ * pending file, keeps a capture until the answer is [Written].
  */
-class ExternalCaptureWriter(private val fileSystem: PlatformFileSystem) {
+class ExternalCaptureWriter(
+    private val fileSystem: FileSystem,
+    private val hooks: ActiveWriteHooks,
+    folder: String = PendingCapturesDirectory.path(),
+) {
+    private val lock = CaptureLock(Path.of(folder))
 
     @Volatile
     private var graphManager: GraphManager? = null
 
     @Volatile
-    private var appender: JournalAppender? = null
+    private var closedGraphs: OffGraphContentRoute? = null
 
     @Volatile
     private var targetSettings: CaptureTargetSettings? = null
-
-    private val writes = Mutex()
 
     val isReady: Boolean get() = graphManager != null
 
@@ -36,34 +41,61 @@ class ExternalCaptureWriter(private val fileSystem: PlatformFileSystem) {
         graphManager = gm
     }
 
-    /** The share pipeline's appender, which can also write to graphs that are not open. */
-    fun attachAppender(journalAppender: JournalAppender) {
-        appender = journalAppender
+    fun attachClosedGraphRoute(route: OffGraphContentRoute) {
+        closedGraphs = route
     }
 
     fun attachTargetSettings(settings: CaptureTargetSettings) {
         targetSettings = settings
     }
 
-    suspend fun write(pending: PendingCaptureFile): AppendOutcome = writes.withLock {
-        val gm = graphManager ?: return AppendOutcome.Failed("No graph manager yet", CaptureResult.NoActiveGraph)
-        val target = resolveTarget(gm)
-        // The vault-lock gate only concerns the open graph; an off-graph write has its own checks.
-        val writesOpenGraph = target !is CaptureTarget.NamedGraph || target.graphId == gm.getActiveGraphId()
-        val blocked = if (writesOpenGraph) CaptureWriter.resolveCaptureAvailability(gm) else null
-        if (blocked != null) return AppendOutcome.Failed("unavailable", blocked)
-        (appender ?: JournalAppender(gm, fileSystem)).append(target, pending.text, pending.captureId)
+    suspend fun write(pending: PendingCaptureFile): CaptureDelivery =
+        exclusively { deliver(pending) } ?: Waiting(WaitReason.NOT_READY)
+
+    /** Runs [block] while no other capture is written, also by another running copy of the app; null if one is at it. */
+    internal suspend fun <T> exclusively(block: suspend () -> T): T? = lock.withLock(block)
+
+    /** Call it inside [exclusively]. */
+    internal suspend fun deliver(pending: PendingCaptureFile): CaptureDelivery {
+        val gm = graphManager ?: return Waiting(WaitReason.NOT_READY)
+        val graphs = gm.graphRegistry.value.graphs
+        if (graphs.isEmpty()) return Refused(RefuseReason.NO_GRAPH)
+        val target = resolveTarget(graphs.map { it.id }.toSet()) ?: gm.getActiveGraphId()
+        val info = graphs.firstOrNull { it.id == target } ?: return Waiting(WaitReason.NOT_READY)
+        val name = info.displayName.takeIf { graphs.size > 1 }
+
+        val result = when {
+            info.isParanoidMode -> Refused(RefuseReason.ENCRYPTED_GRAPH)
+            // Writing would create an empty graph where an unplugged or unmounted drive belongs.
+            !fileSystem.directoryExists(info.effectiveNotesPath.value) -> Waiting(WaitReason.FOLDER_UNAVAILABLE)
+            info.id == gm.getActiveGraphId() -> OpenGraphCaptureWriter(gm, hooks).write(info.id, pending.text, pending.captureId)
+            else -> writeClosedGraph(info.id, pending)
+        }
+        return when (result) {
+            is Written -> result.copy(graph = name)
+            is Waiting -> result.copy(graph = name)
+            is Refused -> result.copy(graph = name)
+        }
     }
 
-    private fun resolveTarget(gm: GraphManager): CaptureTarget {
-        val settings = targetSettings ?: return CaptureTarget.ActiveGraph
-        return CaptureTargetResolver.resolve(settings, gm.graphRegistry.value.graphs.map { it.id }.toSet())
+    private suspend fun writeClosedGraph(graphId: GraphId, pending: PendingCaptureFile): CaptureDelivery {
+        val route = closedGraphs ?: return Waiting(WaitReason.NOT_READY)
+        return when (val outcome = route.append(graphId, pending.text, pending.captureId)) {
+            is AppendOutcome.Appended, is AppendOutcome.AppendedOffGraph, AppendOutcome.AlreadyPresent -> Written()
+            is AppendOutcome.Deferred -> Waiting(
+                when {
+                    outcome.permanent -> WaitReason.NEEDS_OPEN_GRAPH
+                    outcome.reason == OffGraphCapture.REASON_TARGET_BUSY -> WaitReason.NOT_READY
+                    outcome.reason == OffGraphCapture.REASON_WRITE_FAILED -> WaitReason.WRITE_FAILED
+                    else -> WaitReason.FOLDER_UNAVAILABLE
+                },
+            )
+            is AppendOutcome.Queued, is AppendOutcome.Failed -> Waiting(WaitReason.WRITE_FAILED)
+        }
+    }
+
+    private fun resolveTarget(graphs: Set<GraphId>): GraphId? {
+        val settings = targetSettings ?: return null
+        return (CaptureTargetResolver.resolve(settings, graphs) as? CaptureTarget.NamedGraph)?.graphId
     }
 }
-
-/** The capture is in the notes or in the app's own durable queue, so the sender may forget it. */
-val AppendOutcome.isSafe: Boolean
-    get() = when (this) {
-        is AppendOutcome.Appended, is AppendOutcome.AppendedOffGraph, AppendOutcome.AlreadyPresent, is AppendOutcome.Queued -> true
-        is AppendOutcome.Deferred, is AppendOutcome.Failed -> false
-    }

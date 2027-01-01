@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
+  <!-- The steles at 16 px: 16.png is this file, drawn pixel for pixel. The larger sizes come from assets/brand. -->
+  <rect x="6" y="1" width="4" height="2" fill="#87745F"/>
+  <rect x="5" y="2" width="1" height="12" fill="#87745F"/>
+  <rect x="10" y="2" width="1" height="12" fill="#87745F"/>
+  <rect x="6" y="3" width="4" height="1" fill="#1D2021"/>
+  <rect x="6" y="4" width="4" height="1" fill="#87745F"/>
+  <rect x="1" y="5" width="3" height="2" fill="#B3A795"/>
+  <rect x="6" y="5" width="3" height="1" fill="#1D2021"/>
+  <rect x="9" y="5" width="1" height="3" fill="#87745F"/>
+  <rect x="0" y="6" width="1" height="8" fill="#B3A795"/>
+  <rect x="6" y="6" width="3" height="2" fill="#87745F"/>
+  <rect x="12" y="6" width="3" height="2" fill="#B3A795"/>
+  <rect x="1" y="7" width="2" height="1" fill="#5E5048"/>
+  <rect x="3" y="7" width="1" height="7" fill="#B3A795"/>
+  <rect x="15" y="7" width="1" height="7" fill="#B3A795"/>
+  <rect x="1" y="8" width="2" height="6" fill="#B3A795"/>
+  <rect x="6" y="8" width="4" height="1" fill="#1D2021"/>
+  <rect x="12" y="8" width="1" height="6" fill="#B3A795"/>
+  <rect x="13" y="8" width="2" height="1" fill="#5E5048"/>
+  <rect x="6" y="9" width="4" height="5" fill="#87745F"/>
+  <rect x="13" y="9" width="2" height="5" fill="#B3A795"/>
+  <rect x="0" y="14" width="16" height="1" fill="#5E5048"/>
+</svg>

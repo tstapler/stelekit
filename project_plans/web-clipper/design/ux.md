@@ -5,14 +5,14 @@
 Strings in `code` are final. `{subject}`, `{graph}` and `{cmd}` are filled in. Nothing here was seen in a running browser. What a browser or system
 does with a notice, a badge or a shortcut is taken from `research/ux.md` and `research/stack.md` unless marked "inferred".
 
-## 0. Where the plan is wrong on UX
+## 0. Settled: where the first plan was wrong on UX
 
-| # | Plan says | Problem | Change |
+| # | The plan said | Problem | Change |
 |---|---|---|---|
 | D1 | 3.2: the toolbar button saves the selection if there is one | With text selected, no way is left to save the page. On a Mac a right-click on text selects a word, so a look at the menu followed by the button would save one word. Requirement 1 says the button saves the page | The **button always saves the page**. Only the **shortcut** prefers a selection |
 | D2 | 3.1: a click on the failure notice opens the help page | With system notices off there is no notice to click, so "!" on the button is a dead end | One more entry, `Help`, in the button's own right-click menu (`contexts: ["action"]`) |
 | D3 | 3.3: "the install command with a Copy button" | `stelekit` isn't on the path after a `.deb`, `.rpm` or AppImage install (`docs/install.md`), so the copied command fails | `install` writes this computer's command beside the page, which then shows only that one; else one command per way of installing |
-| D4 | 1.3: a folder that can't be written answers `queued`; glossary: `Unwritable` is a refusal that needs the user | The two contradict each other, and "queued" promises something that may never come | Settled the other way in the plan: for a graph that isn't open the save goes to the app's own share queue, which the user can see and retry, so `queued` with the graph's name is true |
+| D4 | 1.3: a folder that can't be written answers `queued`; glossary: `Unwritable` is a refusal that needs the user | The two contradict each other, and "queued" promises something that may never come | The save waits in the waiting folder and is tried again every few seconds while SteleKit runs, so `queued` with the graph's name is true. If it lasts over 5 minutes, the app says why |
 | D5 | 1.3: an encrypted graph answers an error | True only while SteleKit runs. When it is closed the answer is "queued", and the refusal at the next start is seen by nobody. The same holds for "no graph" | Keep the file, and show one notice in the app that stays (section 3, last row). The drain tries again when the Settings choice or the open graph changes. Cost: until then the text lies unencrypted in the waiting folder, which only its owner can read |
 | D6 | 3.1: three results | A fourth exists: no answer, or the program ended early. The save may be there, and "couldn't save" would cause a second copy | A notice of its own after 15 s: look first, then save again |
 | D7 | 3.1: nothing is shown while saving, except the badge | The first save after a start took 2.4 s in tests, an AppImage about 3 s, and the button isn't pinned at first | `Saving…` as a notice only after 2 s, replaced by the result |
@@ -27,16 +27,16 @@ Not taken over from `research/ux.md`: "Unlock your vault" (an encrypted graph is
 One matching entry is shown flat. Two are folded by the browser under the extension's name.
 
 ```
-One match:   │ ▣ Save page to SteleKit │        Two matches:   │ ▣ Save to SteleKit  ▸ │ Save page to SteleKit │
-                                                                                      │ Save link to SteleKit │
+One match:   │ ▣ Save page to SteleKit │        Two matches:   │ ▣ Save to SteleKit  ▸ │ Save link to SteleKit │
+                                                                                      │ Save page to SteleKit │
 ```
 
 | Where | Entry | Saves |
 |---|---|---|
-| Page, image, video, sound | `Save page to SteleKit` | Title and address of the tab |
 | Link (http, https) | `Save link to SteleKit` | Link text and its address |
 | Selected text | `Save selection to SteleKit` | The text with the page's link |
-| Two of these at once | `Save to SteleKit` (the extension's name), then the entries above, in this order | The one chosen |
+| Page, image, video, sound | `Save page to SteleKit` | Title and address of the tab |
+| Two of these at once | `Save to SteleKit` (the extension's name), then the entries above, in this order: what was pointed at comes before the page | The one chosen |
 | The toolbar button | `Help` (new, D2) | Nothing; opens `help.html` |
 
 - No entry on browser pages, files, `mailto:` links and empty text fields. That is intended: the menu offers only what works.
@@ -75,8 +75,10 @@ its address without `https://`; for a selection `Selected text from "{page title
 | Saved, one graph | `Saved to today's journal` | `{subject}` | As the system does | Closes |
 | Saved, several graphs | `Saved to {graph}'s journal` | `{subject}` | As the system does | Closes |
 | Queued, SteleKit is closed | `Queued for SteleKit` | `It goes in today's journal when you next open SteleKit.` + `{subject}` | As the system does | Closes |
+| Queued for a graph that has to be opened first | `Queued for {graph}` | `It goes in today's journal when you next open {graph}.` + `{subject}` | As the system does | Closes |
 | Queued, the page is busy or SteleKit is starting | `Queued for SteleKit` or `Queued for {graph}` | `It goes in today's journal as soon as SteleKit is ready.` + `{subject}` | As the system does | Closes |
-| Encrypted graph | `Couldn't save to SteleKit` | `This graph is encrypted. In SteleKit's Settings, choose another Default capture graph.` | Until dismissed | Closes |
+| Encrypted graph, several graphs | `Couldn't save to SteleKit` | `{graph} is encrypted. Pick another Default capture graph in Settings, then save again.` | Until dismissed | Closes |
+| Encrypted graph, the only one | `Couldn't save to SteleKit` | `Your graph is encrypted. Add another one, make it the Default capture graph, then save again.` | Until dismissed | Closes |
 | No graph | `Couldn't save to SteleKit` | `No graph is open. Open or add a graph in SteleKit, then save again.` | Until dismissed | Closes |
 | Queue can't be written | `Couldn't save to SteleKit` | `SteleKit couldn't write to the disk. Check that it isn't full, then save again.` | Until dismissed | Closes |
 | Not connected, or SteleKit moved | `Couldn't save to SteleKit` | `This browser can't find SteleKit. Click this notice to see how to connect it.` | Until dismissed | `help.html#connect` |
@@ -90,10 +92,11 @@ its address without `https://`; for a selection `Selected text from "{page title
 | No text selected | `Couldn't save to SteleKit` | `No text is selected. Select some text, then save again.` | Until dismissed | Closes |
 | No answer in 15 s, or ended early (D6) | `SteleKit didn't answer` | `It may still be saved. Look in today's journal before you save it again.` | Until dismissed | Closes |
 | Anything else | `Couldn't save to SteleKit` | `Something went wrong. Save again, or click this notice for help.` | Until dismissed | `help.html` |
-| **In the app**, a queued save that is refused later (D5) | none | `A save from your browser is waiting: this graph is encrypted. Choose another Default capture graph in Settings.` or `A save from your browser is waiting. Open or add a graph to keep it in.` | Until dismissed | As other app notices |
+| **In the app**, a queued capture that is refused later (D5) | none | `A capture is waiting: {graph} is encrypted. Choose another Default capture graph in Settings.`, with one graph `A capture is waiting: your graph is encrypted. Add another one and make it the Default capture graph in Settings.`, or `A capture is waiting. Open or add a graph to keep it in.` | Until dismissed | As other app notices |
+| **In the app**, a capture that waits over 5 minutes | none | `A capture is waiting: ` and the reason with a way out, one text per reason in `HeldCaptureNotices.kt` | Until dismissed | As other app notices |
 
-- Saved and queued notices share one id, so the system's list keeps the newest only. Each failure has its own id, so a later success can't hide it.
-- The extension never clears a notice by itself, except `Saving…`. Chrome's own English error text goes to the extension's console only.
+- Saved and queued notices share one id, so the system's list keeps the newest only. The older one is cleared first, because some desktops change a notice in place without showing it again. Each failure has its own id, so a later success can't hide it.
+- The extension clears no other notice by itself, except `Saving…`. Chrome's own English error text goes to the extension's console only.
 - If a notice can't be shown, the badge still is, and the result doesn't change. The same save clicked twice while it runs is sent once; the badge shows `…`.
 
 ## 4. Help page (`help.html`)
@@ -106,11 +109,12 @@ Save to SteleKit                                                             h1;
   Save pages, links and selected text to today's journal in SteleKit.
 Connect this browser                                                         h2 #connect
   Do this if SteleKit can't be found or started, for example after you moved it.
-  1. In a terminal, run the command that fits how you installed SteleKit:
+  1. Open SteleKit, then save your page again. If you moved or updated SteleKit, that is enough.
+  2. If that doesn't help, run the command that fits how you installed SteleKit in a terminal:
      Homebrew                                    [stelekit browser-extension install                        ] (Copy)
      Debian, Ubuntu, Fedora or openSUSE package  [/opt/stelekit/bin/stelekit browser-extension install      ] (Copy)
      AppImage (use the path of your own file)    [/path/to/SteleKit.AppImage browser-extension install      ] (Copy)
-  2. Go back to your page and save it again. You don't need to restart the browser.
+  3. Save your page again. You don't need to restart the browser.
   A browser installed through Flatpak or Snap can't start SteleKit. Use one installed another way.
 Update the extension                                                         h2 #update
   1. Run the command above again.
@@ -185,10 +189,13 @@ Save pages, links and selected text from your browser to SteleKit.
 | Only Snap or Flatpak found | The "Can't be connected" lines, then `Use a browser installed another way.` |
 | Program path unknown | `Can't tell where SteleKit is installed. Add its full path:` + `stelekit browser-extension install --host /path/to/stelekit` |
 | `--host` is not a full path, or not a program | `"{path}" isn't a full path. Start it with a slash.`; `"{path}" isn't a program that can be started.` |
+| Disk full, or a folder that isn't the user's | `Couldn't write to {path}.` + `Check that the disk isn't full and that the folder is yours, then run this again.` |
 | No command, or an unknown one | `Choose a command: install, status or remove.`; `There is no command "{word}".`; both then the `--help` text |
 | Windows | `The browser extension doesn't work on Windows yet.` |
 
 Results are in words, never in colour.
+
+`--capture-text` uses the same words: `Saved to today's journal.`, `Queued. It goes in today's journal when you next open SteleKit.`, or `Couldn't save: ` and the reason.
 
 ## 6. Card in `chrome://extensions`
 

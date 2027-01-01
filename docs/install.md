@@ -32,7 +32,9 @@ If the app fails to start, try `APPIMAGE_EXTRACT_AND_RUN=1 ./SteleKit-*.AppImage
 
 **Chrome extension** (optional): right-click a page, a link or selected text to save it to today's journal.
 Works with Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS:
-1. Run `stelekit browser-extension install` (from a `.deb` or `.rpm`: `/opt/stelekit/bin/stelekit browser-extension install`)
-2. In `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder that step 1 prints
+1. Run `stelekit browser-extension install`
+   (from a `.deb` or `.rpm`: `/opt/stelekit/bin/stelekit browser-extension install`; from an AppImage: `./SteleKit-*.AppImage browser-extension install`)
+2. Follow the steps that it prints: in `chrome://extensions`, turn on **Developer mode** and leave it on, click **Load unpacked** and paste the folder's path. The folder is a hidden one, so a file chooser may not show it.
+3. After updating SteleKit, run step 1 again and press the extension's reload arrow in `chrome://extensions`.
 
 More in [`browser-extension/README.md`](https://github.com/tstapler/stelekit/blob/main/browser-extension/README.md).

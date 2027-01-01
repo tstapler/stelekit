@@ -479,7 +479,7 @@ class CaptureActivityTargetTest {
             appender = JournalInboxAppender(appender),
             registeredGraphs = gm.graphRegistry.map { registry -> registry.graphs.map { it.id } },
         )
-        val services = ShareCaptureServices(inbox, appender, drain, router, caps)
+        val services = ShareCaptureServices(inbox, appender, drain, router, caps, route)
         val settings = CaptureTargetSettings(StubSettings())
         app.shareServicesOverride = services
         app.captureTargetSettingsOverride = settings

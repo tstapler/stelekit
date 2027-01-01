@@ -1,6 +1,6 @@
 # ADR-001: the extension reaches SteleKit through Chrome's native messaging
 
-**Status**: Proposed
+**Status**: Accepted (built)
 **Date**: 2027-01-01
 **Project**: web-clipper
 
@@ -36,13 +36,19 @@ public one; its private half was thrown away, since only packing a `.crx` by han
 Checking and markdown formatting happen in the app, not in the extension, so the boundary that is tested is the one that
 is trusted, and a later Firefox extension or the store version sends the same raw message.
 
+The Chrome Web Store may give the published extension another id. The host lets in exactly one id today, so publishing
+means adding that one. Firefox needs its own manifest, its own host folder and `allowed_extensions` instead of
+`allowed_origins`: a day's work, not a new design.
+
+**Why not #232 first**: a local HTTP API would serve more than browsers, but it has to solve pairing, tokens and a port that
+any page can find before the first save works, and it can't save while SteleKit is closed.
+
 ## Changes this needed in the capture path
 
 - `ExternalCaptureWriter` now takes captures from both the socket and the folder. They follow the capture graph chosen in
   Settings, where they used to go to whatever graph was open. They are written one at a time: a write reads the journal and
   saves it whole, so two at once could drop one of them.
-- **Bug fixed**: when the app wrote a capture but its reply came too late, the replay from the folder put the text in the
-  journal *file* a second time. The database had one row, which is all the old test looked at.
+- **Bugs fixed**: what a write for the open graph could lose or double, see ADR-002.
 - The pending-captures folder is now readable by its owner only.
 
 ## Consequences
@@ -57,7 +63,8 @@ is trusted, and a later Firefox extension or the store version sends the same ra
   `Formula/stelekit.rb` does the same for the install command.
 - Anything printed to stdout would corrupt the protocol, and `LogManager` prints there. The host points `System.out` at
   stderr first.
-- Browsers from Flatpak or Snap run in a sandbox and may not see the host.
+- Browsers from Flatpak or Snap run in a sandbox that lets them start no other program. The install command names them.
+- An AppImage has its version in its name. At each start, SteleKit connects a browser again whose program is gone.
 
 ## Evidence
 

@@ -58,6 +58,20 @@ class JournalServiceTest {
         assertEquals(page.uuid, blocks[0].pageUuid)
     }
 
+    @Test
+    fun ensureJournal_finds_or_makes_the_page_of_that_day() = runTest {
+        val pageRepo = InMemoryPageRepository()
+        val service = JournalService(pageRepo, InMemoryBlockRepository())
+        val day = LocalDate(2026, 12, 31)
+
+        val page = service.ensureJournal(day)
+
+        assertEquals(day, page.journalDate)
+        assertEquals("2026_12_31", page.name)
+        assertEquals(page.uuid, service.ensureJournal(day).uuid)
+        assertEquals(1, pageRepo.getJournalPages(10, 0).first().getOrNull()?.size)
+    }
+
     // ---- ensureTodayJournal: idempotency ----
 
     @Test

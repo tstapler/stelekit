@@ -1,12 +1,18 @@
 {
   "manifest_version": 3,
   "name": "Save to SteleKit",
-  "description": "Right-click a page, a link or selected text to add it to your SteleKit notes.",
+  "description": "Right-click a page, a link or selected text to add it to today's journal in SteleKit.",
   "version": "0.1.0",
   "minimum_chrome_version": "116",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0yQMruq2jBPrvwDt7vBow3RFCZxUXffR+b8AEjDESpK41SWx0LrqMDtRHM9jN9iC0FzQSiMp+y55oDOF4u3zG1piHwJR0yM9pFurUflkKZDXd4nATnI7rwrTbHq5B+pPkg6nkzFvTpnio0wOtCDyRbD/kBS8tLewe8NxKA+TChaBtu8eftMRvP+FC4v/qD8Zp2HFExfjLGrJ2U/MvCBpzmA/BRtSbb8e6+/orWCUStH+TmoK5DEtwXrw/WN7/Ddt3R7LtQBi1FV4Dlcer6jtoPvQdCCTrvndhjZL8Tfi4uMFM8a1kmGiGkIbkpWuVBTRrgnqLovmQ2vuCLD26YY+BwIDAQAB",
   "permissions": ["activeTab", "contextMenus", "nativeMessaging", "notifications", "scripting"],
   "background": { "service_worker": "background.js", "type": "module" },
-  "action": { "default_title": "Save this page to SteleKit" },
+  "action": { "default_title": "Save page to SteleKit" },
+  "commands": {
+    "save": {
+      "suggested_key": { "default": "Alt+Shift+S" },
+      "description": "Save selected text, or the page, to SteleKit"
+    }
+  },
   "icons": { "16": "icons/16.png", "32": "icons/32.png", "48": "icons/48.png", "128": "icons/128.png" }
 }

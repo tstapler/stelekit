@@ -1,0 +1,115 @@
+/* The app's own colours (ui/theme/Color.kt): stone and lichen. Contrast is checked in tests/help.test.js. */
+:root {
+  --page: #f5f0e8;
+  --text: #3c3836;
+  --accent: #3b7174;
+  --on-accent: #ffffff;
+  --box: #ede8dc;
+  --edge: #8c8073;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #282828;
+    --text: #ebdbb2;
+    --accent: #89a99d;
+    --on-accent: #282828;
+    --box: #3c3836;
+    --edge: #928374;
+  }
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin: 0;
+  font-size: 1.75rem;
+  line-height: 1.25;
+}
+
+h2 {
+  margin: 2.5rem 0 0.5rem;
+  scroll-margin-top: 1.5rem;
+  font-size: 1.25rem;
+}
+
+h3 {
+  margin: 1rem 0 0.25rem;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+li + li {
+  margin-top: 0.5rem;
+}
+
+code,
+kbd {
+  font-family: ui-monospace, monospace;
+  font-size: 0.9375rem;
+}
+
+.command {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0 0.5rem;
+  align-items: start;
+}
+
+.command h3,
+.command .result {
+  grid-column: 1 / -1;
+}
+
+.command code {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: 0.5rem;
+  background: var(--box);
+}
+
+button {
+  min-height: 2.5rem;
+  padding: 0 1rem;
+  border: 1px solid transparent; /* Forced-colours modes draw it, so the button keeps an edge. */
+  border-radius: 0.5rem;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: inherit;
+  cursor: pointer;
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.result {
+  min-height: 1.5rem;
+}
+
+@media (max-width: 30rem) {
+  .command {
+    grid-template-columns: 1fr;
+    gap: 0.5rem;
+  }
+
+  button {
+    justify-self: start;
+  }
+}

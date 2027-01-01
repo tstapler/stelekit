@@ -4,6 +4,7 @@
 package dev.stapler.stelekit.capture
 
 import dev.stapler.stelekit.db.DriverFactory
+import dev.stapler.stelekit.db.GraphLoader
 import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.db.GraphWriter
 import dev.stapler.stelekit.db.ReadyGraph
@@ -47,7 +48,22 @@ class ActiveWriteHooksTest {
 
     private fun binding(id: String): ActiveWriteBinding {
         val fs = FakeFileSystem()
-        return ActiveWriteBinding(GraphId(id), GraphWriter(fs), fs, EffectiveNotesPath("/g/$id"), isPageDirty = { false })
+        val repos = repositoriesWithoutActor()
+        val loader = GraphLoader(fs, repos.pageRepository, repos.blockRepository, repos.journalService)
+        return ActiveWriteBinding(GraphId(id), GraphWriter(fs), fs, EffectiveNotesPath("/g/$id"), loader, repos) { false }
+    }
+
+    private fun repositoriesWithoutActor(): RepositorySet {
+        val pages = InMemoryPageRepository()
+        val blocks = InMemoryBlockRepository()
+        return RepositorySet(
+            blockRepository = blocks,
+            pageRepository = pages,
+            propertyRepository = InMemoryPropertyRepository(),
+            referenceRepository = InMemoryReferenceRepository(),
+            searchRepository = InMemorySearchRepository(pages, blocks),
+            journalService = JournalService(pages, blocks),
+        )
     }
 
     @Test
@@ -85,18 +101,7 @@ class ActiveWriteHooksTest {
     @Test
     fun aGraphWithoutAWriteActorGetsAWriterThatRefusesEveryOperationAsRetryable() = runBlocking {
         val manager = GraphManager(MapSettings(), DriverFactory(), StubFileSystem(), defaultBackend = GraphBackend.IN_MEMORY).also { managers += it }
-        val pages = InMemoryPageRepository()
-        val blocks = InMemoryBlockRepository()
-        val noActor = RepositorySet(
-            blockRepository = blocks,
-            pageRepository = pages,
-            propertyRepository = InMemoryPropertyRepository(),
-            referenceRepository = InMemoryReferenceRepository(),
-            searchRepository = InMemorySearchRepository(pages, blocks),
-            journalService = JournalService(pages, blocks),
-        )
-
-        val writer = activeTargetWriterFor(ReadyGraph(GraphId("g"), noActor), ActiveWriteHooks(), FakeFileSystem(), manager)
+        val writer = activeTargetWriterFor(ReadyGraph(GraphId("g"), repositoriesWithoutActor()), ActiveWriteHooks(), FakeFileSystem(), manager)
 
         val key = PageKey("p")
         val refusals = listOf(

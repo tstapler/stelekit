@@ -126,7 +126,7 @@ object CaptureWriter {
      * `writeActor.saveBlock` is `INSERT OR REPLACE` keyed on it, so re-applying the same row
      * after a failed attempt can never create a duplicate.
      */
-    private suspend fun saveBlockWithFallback(repoSet: RepositorySet, block: Block): CaptureResult.Failed? =
+    internal suspend fun saveBlockWithFallback(repoSet: RepositorySet, block: Block): CaptureResult.Failed? =
         trySaveBlock(repoSet, block, attempt = 1)
 
     /**

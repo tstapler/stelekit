@@ -4,105 +4,107 @@
 
 package dev.stapler.stelekit.desktop
 
-import dev.stapler.stelekit.createShortTempDirectory
+import dev.stapler.stelekit.capture.CaptureDelivery
 import dev.stapler.stelekit.capture.CaptureSocketListener
-import dev.stapler.stelekit.db.DriverFactory
-import dev.stapler.stelekit.db.GraphManager
-import dev.stapler.stelekit.platform.PlatformFileSystem
-import dev.stapler.stelekit.repository.GraphBackend
-import dev.stapler.stelekit.ui.fixtures.FakeFileSystem
-import dev.stapler.stelekit.ui.fixtures.InMemorySettings
+import dev.stapler.stelekit.capture.OpenGraphFixture
+import dev.stapler.stelekit.capture.OpenGraphs
+import dev.stapler.stelekit.capture.PendingCaptureFile
+import dev.stapler.stelekit.capture.RefuseReason
+import dev.stapler.stelekit.capture.WaitReason
+import dev.stapler.stelekit.capture.runHeadlessCapture
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.PrintStream
 import java.nio.file.Files
-import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
+import kotlin.io.path.readText
+import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import org.junit.Rule
 
 /**
- * Coverage for `Main.kt`'s headless CLI capture branch (`stelekit --capture-text "..."`),
- * exercised through [runHeadlessCapture] — the function `main()`'s CLI branch calls, extracted
- * from `main()` because `main()` itself launches a real Compose `Window` in its non-CLI branch
- * (see the class doc on `main()`), which this sandbox has no display for and which the CLI
- * branch must never reach anyway (it `return`s before any Compose/OTel/logging setup runs).
- * Calling [runHeadlessCapture] directly proves the exact wiring `main()` uses without going
- * through `main()`'s `args` parsing or its early `return`.
+ * `stelekit --capture-text "..."`, which the browser's host shares: everything that `main()` calls for it, without
+ * `main()` itself, whose other branch opens a window.
  */
 class MainCliCaptureIntegrationTest {
 
-    private class NonVaultFakeFileSystem : FakeFileSystem() {
-        override fun fileExists(path: String): Boolean = false
-    }
+    @get:Rule
+    val graphs = OpenGraphs()
 
-    /** A real, bound [CaptureSocketListener] attached to a live SQLDELIGHT graph. */
-    private suspend fun newBoundListener(socketPath: String): CaptureSocketListener {
-        val graphManager = GraphManager(
-            platformSettings = InMemorySettings(),
-            driverFactory = DriverFactory(),
-            fileSystem = NonVaultFakeFileSystem(),
-            defaultBackend = GraphBackend.IN_MEMORY,
-        )
-        val graphPath = createShortTempDirectory("main-cli-capture-test").toString()
-        val id = graphManager.addGraph(graphPath)
-        graphManager.switchGraph(id)
-        graphManager.awaitPendingMigration()
+    private val socket = OpenGraphFixture.newFolder("cli-socket").resolve("stelekit.sock").toString()
+    private val folder = OpenGraphFixture.newFolder("cli-pending")
 
-        val fileSystem = PlatformFileSystem.withRoot(graphPath)
-        val listener = CaptureSocketListener(fileSystem, socketPath = socketPath)
-        listener.attachGraphManager(graphManager)
+    private fun headless(text: String) = runHeadlessCapture(text, socket, folder.toString(), timeoutMs = 10_000)
+
+    private fun waiting() = folder.listDirectoryEntries("*.json").map { PendingCaptureFile.decode(it.readText()).text }
+
+    private fun withApp(graph: OpenGraphFixture, test: () -> Unit) {
+        val listener = CaptureSocketListener(graph.captures(), socket)
         listener.start()
-        return listener
+        try { test() } finally { listener.stop() }
     }
 
     @Test
-    fun main_should_WritePendingCaptureFileAndExit_When_InvokedWithCaptureTextFlag_WithoutLaunchingComposeWindow() =
-        runBlocking {
-            val socketDir = createShortTempDirectory("main-cli-capture-socket")
-            val pendingDir = createShortTempDirectory("main-cli-capture-pending")
-            val boundSocketPath = socketDir.resolve("stelekit.sock").toString()
-
-            // Delivered path: a real listener is bound, so runHeadlessCapture must not fall back
-            // to writing a pending-capture file.
-            val listener = newBoundListener(boundSocketPath)
-            try {
-                // This asserts delivery, not latency: a cold, instrumented CI JVM can miss the 200 ms default.
-                val delivered = runHeadlessCapture(
-                    "Delivered via socket", boundSocketPath, pendingDir.toString(), timeoutMs = 10_000,
-                )
-                assertTrue(delivered.delivered, "expected the bound listener to accept the payload")
-                assertTrue(
-                    pendingDir.listDirectoryEntries().isEmpty(),
-                    "no pending-capture file should be written on the delivered path",
-                )
-            } finally {
-                listener.stop()
-            }
-
-            // Fallback path: nothing is bound at this socket path, so runHeadlessCapture must
-            // write a pending-capture file rather than silently dropping the capture. This is the
-            // headless "no window, no side effect other than the file" behavior the CLI mode
-            // promises — proven here without ever invoking main() or Compose.
-            val unboundSocketPath = socketDir.resolve("no-listener.sock").toString()
-            val fallback = runHeadlessCapture("Fallback to file", unboundSocketPath, pendingDir.toString())
-            assertFalse(fallback.delivered, "expected no listener bound at this path")
-            val files = pendingDir.listDirectoryEntries().filter { it.toString().endsWith(".json") }
-            assertEquals(1, files.size, "expected exactly one pending-capture file from the fallback path")
-        }
+    fun the_running_app_writes_it_and_no_file_is_left() = runBlocking<Unit> {
+        val graph = graphs.open()
+        withApp(graph) { assertEquals(CaptureDelivery.Written(), headless("to the app")) }
+        assertEquals(emptyList(), waiting())
+        assertEquals(listOf("to the app"), graph.journalLines())
+    }
 
     @Test
-    fun cliCaptureBranch_should_ReuseSameCaptureId_When_FallingBackToPendingCaptureWriter() {
-        val pendingDir = createShortTempDirectory("main-cli-capture-pending-2")
-        val unboundSocketPath = createShortTempDirectory("main-cli-capture-socket-2")
-            .resolve("no-listener.sock").toString()
+    fun without_the_app_it_waits_as_a_file() {
+        assertEquals(CaptureDelivery.Waiting(WaitReason.NOT_RUNNING), headless("for later"))
+        assertEquals(listOf("for later"), waiting())
+    }
 
-        val result = runHeadlessCapture("Buy milk", unboundSocketPath, pendingDir.toString())
+    @Test
+    fun what_the_app_cannot_write_now_waits_as_a_file() = runBlocking<Unit> {
+        val graph = graphs.open()
+        graph.hasUnsavedTyping = true
+        withApp(graph) {
+            graph.hooks.binding.value?.let(graph.hooks::unregister)
+            assertEquals(CaptureDelivery.Waiting(WaitReason.NOT_READY), headless("for later"))
+        }
+        assertEquals(listOf("for later"), waiting())
+    }
 
-        assertFalse(result.delivered)
-        assertTrue(
-            pendingDir.resolve("${result.captureId}.json").exists(),
-            "expected PendingCaptureWriter to reuse trySend's captureId as the filename",
-        )
+    @Test
+    fun what_is_refused_leaves_no_copy() = runBlocking<Unit> {
+        val graph = graphs.open()
+        graph.graphManager.removeGraph(graph.id)
+        withApp(graph) { assertEquals(CaptureDelivery.Refused(RefuseReason.NO_GRAPH), headless("nowhere to go")) }
+        assertEquals(emptyList(), waiting())
+    }
+
+    @Test
+    fun it_prints_what_really_happened() {
+        fun run(capture: (String) -> CaptureDelivery): Triple<Int, String, String> {
+            val out = ByteArrayOutputStream()
+            val err = ByteArrayOutputStream()
+            val code = runCaptureTextCli("x", PrintStream(out), PrintStream(err), capture)
+            return Triple(code, out.toString().trim(), err.toString().trim())
+        }
+        assertEquals(Triple(0, "Saved to today's journal.", ""), run { CaptureDelivery.Written() })
+        assertEquals(Triple(0, "Saved to Work's journal.", ""), run { CaptureDelivery.Written("Work") })
+        for (reason in WaitReason.entries) {
+            val (code, out, err) = run { CaptureDelivery.Waiting(reason, "Work") }
+            assertEquals(Triple(0, "Queued. It goes in today's journal", ""), Triple(code, out.take(34), err), "$reason")
+        }
+        for (reason in RefuseReason.entries) {
+            val (code, out, err) = run { CaptureDelivery.Refused(reason) }
+            assertEquals(Triple(1, "", "Couldn't save:"), Triple(code, out, err.take(14)), "$reason")
+        }
+        assertEquals(1, run { throw IOException("disk full") }.first)
+    }
+
+    @Test
+    fun a_folder_that_cannot_be_written_is_an_error_and_not_a_promise() {
+        val file = OpenGraphFixture.newFolder("cli-broken").resolve("file").also { Files.writeString(it, "") }
+        val code = runCaptureTextCli("x", PrintStream(ByteArrayOutputStream()), PrintStream(ByteArrayOutputStream())) {
+            runHeadlessCapture(it, socket, file.toString())
+        }
+        assertEquals(1, code)
     }
 }

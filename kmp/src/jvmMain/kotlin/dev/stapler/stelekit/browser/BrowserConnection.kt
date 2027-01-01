@@ -9,9 +9,11 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
+import java.nio.file.attribute.PosixFilePermissions
 
 /** The extension itself, bundled in the app as resources under `/browser-extension/`. */
 internal object BrowserExtensionFiles {
@@ -20,18 +22,55 @@ internal object BrowserExtensionFiles {
 
     /** Every file the browser needs. A resource folder can't be listed, and `BrowserExtensionCliTest` checks this list. */
     val NAMES = listOf(
-        "manifest.json", "background.js", "lib/clip.js",
+        "manifest.json", "background.js", "lib/clip.js", "lib/messages.js",
+        "help.html", "help.css", "help.js", COMMAND,
         "icons/16.png", "icons/32.png", "icons/48.png", "icons/128.png",
     )
 
-    fun copyTo(folder: Path) {
-        for (name in NAMES) {
-            val target = folder.resolve(name)
-            Files.createDirectories(target.parent)
+    /** [ownCommand] connects a browser on this computer; the help page shows it instead of one per way of installing. */
+    fun copyTo(folder: Path, ownCommand: String) {
+        unlink(folder)
+        for (name in NAMES - COMMAND) {
             val resource = checkNotNull(javaClass.getResourceAsStream("/browser-extension/$name")) { "$name is missing from this build" }
-            resource.use { Files.copy(it, target, StandardCopyOption.REPLACE_EXISTING) }
+            writePrivately(folder.resolve(name), resource.use { it.readBytes() })
+        }
+        writeCommand(folder, ownCommand)
+    }
+
+    /** Only the command, in a copy that is there; the browser reads it anew each time the help page opens. */
+    fun updateCommand(folder: Path, ownCommand: String) {
+        if (Files.isRegularFile(folder.resolve(COMMAND))) writeCommand(folder, ownCommand)
+    }
+
+    private fun writeCommand(folder: Path, ownCommand: String) =
+        writePrivately(folder.resolve(COMMAND), Json.encodeToString(OwnCommand(ownCommand)).toByteArray())
+
+    /** Deletes what [copyTo] wrote and the folders that are empty then. Anything else in there is somebody's own. */
+    fun deleteFrom(folder: Path) {
+        unlink(folder)
+        for (name in NAMES) Files.deleteIfExists(folder.resolve(name))
+        for (sub in NAMES.map { folder.resolve(it).parent }.toSet().sortedByDescending { it.nameCount }) {
+            if (Files.isDirectory(sub) && Files.list(sub).use { it.findAny().isEmpty }) Files.delete(sub)
         }
     }
+
+    /** A link that someone made, say to the source code, is ours to remove; the files behind it aren't. */
+    private fun unlink(folder: Path) {
+        if (Files.isSymbolicLink(folder)) Files.delete(folder)
+    }
+
+    private const val COMMAND = "command.json"
+
+    @Serializable
+    private class OwnCommand(val command: String)
+}
+
+/** For this user's eyes only, like everything under `~/.stelekit`: it says which programs the browser may start. */
+private fun writePrivately(file: Path, content: ByteArray, program: Boolean = false) {
+    Files.createDirectories(file.parent)
+    Files.write(file, content)
+    if ("posix" !in file.fileSystem.supportedFileAttributeViews()) return
+    Files.setPosixFilePermissions(file, PosixFilePermissions.fromString(if (program) "rwx------" else "rw-------"))
 }
 
 /** What Chrome reads to learn which program may be started, and for which extension. */
@@ -47,15 +86,25 @@ internal data class NativeHostManifest(
 /** A Chromium-family browser; [folder] is its data folder under [BrowserConnection.configRoot]. */
 internal data class Browser(val name: String, val folder: String)
 
+/** What a connected browser would start. [isThere] is false after SteleKit was moved or removed. */
+internal data class Connection(val browser: Browser, val program: Path?, val isThere: Boolean)
+
 /**
  * Registers the `stelekit` launcher as the extension's native messaging host, for this user only. Chrome keeps one
  * folder of host manifests per browser; a browser counts as installed when its data folder exists.
  */
-internal class BrowserConnection(private val configRoot: Path, private val browsers: List<Browser>) {
+internal class BrowserConnection(
+    private val configRoot: Path,
+    private val browsers: List<Browser>,
+    /** Data folders of browsers in a sandbox that lets them start no other program, by the browser's name. */
+    private val sandboxed: Map<Path, String> = emptyMap(),
+) {
 
     fun installedBrowsers(): List<Browser> = browsers.filter { Files.isDirectory(configRoot.resolve(it.folder)) }
 
-    fun connect(launcher: Path): List<Browser> = installedBrowsers().onEach { browser ->
+    fun sandboxedBrowsers(): List<String> = sandboxed.filterKeys(Files::isDirectory).values.distinct()
+
+    fun connect(launcher: Path, to: List<Browser> = installedBrowsers()): List<Browser> = to.onEach { browser ->
         val manifest = NativeHostManifest(
             name = HOST_NAME,
             description = "Saves pages from the browser to SteleKit",
@@ -63,19 +112,16 @@ internal class BrowserConnection(private val configRoot: Path, private val brows
             type = "stdio",
             allowedOrigins = listOf("chrome-extension://${BrowserExtensionFiles.EXTENSION_ID}/"),
         )
-        val file = manifestFile(browser)
-        Files.createDirectories(file.parent)
-        Files.writeString(file, PRETTY.encodeToString(manifest))
+        writePrivately(manifestFile(browser), PRETTY.encodeToString(manifest).toByteArray())
     }
 
     fun disconnect(): List<Browser> = browsers.filter { Files.deleteIfExists(manifestFile(it)) }
 
-    /** The launcher each connected browser would start. */
-    fun connected(): Map<Browser, String> = browsers.mapNotNull { browser ->
+    fun connected(): List<Connection> = browsers.mapNotNull { browser ->
         val file = manifestFile(browser).takeIf(Files::isRegularFile) ?: return@mapNotNull null
-        val path = runCatching { PRETTY.decodeFromString<NativeHostManifest>(Files.readString(file)).path }
-        browser to path.getOrDefault("an unreadable file: $file")
-    }.toMap()
+        val program = runCatching { Path.of(PRETTY.decodeFromString<NativeHostManifest>(Files.readString(file)).path) }.getOrNull()
+        Connection(browser, program, isThere = program != null && Launcher.startedBy(program).let(Files::isExecutable))
+    }
 
     private fun manifestFile(browser: Browser): Path =
         configRoot.resolve(browser.folder).resolve("NativeMessagingHosts").resolve("$HOST_NAME.json")
@@ -92,6 +138,7 @@ internal class BrowserConnection(private val configRoot: Path, private val brows
             Browser("Google Chrome", "google-chrome"),
             Browser("Google Chrome Beta", "google-chrome-beta"),
             Browser("Google Chrome Dev", "google-chrome-unstable"),
+            Browser("Google Chrome Canary", "google-chrome-canary"),
             Browser("Chrome for Testing", "google-chrome-for-testing"),
             Browser("Chromium", "chromium"),
             Browser("Brave", "BraveSoftware/Brave-Browser"),
@@ -101,18 +148,35 @@ internal class BrowserConnection(private val configRoot: Path, private val brows
 
         private val MACOS = listOf(
             Browser("Google Chrome", "Google/Chrome"),
-            Browser("Chrome for Testing", "Google/ChromeForTesting"),
+            Browser("Google Chrome Beta", "Google/Chrome Beta"),
+            Browser("Google Chrome Dev", "Google/Chrome Dev"),
+            Browser("Google Chrome Canary", "Google/Chrome Canary"),
+            Browser("Chrome for Testing", "Google/Chrome for Testing"),
             Browser("Chromium", "Chromium"),
             Browser("Brave", "BraveSoftware/Brave-Browser"),
             Browser("Microsoft Edge", "Microsoft Edge"),
             Browser("Vivaldi", "Vivaldi"),
         )
 
+        private val SANDBOXED_ON_LINUX = mapOf(
+            "snap/chromium" to "Chromium",
+            "snap/brave" to "Brave",
+            ".var/app/com.google.Chrome" to "Google Chrome",
+            ".var/app/org.chromium.Chromium" to "Chromium",
+            ".var/app/com.brave.Browser" to "Brave",
+            ".var/app/com.microsoft.Edge" to "Microsoft Edge",
+            ".var/app/com.vivaldi.Vivaldi" to "Vivaldi",
+        )
+
         /** Null on Windows: hosts are found through the registry there, and the packaged launcher has no stdin or stdout. */
         fun forThisSystem(os: String, home: Path, env: (String) -> String?): BrowserConnection? = when {
             os.startsWith("Windows") -> null
             os.startsWith("Mac") -> BrowserConnection(home.resolve("Library/Application Support"), MACOS)
-            else -> BrowserConnection(env("XDG_CONFIG_HOME")?.takeIf { it.startsWith("/") }?.let(Path::of) ?: home.resolve(".config"), LINUX)
+            else -> BrowserConnection(
+                env("XDG_CONFIG_HOME")?.takeIf { it.startsWith("/") }?.let(Path::of) ?: home.resolve(".config"),
+                LINUX,
+                SANDBOXED_ON_LINUX.mapKeys { (folder, _) -> home.resolve(folder) },
+            )
         }
     }
 }
@@ -128,20 +192,46 @@ internal data class Launcher(val path: Path, val unpacksItself: Boolean = false)
     fun forBrowser(script: Path): Path {
         if (!unpacksItself) return path
         val quoted = "'" + path.toString().replace("'", "'\\''") + "'"
-        Files.createDirectories(script.parent)
-        Files.writeString(
-            script,
+        val text =
             """
             #!/bin/sh
             # Written by `stelekit browser-extension install`. Chrome runs this to save a page to SteleKit.
+            [ -x $quoted ] || { printf '$CANNOT_START'; exit 1; }
             dir=${'$'}(mktemp -d) || exit 2
             trap 'rm -rf "${'$'}dir"' EXIT
             trap 'exit 130' INT TERM HUP
             TMPDIR="${'$'}dir" APPIMAGE_EXTRACT_AND_RUN=1 $quoted "${'$'}@"
-            """.trimIndent() + "\n",
-        )
-        check(script.toFile().setExecutable(true)) { "Can't make $script a program" }
+            """.trimIndent() + "\n"
+        writePrivately(script, text.toByteArray(), program = true)
         return script
+    }
+
+    /** What to type to connect a browser to this program. One that unpacks itself gets a folder of its own, as above. */
+    fun installCommand(): String {
+        val quoted = path.toString().let { if (PLAIN_PATH.matches(it)) it else "'" + it.replace("'", "'\\''") + "'" }
+        val start = if (unpacksItself) "TMPDIR=$(mktemp -d) APPIMAGE_EXTRACT_AND_RUN=1 $quoted" else quoted
+        return "$start browser-extension install"
+    }
+
+    companion object {
+        /** The reply of [BrowserHost] for when there is no program to give it: its length in four bytes, then the JSON. */
+        private val CANNOT_START = Json.encodeToString(BrowserClipReply.failed("cannot-start")).let { json ->
+            ByteBuffer.allocate(Int.SIZE_BYTES).order(ByteOrder.nativeOrder()).putInt(json.length).array()
+                .joinToString("") { "\\%03o".format(it) } + json
+        }
+
+        private val PLAIN_PATH = Regex("[\\w./+@%:,-]+")
+        private val STARTED_BY_SCRIPT = Regex("APPIMAGE_EXTRACT_AND_RUN=1 '(.*)' \"\\$@\"")
+
+        /** The program behind [registered]: itself, or the one that the script from [forBrowser] starts. */
+        fun startedBy(registered: Path): Path {
+            val isScript = Files.isRegularFile(registered) && Files.size(registered) < MAX_SCRIPT_BYTES
+            val script = if (isScript) Files.readString(registered, Charsets.ISO_8859_1) else return registered
+            val program = STARTED_BY_SCRIPT.find(script)?.groupValues?.get(1) ?: return registered
+            return Path.of(String(program.toByteArray(Charsets.ISO_8859_1), Charsets.UTF_8).replace("'\\''", "'"))
+        }
+
+        private const val MAX_SCRIPT_BYTES = 4096
     }
 }
 

@@ -223,15 +223,16 @@ private fun MainGraphContentHost(
 private fun RegisterActiveWriteHooks(
     hooks: dev.stapler.stelekit.capture.ActiveWriteHooks?,
     graphId: GraphId?,
-    graphWriter: dev.stapler.stelekit.db.GraphWriter,
+    graphIo: GraphContentGraphIoStack,
+    repos: RepositorySet,
     fileSystem: FileSystem,
     graphPath: dev.stapler.stelekit.model.EffectiveNotesPath?,
     blockStateManager: dev.stapler.stelekit.ui.state.BlockStateManager,
 ) {
     if (hooks == null || graphId == null || graphPath == null) return
-    DisposableEffect(hooks, graphId, graphWriter, fileSystem, graphPath, blockStateManager) {
+    DisposableEffect(hooks, graphId, graphIo.graphWriter, graphIo.graphLoader, repos, fileSystem, graphPath, blockStateManager) {
         val binding = dev.stapler.stelekit.capture.ActiveWriteBinding(
-            graphId, graphWriter, fileSystem, graphPath,
+            graphId, graphIo.graphWriter, fileSystem, graphPath, graphIo.graphLoader, repos,
         ) { page -> page.value in blockStateManager.dirtyPageUuids.value || blockStateManager.hasPendingDiskWrite(page.value) }
         hooks.register(binding)
         onDispose { hooks.unregister(binding) }
@@ -540,7 +541,7 @@ private fun GraphContent(deps: GraphContentDeps) {
     val shareProvider = viewModelStack.shareProvider
     val viewModel = viewModelStack.viewModel
     RegisterActiveWriteHooks(
-        deps.activeWriteHooks, activeGraphInfo?.id, graphWriter, effectiveFileSystem, activeGraphInfo?.effectiveNotesPath, blockStateManager,
+        deps.activeWriteHooks, activeGraphInfo?.id, graphIoStack, repos, effectiveFileSystem, activeGraphInfo?.effectiveNotesPath, blockStateManager,
     )
     LaunchedEffect(viewModel) { deps.onViewModelReady?.invoke(viewModel) }
 

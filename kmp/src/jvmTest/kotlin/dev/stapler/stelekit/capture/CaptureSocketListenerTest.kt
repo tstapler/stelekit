@@ -4,210 +4,124 @@
 
 package dev.stapler.stelekit.capture
 
-import dev.stapler.stelekit.createShortTempDirectory
-import dev.stapler.stelekit.db.DriverFactory
-import dev.stapler.stelekit.db.GraphManager
-import dev.stapler.stelekit.platform.PlatformFileSystem
 import dev.stapler.stelekit.repository.GraphBackend
-import dev.stapler.stelekit.ui.fixtures.FakeFileSystem
-import dev.stapler.stelekit.ui.fixtures.InMemorySettings
-import dev.stapler.stelekit.util.UuidGenerator
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
-import org.junit.Test
-import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
+import java.nio.channels.Channels
 import java.nio.channels.SocketChannel
 import java.nio.file.FileSystems
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.io.path.exists
-import kotlin.time.Clock
+import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
+import org.junit.Rule
 
-/**
- * Coverage for [CaptureSocketListener] — the Unix-domain-socket fast path for quick capture.
- * Uses a real bound socket (temp-dir path) and a real `IN_MEMORY`-backed [GraphManager] (same
- * construction pattern as `PendingCapturePollerTest`) rather than mocking [CaptureWriter],
- * which is an `object`.
- */
+/** [CaptureSocketListener] over a real bound socket in a temp folder, writing to a real open graph. */
 class CaptureSocketListenerTest {
 
-    /**
-     * [FakeFileSystem.fileExists] always returns `true`, which GraphManager.addGraph reads as
-     * "vault marker present" and marks the graph paranoid-mode-locked (see the same override
-     * in `CaptureWriterTest`/`PendingCapturePollerTest`). Override it so these tests get a
-     * normal, writable graph.
-     */
-    private class NonVaultFakeFileSystem : FakeFileSystem() {
-        override fun fileExists(path: String): Boolean = false
+    @get:Rule
+    val graphs = OpenGraphs()
+
+    private val socketPath: Path = OpenGraphFixture.newFolder("capture-listener").resolve("stelekit.sock")
+
+    private fun listening(captures: ExternalCaptureWriter, test: (CaptureSocketListener) -> Unit) {
+        val listener = CaptureSocketListener(captures, socketPath.toString())
+        listener.start()
+        try { test(listener) } finally { listener.stop() }
     }
 
-    private data class ActiveSetup(val graphManager: GraphManager, val fileSystem: PlatformFileSystem)
+    private suspend fun openGraph() = graphs.open(backend = GraphBackend.IN_MEMORY)
 
-    private suspend fun newActiveSetup(): ActiveSetup {
-        val graphManager = GraphManager(
-            platformSettings = InMemorySettings(),
-            driverFactory = DriverFactory(),
-            fileSystem = NonVaultFakeFileSystem(),
-            defaultBackend = GraphBackend.IN_MEMORY,
-        )
-        val graphPath = createShortTempDirectory("capture-socket-listener-test").toString()
-        val id = graphManager.addGraph(graphPath)
-        graphManager.switchGraph(id)
-        graphManager.awaitPendingMigration()
-
-        // CaptureWriter's GraphWriter.savePage() enforces a security whitelist on the real
-        // PlatformFileSystem — registerGraphRoot() must match the graph path or every save
-        // silently resolves to Failed (the DB write still lands, but the file write doesn't).
-        return ActiveSetup(graphManager, PlatformFileSystem.withRoot(graphPath))
+    private fun exchange(payload: ByteArray): String = SocketChannel.open(UnixDomainSocketAddress.of(socketPath)).use { channel ->
+        val message = ByteBuffer.wrap(payload)
+        while (message.hasRemaining()) channel.write(message)
+        channel.shutdownOutput()
+        Channels.newInputStream(channel).readBytes().decodeToString()
     }
 
-    private suspend fun blocksWithContent(graphManager: GraphManager, content: String): List<*> {
-        val repoSet = requireNotNull(graphManager.getActiveRepositorySet())
-        val journal = repoSet.journalService.ensureTodayJournal()
-        val blocks = repoSet.blockRepository.getBlocksForPage(journal.uuid).first().getOrNull().orEmpty()
-        return blocks.filter { it.content == content }
+    private fun exchange(pending: PendingCaptureFile): CaptureDelivery =
+        Json.decodeFromString(exchange((pending.encode() + "\n").toByteArray()))
+
+    @Test
+    fun a_capture_is_written_and_answered_in_one_line() = runBlocking<Unit> {
+        val graph = openGraph()
+        listening(graph.captures()) {
+            val answer = exchange((capture("Buy milk").encode() + "\n").toByteArray())
+            assertEquals("""{"type":"written"}""" + "\n", answer)
+        }
+        assertEquals(listOf("Buy milk"), graph.journalLines())
     }
 
-    private fun newSocketPath(): Path =
-        createShortTempDirectory("capture-socket-listener-test-sock").resolve("stelekit.sock")
+    @Test
+    fun a_capture_that_has_to_wait_is_not_called_written() = runBlocking<Unit> {
+        val graph = openGraph()
+        graph.hooks.binding.value?.let(graph.hooks::unregister)
+        listening(graph.captures()) { assertEquals(CaptureDelivery.Waiting(WaitReason.NOT_READY), exchange(capture("x"))) }
+    }
 
-    /** Sends [payload] (without a trailing newline — callers add one when they want one) and reads the response. */
-    private fun sendAndReceive(socketPath: Path, payload: ByteArray): String {
-        SocketChannel.open(UnixDomainSocketAddress.of(socketPath)).use { channel ->
-            channel.write(ByteBuffer.wrap(payload))
-            channel.shutdownOutput()
+    @Test
+    fun the_longest_selection_with_the_worst_escaping_fits() = runBlocking<Unit> {
+        val graph = openGraph()
+        val text = "\u0001".repeat(WebClipFormatter.MAX_TEXT_CHARS)
+        listening(graph.captures()) { assertEquals(CaptureDelivery.Written(), exchange(capture(text))) }
+    }
 
-            val response = StringBuilder()
-            val buffer = ByteBuffer.allocate(4096)
-            while (true) {
-                buffer.clear()
-                val n = channel.read(buffer)
-                if (n < 0) break
-                buffer.flip()
-                while (buffer.hasRemaining()) response.append(buffer.get().toInt().toChar())
+    // A reset only happens when the server closes with unread input, which depends on read chunking; repeat to hit it.
+    @Test
+    fun too_much_or_nonsense_is_refused_without_breaking_the_connection() = runBlocking<Unit> {
+        val graph = openGraph()
+        listening(graph.captures()) {
+            val oversized = ByteArray(1_500_000) { 'a'.code.toByte() }
+            repeat(30) { i -> assertEquals("ERR\n", exchange(oversized), "iteration $i") }
+            assertEquals("ERR\n", exchange("not json\n".toByteArray()))
+            assertEquals("ERR\n", exchange("""{"captureId":"1","text":"x","capturedAt":""}""".toByteArray() + '\n'.code.toByte()))
+            assertEquals(CaptureDelivery.Written(), exchange(capture("still there")))
+        }
+        assertEquals(listOf("still there"), graph.journalLines())
+    }
+
+    @Test
+    fun a_sender_that_says_nothing_holds_up_nobody() = runBlocking<Unit> {
+        val graph = openGraph()
+        listening(graph.captures()) {
+            SocketChannel.open(UnixDomainSocketAddress.of(socketPath)).use {
+                assertEquals(CaptureDelivery.Written(), exchange(capture("meanwhile")))
             }
-            return response.toString()
         }
     }
 
     @Test
-    fun captureSocketListener_should_WriteBlockDirectly_When_ValidPendingCaptureFileReceivedOverSocket() = runBlocking {
-        val (graphManager, fileSystem) = newActiveSetup()
-        val socketPath = newSocketPath()
-        val listener = CaptureSocketListener(fileSystem, socketPath.toString())
-        listener.attachGraphManager(graphManager)
-        listener.start()
-
-        try {
-            val pending = PendingCaptureFile(
-                captureId = UuidGenerator.generateV7(),
-                text = "Buy milk",
-                capturedAt = Clock.System.now().toString(),
-            )
-            val payload = (Json.encodeToString(pending) + "\n").toByteArray(Charsets.UTF_8)
-
-            val response = sendAndReceive(socketPath, payload)
-
-            assertEquals("OK\n", response)
-            assertEquals(1, blocksWithContent(graphManager, "Buy milk").size)
-        } finally {
-            listener.stop()
-        }
-    }
-
-    @Test
-    fun captureSocketListener_should_CloseConnectionWithError_When_PayloadExceeds64Kb() = runBlocking {
-        val (graphManager, fileSystem) = newActiveSetup()
-        val socketPath = newSocketPath()
-        val listener = CaptureSocketListener(fileSystem, socketPath.toString())
-        listener.attachGraphManager(graphManager)
-        listener.start()
-
-        try {
-            // No trailing newline: the listener must reject purely on the 64KB size cap, not
-            // wait for a delimiter that never comes.
-            val oversized = ByteArray(70 * 1024) { 'a'.code.toByte() }
-
-            val response = sendAndReceive(socketPath, oversized)
-
-            assertEquals("ERR\n", response)
-        } finally {
-            listener.stop()
-        }
-    }
-
-    // Reset only happens when the server closes with unread input, which depends on read chunking; repeat to hit it.
-    @Test
-    fun captureSocketListener_should_ReplyErrWithoutReset_When_OversizedPayloadIsRepeatedlySent() = runBlocking {
-        val (graphManager, fileSystem) = newActiveSetup()
-        val socketPath = newSocketPath()
-        val listener = CaptureSocketListener(fileSystem, socketPath.toString())
-        listener.attachGraphManager(graphManager)
-        listener.start()
-
-        try {
-            val oversized = ByteArray(200 * 1024) { 'a'.code.toByte() }
-            repeat(100) { i ->
-                assertEquals("ERR\n", sendAndReceive(socketPath, oversized), "iteration $i")
-            }
-        } finally {
-            listener.stop()
-        }
-    }
-
-    @Test
-    fun captureSocketListener_should_DeleteStaleSocketFileAndRebind_When_BindFailsWithAddressAlreadyInUse() = runBlocking {
-        val (graphManager, fileSystem) = newActiveSetup()
-        val socketPath = newSocketPath()
-        // Simulate a stale socket file left behind by a prior crash: a plain file at the
-        // socket path is enough to make bind() fail with "address already in use", since the
-        // path is already occupied on disk.
+    fun a_file_left_by_a_crash_is_replaced() = runBlocking<Unit> {
+        val graph = openGraph()
         Files.writeString(socketPath, "stale")
-        assertTrue(socketPath.exists())
-
-        val listener = CaptureSocketListener(fileSystem, socketPath.toString())
-        listener.attachGraphManager(graphManager)
-        listener.start()
-
-        try {
-            val pending = PendingCaptureFile(
-                captureId = UuidGenerator.generateV7(),
-                text = "Ship the feature",
-                capturedAt = Clock.System.now().toString(),
-            )
-            val payload = (Json.encodeToString(pending) + "\n").toByteArray(Charsets.UTF_8)
-
-            val response = sendAndReceive(socketPath, payload)
-
-            assertEquals("OK\n", response, "expected rebind after deleting the stale socket file to succeed")
-            assertEquals(1, blocksWithContent(graphManager, "Ship the feature").size)
-        } finally {
-            listener.stop()
-        }
+        listening(graph.captures()) { assertEquals(CaptureDelivery.Written(), exchange(capture("x"))) }
+        assertFalse(socketPath.exists())
     }
 
     @Test
-    fun captureSocketListener_should_SetSocketFilePermissionsTo0600_When_PosixFileAttributesSupported() = runBlocking {
-        val supportsPosix = FileSystems.getDefault().supportedFileAttributeViews().contains("posix")
-        if (!supportsPosix) return@runBlocking
+    fun a_second_running_copy_leaves_the_first_ones_socket_alone() = runBlocking<Unit> {
+        val first = openGraph()
+        val second = openGraph()
+        listening(first.captures()) {
+            listening(second.captures()) { assertEquals(CaptureDelivery.Written(), exchange(capture("one"))) }
+            assertEquals(CaptureDelivery.Written(), exchange(capture("two")))
+        }
+        assertEquals(listOf("one", "two"), first.journalLines())
+        assertFalse(Files.exists(second.journalFile()))
+    }
 
-        val (graphManager, fileSystem) = newActiveSetup()
-        val socketPath = newSocketPath()
-        val listener = CaptureSocketListener(fileSystem, socketPath.toString())
-        listener.attachGraphManager(graphManager)
-        listener.start()
-
-        try {
-            val permissions = Files.getPosixFilePermissions(socketPath)
-            assertEquals(java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"), permissions)
-        } finally {
-            listener.stop()
+    @Test
+    fun only_its_owner_can_use_the_socket() = runBlocking<Unit> {
+        if ("posix" !in FileSystems.getDefault().supportedFileAttributeViews()) return@runBlocking
+        listening(openGraph().captures()) {
+            assertEquals(PosixFilePermissions.fromString("rw-------"), Files.getPosixFilePermissions(socketPath))
+            assertTrue(socketPath.exists())
         }
     }
 }

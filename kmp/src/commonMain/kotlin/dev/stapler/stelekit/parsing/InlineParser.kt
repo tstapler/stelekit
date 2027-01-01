@@ -9,6 +9,22 @@ class InlineParser(private val source: CharSequence) {
 
     // A failed `[` fails the same way on every retry; without this, nested ones are exponential.
     private val failedLinkStarts = mutableSetOf<Int>()
+    private val failedSpanStarts = mutableSetOf<Int>()
+
+    // Where the last search for a `>` or for a label's `](...)` was in vain. One that starts in there ends the same way,
+    // so a long line with many a lone `<` or `[` is scanned once and not once for each.
+    private var noAngleClose = IntRange.EMPTY
+    private var noLabelClose = IntRange.EMPTY
+
+    // Each opener without an end scans the rest of its line, and openers nest. Text from a web page can be made of
+    // nothing else, so past these limits an opener is plain text. Notes come nowhere near them.
+    private var steps = 0L
+    private val maxSteps = MIN_STEPS + STEPS_PER_CHAR * source.length
+    private var depth = 0
+
+    /** True when [parse] met one of those limits, so the rest was taken for plain text. */
+    var gaveUp = false
+        private set
 
     fun parse(): List<InlineNode> = parseSlots().map { it.node }
 
@@ -79,6 +95,11 @@ class InlineParser(private val source: CharSequence) {
     }
 
     private fun parsePrefix(token: Token): InlineNode {
+        if (steps > maxSteps || depth >= MAX_DEPTH) {
+            gaveUp = true
+            return parseTextOrTaskMarker(source, token)
+        }
+        depth++
         return when (token.type) {
             TokenType.TEXT -> parseTextOrTaskMarker(source, token)
             TokenType.WS, TokenType.COLON, TokenType.NEWLINE -> TextNode(token.text(source).toString())
@@ -111,7 +132,7 @@ class InlineParser(private val source: CharSequence) {
             }
             TokenType.PIPE, TokenType.R_ANGLE, TokenType.L_BRACE, TokenType.R_BRACE -> TextNode(token.text(source).toString())
             else -> TextNode(token.text(source).toString())
-        }
+        }.also { depth-- }
     }
 
     private fun parseInfix(left: InlineNode, _token: Token): InlineNode {
@@ -154,6 +175,7 @@ class InlineParser(private val source: CharSequence) {
     }
 
     private fun parseHighlight(_token: Token): InlineNode {
+        if (_token.start in failedSpanStarts) return TextNode("==")
         // ==text==
         val savedLexerState = lexer.saveState()
         val savedToken = currentToken
@@ -171,6 +193,7 @@ class InlineParser(private val source: CharSequence) {
         }
 
         // No closing == found — backtrack
+        failedSpanStarts.add(_token.start)
         lexer.restoreState(savedLexerState)
         currentToken = savedToken
         return TextNode("==")
@@ -181,7 +204,7 @@ class InlineParser(private val source: CharSequence) {
         val savedLexerState = lexer.saveState()
         val savedToken = currentToken
 
-        if (currentToken.type != TokenType.L_BRACKET) {
+        if (currentToken.type != TokenType.L_BRACKET || currentToken.end in noLabelClose) {
             return TextNode("!")
         }
         advance() // consume [
@@ -191,7 +214,9 @@ class InlineParser(private val source: CharSequence) {
             altSb.append(currentToken.text(source))
             advance()
         }
+        val labelEnd = currentToken.start
         if (currentToken.type != TokenType.R_BRACKET) {
+            noLabelClose = savedToken.end..labelEnd
             lexer.restoreState(savedLexerState)
             currentToken = savedToken
             return TextNode("!")
@@ -199,12 +224,14 @@ class InlineParser(private val source: CharSequence) {
         advance() // consume ]
 
         if (currentToken.type != TokenType.L_PAREN) {
+            noLabelClose = savedToken.end..labelEnd
             lexer.restoreState(savedLexerState)
             currentToken = savedToken
             return TextNode("!")
         }
         val url = consumeLinkDestination()
         if (url == null) {
+            noLabelClose = savedToken.end..labelEnd
             lexer.restoreState(savedLexerState)
             currentToken = savedToken
             return TextNode("!")
@@ -215,6 +242,7 @@ class InlineParser(private val source: CharSequence) {
 
     private fun parseAutoLink(): InlineNode {
         // <url>
+        if (currentToken.start in noAngleClose) return TextNode("<")
         val savedLexerState = lexer.saveState()
         val savedToken = currentToken
 
@@ -224,6 +252,7 @@ class InlineParser(private val source: CharSequence) {
             advance()
         }
         if (currentToken.type != TokenType.R_ANGLE) {
+            noAngleClose = savedToken.start until currentToken.start
             lexer.restoreState(savedLexerState)
             currentToken = savedToken
             return TextNode("<")
@@ -334,6 +363,7 @@ class InlineParser(private val source: CharSequence) {
      * unlike the real label parse it guards.
      */
     private fun hasMatchingLabelClose(): Boolean {
+        if (currentToken.start in noLabelClose) return false
         val saved = lexer.saveState()
         val savedToken = currentToken
 
@@ -341,11 +371,13 @@ class InlineParser(private val source: CharSequence) {
             advance()
         }
         var found = false
+        val end = currentToken.start
         if (currentToken.type == TokenType.R_BRACKET) {
             advance()
-            found = currentToken.type == TokenType.L_PAREN && linkDestinationEnd(source, currentToken.end) >= 0
+            found = currentToken.type == TokenType.L_PAREN && linkDestinationEnd(source, currentToken.end) { steps += it } >= 0
         }
 
+        if (!found) noLabelClose = savedToken.start..end
         lexer.restoreState(saved)
         currentToken = savedToken
         return found
@@ -357,7 +389,7 @@ class InlineParser(private val source: CharSequence) {
      */
     private fun consumeLinkDestination(): String? {
         val start = currentToken.end
-        val end = linkDestinationEnd(source, start)
+        val end = linkDestinationEnd(source, start) { steps += it }
         if (end < 0) return null
         lexer.restoreState(Lexer.State(end + 1, false))
         advance()
@@ -405,6 +437,8 @@ class InlineParser(private val source: CharSequence) {
             }
         }
 
+        if (token.start in failedSpanStarts) return TextNode(token.text(source).toString())
+
         // Save lexer state so we can backtrack if no closing delimiter is found.
         val savedLexerState = lexer.saveState()
         val savedToken = currentToken
@@ -433,6 +467,7 @@ class InlineParser(private val source: CharSequence) {
 
         // No closing token found — restore state and treat the opening marker as plain text.
         // This prevents silently dropping the content that was consumed while searching.
+        failedSpanStarts.add(token.start)
         lexer.restoreState(savedLexerState)
         currentToken = savedToken
         return TextNode(token.text(source).toString())
@@ -514,7 +549,14 @@ class InlineParser(private val source: CharSequence) {
     }
 
     private fun advance() {
+        steps++
         currentToken = lexer.nextToken()
+    }
+
+    private companion object {
+        const val STEPS_PER_CHAR = 50L
+        const val MIN_STEPS = 10_000L
+        const val MAX_DEPTH = 100
     }
 }
 
@@ -522,8 +564,8 @@ class InlineParser(private val source: CharSequence) {
  * Index of the `)` closing a link destination that starts at [from], or -1 if there is none.
  * A wrapped page alias, `([label]([[Page]]))`, is not a link, so `[[Page]]` stays a page reference.
  */
-private fun linkDestinationEnd(source: CharSequence, from: Int): Int {
-    val end = matchingParen(source, from)
+private fun linkDestinationEnd(source: CharSequence, from: Int, onScanned: (Int) -> Unit): Int {
+    val end = matchingParen(source, from, onScanned)
     val isWrappedPageAlias = source.startsWith("[[", from) && source.getOrNull(end + 1) == ')'
     return if (isWrappedPageAlias) -1 else end
 }
@@ -533,7 +575,7 @@ private fun linkDestinationEnd(source: CharSequence, from: Int): Int {
  * titles belong to the destination. If parens never balance, or a nested pair is followed by
  * `](` or by a space with no title, the first `)` closes it so later text is not swallowed.
  */
-private fun matchingParen(source: CharSequence, from: Int): Int {
+private fun matchingParen(source: CharSequence, from: Int, onScanned: (Int) -> Unit): Int {
     var depth = 0
     var firstClose = -1
     var i = from
@@ -543,16 +585,20 @@ private fun matchingParen(source: CharSequence, from: Int): Int {
         if (c == '(') {
             depth++
         } else if (c == ')') {
-            if (depth == 0) return i
+            if (depth == 0) {
+                onScanned(i - from)
+                return i
+            }
             depth--
             if (firstClose < 0) firstClose = i
         } else if (c == '"' && source[i - 1] == ' ') {
             i = closingQuote(source, i)
         } else if (firstClose >= 0 && endsDestination(c, next)) {
-            return firstClose
+            break
         }
         i++
     }
+    onScanned(i - from)
     return firstClose
 }
 

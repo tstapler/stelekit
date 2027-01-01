@@ -4,97 +4,75 @@
 
 package dev.stapler.stelekit.capture
 
-import dev.stapler.stelekit.createShortTempDirectory
-import dev.stapler.stelekit.db.DriverFactory
-import dev.stapler.stelekit.db.GraphManager
-import dev.stapler.stelekit.platform.PlatformFileSystem
-import dev.stapler.stelekit.repository.GraphBackend
-import dev.stapler.stelekit.ui.fixtures.FakeFileSystem
-import dev.stapler.stelekit.ui.fixtures.InMemorySettings
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
-import org.junit.Test
-import java.nio.file.Files
+import java.net.StandardProtocolFamily
+import java.net.UnixDomainSocketAddress
+import java.nio.ByteBuffer
+import java.nio.channels.Channels
+import java.nio.channels.ServerSocketChannel
+import java.nio.file.Path
+import kotlin.concurrent.thread
+import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFalse
-import kotlin.test.assertTrue
+import org.junit.Rule
 
-/**
- * Coverage for [CaptureSocketClient] — the client side of [CaptureSocketListener]'s Unix-
- * domain-socket fast path. Uses a real bound [CaptureSocketListener] on a temp-dir socket path
- * for the positive case and an unbound path for the negative case, plus a real `IN_MEMORY`-
- * backed [GraphManager] (same construction pattern as `CaptureSocketListenerTest`).
- */
+/** The sender's side of the capture socket, also against an app of another version. */
 class CaptureSocketClientTest {
 
-    /**
-     * [FakeFileSystem.fileExists] always returns `true`, which GraphManager.addGraph reads as
-     * "vault marker present" and marks the graph paranoid-mode-locked (see the same override
-     * in `CaptureSocketListenerTest`). Override it so these tests get a normal, writable graph.
-     */
-    private class NonVaultFakeFileSystem : FakeFileSystem() {
-        override fun fileExists(path: String): Boolean = false
+    @get:Rule
+    val graphs = OpenGraphs()
+
+    private fun newSocketPath(): Path = OpenGraphFixture.newFolder("capture-client").resolve("stelekit.sock")
+
+    /** An app that reads one capture and gives [answer], or none. */
+    private fun answering(answer: String?, test: (String) -> Unit) {
+        val path = newSocketPath()
+        ServerSocketChannel.open(StandardProtocolFamily.UNIX).use { server ->
+            server.bind(UnixDomainSocketAddress.of(path))
+            val app = thread(isDaemon = true) {
+                runCatching {
+                    server.accept().use {
+                        Channels.newInputStream(it).readBytes()
+                        if (answer == null) Thread.currentThread().join() else it.write(ByteBuffer.wrap(answer.toByteArray()))
+                    }
+                }
+            }
+            test(path.toString())
+            app.interrupt()
+        }
     }
-
-    private suspend fun newActiveGraphManager(): Pair<GraphManager, PlatformFileSystem> {
-        val graphManager = GraphManager(
-            platformSettings = InMemorySettings(),
-            driverFactory = DriverFactory(),
-            fileSystem = NonVaultFakeFileSystem(),
-            defaultBackend = GraphBackend.IN_MEMORY,
-        )
-        val graphPath = createShortTempDirectory("capture-socket-client-test").toString()
-        val id = graphManager.addGraph(graphPath)
-        graphManager.switchGraph(id)
-        graphManager.awaitPendingMigration()
-
-        // CaptureWriter's GraphWriter.savePage() enforces a security whitelist on the real
-        // PlatformFileSystem — registerGraphRoot() must match the graph path or every save
-        // silently resolves to Failed (the DB write still lands, but the file write doesn't).
-        return graphManager to PlatformFileSystem.withRoot(graphPath)
-    }
-
-    private suspend fun blocksWithContent(graphManager: GraphManager, content: String): List<*> {
-        val repoSet = requireNotNull(graphManager.getActiveRepositorySet())
-        val journal = repoSet.journalService.ensureTodayJournal()
-        val blocks = repoSet.blockRepository.getBlocksForPage(journal.uuid).first().getOrNull().orEmpty()
-        return blocks.filter { it.content == content }
-    }
-
-    private fun newSocketPath() =
-        createShortTempDirectory("capture-socket-client-test-sock").resolve("stelekit.sock")
 
     @Test
-    fun trySend_should_ReturnDeliveredTrue_And_WriteNoFile_When_ListenerIsBoundAndAcknowledges() = runBlocking {
-        val (graphManager, fileSystem) = newActiveGraphManager()
-        val socketPath = newSocketPath()
-        val listener = CaptureSocketListener(fileSystem, socketPath.toString())
-        listener.attachGraphManager(graphManager)
+    fun the_running_app_says_that_it_is_written() = runBlocking<Unit> {
+        val graph = graphs.open()
+        val path = newSocketPath().toString()
+        val listener = CaptureSocketListener(graph.captures(), path)
         listener.start()
-        val pendingCapturesDir = createShortTempDirectory("capture-socket-client-test-pending")
-
         try {
-            // The production timeout is tuned for hotkey latency; the first journal write on a cold JVM exceeds it.
-            val result = CaptureSocketClient.trySend("Buy milk", socketPath.toString(), timeoutMs = 10_000)
-
-            assertTrue(result.delivered, "expected delivery over a live socket to succeed")
-            assertTrue(result.captureId.isNotBlank())
-            assertEquals(1, blocksWithContent(graphManager, "Buy milk").size)
-
-            val pendingFiles = Files.list(pendingCapturesDir).use { it.toList() }
-            assertTrue(pendingFiles.isEmpty(), "trySend must never write a pending-capture file itself")
+            assertEquals(CaptureDelivery.Written(), CaptureSocketClient.send(capture("Buy milk"), path, timeoutMs = 10_000))
+            assertEquals(listOf("Buy milk"), graph.journalLines())
         } finally {
             listener.stop()
         }
     }
 
     @Test
-    fun trySend_should_ReturnDeliveredFalse_When_NoListenerBoundWithinTimeout() {
-        val socketPath = newSocketPath() // nothing bound to this path
+    fun with_no_app_it_waits_for_one() {
+        val answer = CaptureSocketClient.send(capture("Buy milk"), newSocketPath().toString())
+        assertEquals(CaptureDelivery.Waiting(WaitReason.NOT_RUNNING), answer)
+    }
 
-        val result = CaptureSocketClient.trySend("Buy milk", socketPath.toString())
+    @Test
+    fun an_answer_it_cannot_trust_leaves_the_capture_with_the_sender() {
+        val kept = CaptureDelivery.Waiting(WaitReason.NOT_READY)
+        for (answer in listOf("ERR\n", "", "{}", """{"type":"written-tomorrow"}""", """{"type":"waiting","reason":"NEW_REASON"}""")) {
+            answering(answer) { assertEquals(kept, CaptureSocketClient.send(capture("x"), it, timeoutMs = 10_000), answer) }
+        }
+        answering(null) { assertEquals(kept, CaptureSocketClient.send(capture("x"), it, timeoutMs = 300)) }
+    }
 
-        assertFalse(result.delivered)
-        assertTrue(result.captureId.isNotBlank())
+    @Test
+    fun an_app_from_before_the_named_answers_is_understood() {
+        answering("OK\n") { assertEquals(CaptureDelivery.Written(), CaptureSocketClient.send(capture("x"), it, timeoutMs = 10_000)) }
     }
 }

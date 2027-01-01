@@ -45,11 +45,11 @@ Chrome, which only happens after a release.
 - Nothing may be published in the Chrome Web Store from here: that needs the owner's developer account and its terms. The
   first version is loaded unpacked.
 - Bazel only; no new runtime dependency for the app, no build step or package for the extension.
-- Reuse the existing capture write path rather than adding a second one.
+- Reuse the existing capture path (socket, folder, `ExternalCaptureWriter`). Where it loses notes, change it as ADR-002 says rather than adding a second one.
 
 ## Non-functional Requirements
 
-- **Performance SLO**: a notice within 1 s of the click from an installed package; an AppImage that unpacks itself may take
+- **Performance SLO**: a notice within 1 s of the click from an installed package, not counting a journal with unsaved typing or the first save after a start; an AppImage that unpacks itself may take
   about 3 s.
 - **Scalability**: one user, one save at a time; a selection up to 100,000 characters.
 - **Security classification**: confidential. The notes are private, and everything a page sends is written by a stranger.
@@ -71,7 +71,7 @@ Chrome, which only happens after a release.
    Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS.
 7. Security: no listening port; only this extension may call SteleKit; the extension can read a page only when it is asked
    to on that page; text from a page can't add queries, embeds, properties, planned dates or extra bullets,
-   and can't open or load anything but a web or mail link. Page links and tags in selected text stay live, as in a paste.
+   no image in it is loaded, it can't open anything but a web or mail link, and it can't freeze the app. Page links and tags in selected text stay live, as in a paste.
 8. A failed save says so, and says what to do.
 9. **UX and UI fit SteleKit's standards** (owner, 2027-01-01: "We need to make sure the ux and UI fit our standards").
    Every surface is covered: menu wording and icon, the saved, queued and failed notices, the install command's output and
@@ -121,5 +121,6 @@ request; pending captures are in the same format as before.
 ## Open Questions
 
 - Is the end of today's journal the right place, or a page of its own? Built on the journal; the owner has been asked.
-- Should a selection be stored as `> ` lines, which the app shows with the marks?
-- Should there be one entry per thing, or one "Save to SteleKit" entry?
+- Should a selection become a whole quote? Built as a link with `> ` lines; see `design/ux.md`, section 7.
+
+Settled: one entry per thing that can be saved, so each says what it does and a press never saves the wrong one.

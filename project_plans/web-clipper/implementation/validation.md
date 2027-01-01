@@ -8,6 +8,9 @@ notice says `Saved to today's journal`, and the journal file holds all earlier l
 **Status**: *exists* (on the branch, passes) · *extend* (add to or change that test) · *new* · *manual* (steps M1 to M11 below). **F** marks the must-fail list: the test must be seen red on
 commit `0d62a5c` before the fix. Evidence for each F is at the end.
 
+**Built**: the tests exist. Names changed while they were written; the table "As built" at the end says where each row is held. Rows 8 and 19 changed with ADR-002
+(no share queue, encrypted graphs refused in `ExternalCaptureWriter`), and the start of the app no longer refreshes the unpacked extension (row 43).
+
 ## Where tests go
 | Short | File | Registered in |
 |---|---|---|
@@ -146,3 +149,21 @@ Row 5 should be green before and after: it guards against the approach that was 
 - `kotlin.test` with JUnit 4 and `kotest-property`: `bazel test //kmp:jvm_tests //kmp:business_tests`; `//kmp/src/androidUnitTest/kotlin:android_unit_tests --config=android`. `bun test browser-extension/tests`. No `Thread.sleep` or real `delay` (`TestHygieneAuditTest`): pass clocks and timers in.
 - Coverage: `scripts/ci/bazel-diff-coverage.py --android`, 80% of changed lines, the gate that exists. `background.js` is outside it; rows 36 to 41 stand in.
 - Out of reach of automation: what Chrome and the system draw, screen readers, a branded Chrome, a real second computer on the same home folder (not supported).
+
+## As built
+| Rows | Where |
+|---|---|
+| 1 to 6, 9, 10 | `ExternalCaptureJournalTest` (11 tests, real files and database), `CaptureDeliveryDedupIntegrationTest` |
+| 7, 8, 10, 19 | `ExternalCaptureJournalTest.write_should_WaitPageBusy_...`, `ExternalCaptureWriterTest` (`an_encrypted_graph_never_gets_plain_text`, `a_closed_graph_that_cannot_take_it_now_...`, `a_missing_folder_is_not_made_anew`, `before_the_app_is_ready_it_waits`) |
+| 11, 14, 15, 16, 28 | `PendingCapturePollerTest` |
+| 12, 17, 18, 24 | `CaptureSocketListenerTest`, `CaptureSocketClientTest`, `PendingCaptureWriterTest` |
+| 13 | `PendingCaptureWriterTest.a_development_copy_has_a_folder_and_socket_of_its_own` |
+| 20, 22 | `MainCliCaptureIntegrationTest` |
+| 21, 25, 26 | `BrowserHostTest` |
+| 23 | `PendingCapturePollerTest.a_held_file_stays_...`, `HeldCaptureNoticesTest` (the notice itself is the app's own) |
+| 29, 30 | `InlineParserHostileInputTest`; one run of 400,000 random inputs against the old parser: same nodes and ranges |
+| 31 to 34 | `WebClipFormatterTest` |
+| 35 to 42, 46 | `browser-extension/tests/` |
+| 42 to 45 | `BrowserExtensionCliTest` |
+| 47 | `scripts/ci/smoke-desktop-app.sh` |
+| The wiring | `MainCaptureFlowTest.captureSurfaces_should_PassOnEveryPartOfTheApp_...` |

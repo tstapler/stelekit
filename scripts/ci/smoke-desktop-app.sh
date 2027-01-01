@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Smoke-test a packaged desktop launcher: the headless sketch CLI (bundled docs, then a Skia render), then a
-# window that stays up without logging a class-loading or native-library failure.
+# Smoke-test a packaged desktop launcher: the headless sketch CLI (bundled docs, then a Skia render), the browser
+# extension's host (Linux and macOS), then a window that stays up without logging a class-loading or native-library failure.
 # usage: smoke-desktop-app.sh <launcher>    Linux (needs xvfb-run), macOS, or Windows (Git bash)
 set -euo pipefail
 
@@ -22,6 +22,38 @@ limit "$app" sketch build docs/reference/sketch-examples/room.spec.json \
   --out "$work/s.v2.json" --render "$work/s.png"
 test -s "$work/s.png"
 echo "sketch render ok: $(wc -c < "$work/s.png") bytes"
+
+# The browser extension's way in: register with a made-up browser, then start what was registered as Chrome does.
+if [ "$os" != Linux ] && [ "$os" != Darwin ]; then
+  echo "no browser extension on $os"
+else
+  python3 - "$app" "$work/home" <<'PY'
+import json, os, pathlib, struct, subprocess, sys, time
+
+app, home = sys.argv[1], pathlib.Path(sys.argv[2])
+mac = sys.platform == "darwin"
+browser = home / ("Library/Application Support/Google/Chrome" if mac else ".config/google-chrome")
+browser.mkdir(parents=True)
+# JAVA_TOOL_OPTIONS: Java takes the home folder from the account, not from HOME.
+env = {k: v for k, v in os.environ.items() if k != "XDG_CONFIG_HOME"}
+env |= {"HOME": str(home), "JAVA_TOOL_OPTIONS": f"-Duser.home={home}"}
+subprocess.run([app, "browser-extension", "install"], env=env, check=True, timeout=120)
+host = json.loads((browser / "NativeMessagingHosts/dev.stapler.stelekit.json").read_text())
+
+# A browser doesn't pass this on, so what was registered has to manage without it.
+env.pop("APPIMAGE_EXTRACT_AND_RUN", None)
+clip = json.dumps({"protocol": 1, "kind": "page", "url": "https://example.com/", "title": "Smoke"}).encode()
+start = time.monotonic()
+run = subprocess.run([host["path"], host["allowed_origins"][0]], input=struct.pack("=I", len(clip)) + clip,
+                     env=env, stdout=subprocess.PIPE, timeout=120)
+took = time.monotonic() - start
+reply = b'{"status":"queued","reason":"closed"}'
+assert run.stdout == struct.pack("=I", len(reply)) + reply, f"browser host answered {run.stdout!r}"
+waiting = list((home / ".stelekit/pending-captures").glob("*.json"))
+assert len(waiting) == 1 and "[Smoke](https://example.com/)" in waiting[0].read_text(), waiting
+print(f"browser extension ok: answered in {took:.1f}s")
+PY
+fi
 
 log="$work/gui.log"
 fail() { cat "$log"; echo "::error::$1"; exit 1; }

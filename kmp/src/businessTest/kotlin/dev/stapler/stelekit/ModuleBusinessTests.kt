@@ -222,6 +222,7 @@ internal val MODULE_BUSINESS_TESTS: Map<String, String> = mapOf(
     "dev.stapler.stelekit.migration.ChangeApplierBranchesTest" to "persist",
     "dev.stapler.stelekit.migration.PostMigrationFlusherTest" to "persist",
     "dev.stapler.stelekit.model.BlockTypeTest" to "model",
+    "dev.stapler.stelekit.parsing.InlineParserHostileInputTest" to "model",
     "dev.stapler.stelekit.performance.HistogramRegressionTest" to "persist",
     "dev.stapler.stelekit.performance.HistogramWriterTest" to "persist",
     "dev.stapler.stelekit.performance.OtelProviderStabilityTest" to "persist",

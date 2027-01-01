@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Save to SteleKit: help</title>
+    <link rel="icon" href="icons/32.png">
+    <link rel="stylesheet" href="help.css">
+    <script type="module" src="help.js"></script>
+  </head>
+  <body>
+    <main>
+      <h1><img src="icons/48.png" alt="" width="36" height="36"> Save to SteleKit</h1>
+      <p>Save pages, links and selected text to today's journal in SteleKit.</p>
+
+      <h2 id="connect">Connect this browser</h2>
+      <p>Do this if SteleKit can't be found or started, for example after you moved it.</p>
+      <ol>
+        <li>Open SteleKit, then save your page again. If you moved or updated SteleKit, that is enough.</li>
+        <li>
+          <span id="run-this">If that doesn't help, run the command that fits how you installed SteleKit in a terminal:</span>
+          <div id="commands">
+            <div class="command" data-for="Homebrew">
+              <h3>Homebrew</h3>
+              <code>stelekit browser-extension install</code>
+            </div>
+            <div class="command" data-for="a Linux package">
+              <h3>Debian, Ubuntu, Fedora or openSUSE package</h3>
+              <code>/opt/stelekit/bin/stelekit browser-extension install</code>
+            </div>
+            <div class="command" data-for="AppImage">
+              <h3>AppImage (use the path of your own file)</h3>
+              <code>/path/to/SteleKit.AppImage browser-extension install</code>
+            </div>
+          </div>
+        </li>
+        <li>Save your page again. You don't need to restart the browser.</li>
+      </ol>
+      <p>A browser installed through Flatpak or Snap can't start SteleKit. Use one installed another way.</p>
+
+      <h2 id="update">Update the extension</h2>
+      <ol>
+        <li>Run the command above again.</li>
+        <li>Open <code>chrome://extensions</code> and press the reload arrow on "Save to SteleKit".</li>
+      </ol>
+
+      <h2>Ways to save</h2>
+      <ul>
+        <li>Right-click a page, a link or selected text and choose the SteleKit entry.</li>
+        <li>Click the SteleKit button in the toolbar to save the page. To see it, click the puzzle piece and pin "Save to SteleKit".</li>
+        <li>Press <kbd>Alt+Shift+S</kbd> (<kbd>Option+Shift+S</kbd> on a Mac) to save selected text, or the page if nothing is selected.</li>
+      </ul>
+      <p>If the keys do nothing, choose others at <code>chrome://extensions/shortcuts</code>.</p>
+      <p>On a Mac, a right-click on text selects a word. To save the whole page, use the button.</p>
+
+      <h2>Where your saves go</h2>
+      <p>To the end of today's journal, in the Default capture graph from SteleKit's Settings, or else in the graph that is open.</p>
+      <p>If SteleKit is closed, the save is kept on this computer and added when you next open it. Nothing is sent over the internet.</p>
+
+      <h2>If you see no notices</h2>
+      <p>Allow notifications for your browser in your system's settings. The button also shows each result:</p>
+      <ul>
+        <li><b>✓</b> saved</li>
+        <li><b>wait</b> queued</li>
+        <li><b>?</b> no answer</li>
+        <li><b>!</b> failed</li>
+      </ul>
+    </main>
+  </body>
+</html>

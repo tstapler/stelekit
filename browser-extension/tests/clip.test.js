@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { HOST, MENU, clipFor, describeFailure, describeSaved } from "../lib/clip.js";
+import { HOST, MENU, clipFor } from "../lib/clip.js";
 
 const tab = { id: 1, url: "https://e.com/a?utm_source=x", title: "A page" };
 
@@ -25,21 +25,22 @@ describe("clipFor", () => {
   });
 });
 
-test("each menu item is one of the kinds the host knows", () => {
-  expect(MENU.map((m) => m.id).sort()).toEqual(["link", "page", "selection"]);
-  for (const item of MENU) expect(clipFor({ menuItemId: item.id, linkUrl: "https://e.com/" }, tab).kind).toBe(item.id);
+test("a PDF tab saves the PDF's address, and a browser page nothing", () => {
+  const viewer = "chrome-extension://mhjfbmdgcfjbbpaeojofohoefgiehjai/index.html";
+  expect(clipFor({ menuItemId: "page", pageUrl: "https://e.com/a.pdf" }, { url: viewer, title: "a.pdf" }).url).toBe("https://e.com/a.pdf");
+  expect(clipFor({ menuItemId: "page", pageUrl: viewer }, { url: "https://e.com/a.pdf" }).url).toBe("https://e.com/a.pdf");
+  expect(clipFor({ menuItemId: "page" }, { url: "chrome://settings" })).toBeNull();
+  expect(clipFor({ menuItemId: "link", linkUrl: "mailto:a@e.com" }, tab)).toBeNull();
 });
 
-test("an unconnected browser is told which command to run", () => {
-  expect(describeFailure(new Error("Specified native messaging host not found."))).toContain("stelekit browser-extension install");
-  expect(describeFailure(new Error("Access to the specified native messaging host is forbidden."))).toContain("stelekit browser-extension install");
-  expect(describeFailure(new Error("Native host has exited."))).toContain("couldn't be started");
-  expect(describeFailure(new Error("something else"))).toBe("something else");
-});
-
-test("a queued save says when it will appear", () => {
-  expect(describeSaved({ ok: true, status: "written" })).toContain("today's journal");
-  expect(describeSaved({ ok: true, status: "queued" })).toContain("next open SteleKit");
+test("each menu item that saves is one of the kinds the host knows, and Help is on the button only", () => {
+  const saves = MENU.filter((m) => m.id !== "help");
+  expect(saves.map((m) => [m.id, m.title])).toEqual([
+    ["link", "Save link to SteleKit"], ["selection", "Save selection to SteleKit"], ["page", "Save page to SteleKit"],
+  ]);
+  for (const item of saves) expect(clipFor({ menuItemId: item.id, linkUrl: "https://e.com/" }, tab).kind).toBe(item.id);
+  expect(MENU.find((m) => m.id === "help").contexts).toEqual(["action"]);
+  for (const item of saves) expect(item.targetUrlPatterns ?? item.documentUrlPatterns).toEqual(["http://*/*", "https://*/*"]);
 });
 
 describe("agreement with the app", () => {
@@ -52,6 +53,31 @@ describe("agreement with the app", () => {
     const id = [...hex].map((c) => String.fromCharCode(97 + parseInt(c, 16))).join("");
     expect(kotlin).toContain(`EXTENSION_ID = "${id}"`);
     expect(kotlin).toContain(`HOST_NAME = "${HOST}"`);
+  });
+
+  test("the card, the button and the shortcut have their names", () => {
+    expect(manifest.name).toBe("Save to SteleKit");
+    expect(manifest.description).toBe("Right-click a page, a link or selected text to add it to today's journal in SteleKit.");
+    expect(manifest.action.default_title).toBe("Save page to SteleKit");
+    expect(manifest.commands.save).toEqual({
+      suggested_key: { default: "Alt+Shift+S" }, description: "Save selected text, or the page, to SteleKit",
+    });
+  });
+
+  test("the app bundles every file that the extension uses", () => {
+    const bundled = readFileSync(new URL("../BUILD.bazel", import.meta.url), "utf8");
+    for (const file of ["background.js", "command.json", "help.css", "help.html", "help.js", "lib/clip.js", "lib/messages.js", "manifest.json",
+      ...Object.values(manifest.icons)]) {
+      expect(kotlin).toContain(`"${file}"`);
+      expect(bundled).toContain(`"${file}"`);
+    }
+  });
+
+  test("each icon has the size that the manifest says", () => {
+    for (const [size, file] of Object.entries(manifest.icons)) {
+      const png = readFileSync(new URL(`../${file}`, import.meta.url));
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([Number(size), Number(size)]);
+    }
   });
 
   test("it asks for no site access", () => {

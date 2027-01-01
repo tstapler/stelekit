@@ -103,9 +103,11 @@ class JournalService(
      *
      * @return the canonical journal [Page] for today.
      */
-    suspend fun ensureTodayJournal(): Page = mutex.withLock {
-        val today = clock.now()
-            .toLocalDateTime(TimeZone.currentSystemDefault()).date
+    suspend fun ensureTodayJournal(): Page =
+        ensureJournal(clock.now().toLocalDateTime(TimeZone.currentSystemDefault()).date)
+
+    /** [ensureTodayJournal] for another day, e.g. the day a capture was made that is only added later. */
+    suspend fun ensureJournal(today: LocalDate): Page = mutex.withLock {
         val hyphenName = today.toString()
         val underscoreName = hyphenName.replace('-', '_')
 

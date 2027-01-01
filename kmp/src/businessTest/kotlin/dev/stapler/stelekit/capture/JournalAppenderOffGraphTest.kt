@@ -2,6 +2,7 @@ package dev.stapler.stelekit.capture
 
 import dev.stapler.stelekit.db.FakeRelocationFileSystem
 import dev.stapler.stelekit.db.DriverFactory
+import dev.stapler.stelekit.db.GraphLoader
 import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.db.GraphWriter
 import dev.stapler.stelekit.db.PageFileResolver
@@ -367,7 +368,11 @@ class JournalAppenderOffGraphTest {
         val before = activeJournal()
         val ready = assertNotNull(m.readyGraph.value)
         hooks.register(
-            ActiveWriteBinding(active, GraphWriter(targetFs, ready.repoSet.writeActor), targetFs, EffectiveNotesPath(activeRoot)) { true },
+            ActiveWriteBinding(
+                active, GraphWriter(targetFs, ready.repoSet.writeActor), targetFs, EffectiveNotesPath(activeRoot),
+                GraphLoader(targetFs, ready.repoSet.pageRepository, ready.repoSet.blockRepository, ready.repoSet.journalService),
+                ready.repoSet,
+            ) { true },
         )
 
         val outcome = route.appendContent(active, ShareContent("while editing"), "00000000-0000-4000-8000-000000000002")

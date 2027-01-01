@@ -96,7 +96,9 @@ import dev.stapler.stelekit.capture.CaptureControllerTest
 import dev.stapler.stelekit.capture.CaptureDeliveryDedupIntegrationTest
 import dev.stapler.stelekit.capture.CaptureWriterIntegrationTest
 import dev.stapler.stelekit.capture.CaptureWriterTest
+import dev.stapler.stelekit.capture.ExternalCaptureJournalTest
 import dev.stapler.stelekit.capture.ExternalCaptureWriterTest
+import dev.stapler.stelekit.capture.HeldCaptureNoticesTest
 import dev.stapler.stelekit.capture.JKeymasterHotkeyListenerTest
 import dev.stapler.stelekit.capture.PendingCapturePollerIntegrationTest
 import dev.stapler.stelekit.capture.PendingCapturePollerTest
@@ -323,7 +325,9 @@ import org.junit.runners.Suite
     BrowserExtensionCliTest::class,
     BrowserHostTest::class,
     CaptureDeliveryDedupIntegrationTest::class,
+    ExternalCaptureJournalTest::class,
     ExternalCaptureWriterTest::class,
+    HeldCaptureNoticesTest::class,
     CaptureWriterIntegrationTest::class,
     CaptureWriterTest::class,
     JKeymasterHotkeyListenerTest::class,

@@ -7,14 +7,24 @@ package dev.stapler.stelekit.capture
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
-import dev.stapler.stelekit.error.DomainError
 import dev.stapler.stelekit.parsing.InlineParser
+import dev.stapler.stelekit.parsing.ast.BoldNode
+import dev.stapler.stelekit.parsing.ast.HighlightNode
+import dev.stapler.stelekit.parsing.ast.ImageNode
+import dev.stapler.stelekit.parsing.ast.InlineNode
+import dev.stapler.stelekit.parsing.ast.ItalicNode
+import dev.stapler.stelekit.parsing.ast.StrikeNode
+import dev.stapler.stelekit.parsing.ast.SubscriptNode
+import dev.stapler.stelekit.parsing.ast.SuperscriptNode
 import dev.stapler.stelekit.parsing.ast.UrlLinkNode
 
 enum class WebClipKind { PAGE, LINK, SELECTION }
 
 /** What the browser extension sent. Every field is web content: untrusted text, not yet markdown. */
 data class WebClip(val kind: WebClipKind, val url: String, val title: String = "", val text: String = "")
+
+/** Why a [WebClip] can't be saved. */
+enum class WebClipProblem { NOT_A_WEB_PAGE, ADDRESS_TOO_LONG, SELECTION_TOO_LONG, NO_TEXT }
 
 /**
  * Turns a [WebClip] into the text of one journal block: `[title](url)`, and for a selection the quoted lines under it.
@@ -28,19 +38,18 @@ object WebClipFormatter {
     const val MAX_URL_CHARS = 8_192
     const val MAX_TITLE_CHARS = 300
 
-    /** [cleanUrl] strips tracking parameters when that setting is on; it sees the address as the browser sent it. */
-    fun format(clip: WebClip, cleanUrl: (String) -> String = { it }): Either<DomainError.ValidationError, String> {
+    fun format(clip: WebClip): Either<WebClipProblem, String> {
         val scheme = clip.url.substringBefore("://", "").lowercase()
         val problem = when {
-            scheme != "http" && scheme != "https" -> "Only web pages can be saved, not ${scheme.ifEmpty { "this address" }}."
-            clip.url.length > MAX_URL_CHARS -> "The address is too long to save."
-            clip.text.length > MAX_TEXT_CHARS -> "The selection is too long to save (over $MAX_TEXT_CHARS characters)."
-            clip.kind == WebClipKind.SELECTION && quotedLines(clip.text).isEmpty() -> "No text is selected."
+            scheme != "http" && scheme != "https" -> WebClipProblem.NOT_A_WEB_PAGE
+            clip.url.length > MAX_URL_CHARS -> WebClipProblem.ADDRESS_TOO_LONG
+            clip.text.length > MAX_TEXT_CHARS -> WebClipProblem.SELECTION_TOO_LONG
+            clip.kind == WebClipKind.SELECTION && quotedLines(clip.text).isEmpty() -> WebClipProblem.NO_TEXT
             else -> null
         }
-        if (problem != null) return DomainError.ValidationError.ConstraintViolation(problem).left()
+        if (problem != null) return problem.left()
 
-        val url = linkDestination(cleanUrl(clip.url))
+        val url = linkDestination(clip.url)
         val link = link(linkLabel(clip.title).ifEmpty { linkLabel(readableAddress(url)) }, url)
         if (clip.kind != WebClipKind.SELECTION) return link.right()
         return (listOf(link) + quotedLines(clip.text)).joinToString("\n").right()
@@ -66,45 +75,91 @@ object WebClipFormatter {
     private fun linkLabel(title: String): String {
         val oneLine = printable(title).replace(WHITESPACE, " ").trim()
         val label = withoutBrackets(oneLine.replace(TAG_MARK, "").replace(PLANNED, "$1 :").replace("`", "'"))
-        return if (label.length <= MAX_TITLE_CHARS) label else label.take(MAX_TITLE_CHARS - 1).trimEnd() + "…"
+        if (label.length <= MAX_TITLE_CHARS) return label
+        val cut = label.take(MAX_TITLE_CHARS - 1)
+        // Half an emoji is not a character, and a file with one can't be written as it is.
+        return cut.dropLast(if (cut.last().isHighSurrogate()) 1 else 0).trimEnd() + "…"
     }
 
     private fun withoutBrackets(s: String): String = s.replace(OPENERS, "(").replace(CLOSERS, ")")
 
     /** Percent-encodes what could end or break a markdown link destination. Browsers treat both forms as one address. */
     private fun linkDestination(url: String): String = buildString {
-        for (c in url) {
+        for (c in printable(url)) {
             if (c <= ' ' || c == '\u007f' || c in DESTINATION_BREAKERS) append('%').append(HEX[c.code shr 4]).append(HEX[c.code and 15])
             else append(c)
         }
     }
 
     private fun quotedLines(text: String): List<String> {
-        val lines = text.replace("\r\n", "\n").replace('\r', '\n').split('\n').map { line ->
-            // A query, an embed or a planned date in someone else's text must not act in the notes.
-            printable(line).replace(WHITESPACE, " ").trim().replace(DOUBLED, "$1 ").replace(PLANNED, "$1 :")
-        }
+        val lines = printable(text.replace("\r\n", "\n").replace('\r', '\n')).split('\n')
+            .dropWhile { it.isBlank() }.dropLastWhile { it.isBlank() }
+        // Selected code means something by its indentation; the rest of the spacing is the page's layout.
+        val indents = lines.map { line -> line.takeWhile { it.isWhitespace() }.replace("\t", "    ").length }
+        val margin = lines.indices.filter { lines[it].isNotBlank() }.minOfOrNull { indents[it] } ?: 0
         val quoted = mutableListOf<String>()
-        for (line in lines.dropWhile { it.isEmpty() }.dropLastWhile { it.isEmpty() }) {
-            if (line.isNotEmpty()) quoted += "> $line" else if (quoted.last() != ">") quoted += ">"
+        for ((i, line) in lines.withIndex()) {
+            val indent = (indents[i] - margin).coerceAtMost(MAX_INDENT).takeIf { it > 1 } ?: 0
+            if (line.isNotBlank()) quoted += "> " + " ".repeat(indent) + inert(line) else if (quoted.last() != ">") quoted += ">"
         }
         return quoted
     }
 
+    /** A query, an embed, a planned date or a link to a file in someone else's text must not act in the notes. */
+    private fun inert(line: String): String =
+        withoutUnsafeLinks(line.replace(WHITESPACE, " ").trim().replace(DOUBLED, "$1 ").replace(PLANNED, "$1 :"))
+
+    /**
+     * Leaves web and mail links as they are and turns every other link and every picture into the text it was written
+     * as: one click must not open a file or a network share, and a picture would be loaded, and its owner told, each time
+     * the journal is shown.
+     */
+    private fun withoutUnsafeLinks(line: String): String {
+        if (line.none { it in "<](" } || !isUnsafe(line)) return line
+        val asText = line.replace("![", "! [").replace(UNSAFE_DESTINATION, "] (").replace(UNSAFE_ANGLES, "`$0`")
+        // Odd mixes of markup can undo that, so what the parser still takes for a link loses its brackets.
+        if (!isUnsafe(asText)) return asText
+        return asText.replace("](", "] (").replace('<', '(').replace('>', ')').replace(DOUBLED, "$1 ")
+    }
+
+    private fun isUnsafe(line: String): Boolean {
+        val parser = InlineParser("> $line")
+        // Where the parser gives up it sees no links, but it gets further with more text around the same line.
+        return parser.parse().any(::isUnsafe) || parser.gaveUp
+    }
+
+    private fun isUnsafe(node: InlineNode): Boolean = when (node) {
+        is ImageNode -> true
+        is UrlLinkNode -> SAFE_LINKS.none { node.url.startsWith(it, ignoreCase = true) } || node.text.any(::isUnsafe)
+        is BoldNode -> node.children.any(::isUnsafe)
+        is ItalicNode -> node.children.any(::isUnsafe)
+        is StrikeNode -> node.children.any(::isUnsafe)
+        is HighlightNode -> node.children.any(::isUnsafe)
+        is SubscriptNode -> node.children.any(::isUnsafe)
+        is SuperscriptNode -> node.children.any(::isUnsafe)
+        else -> false
+    }
+
     private fun readableAddress(url: String): String = url.substringAfter("://").substringBefore('?').trimEnd('/')
 
-    /** Drops control characters and the invisible marks that reorder text on screen; keeps line breaks out of it. */
-    private fun printable(s: String): String = s.filterNot { (it < ' ' && it != '\t' && it != '\n') || it in INVISIBLE }
+    /** Drops control characters and the invisible marks that reorder text on screen. Every kind of line break is `\n` after. */
+    private fun printable(s: String): String = s.replace(OTHER_LINE_BREAKS, "\n")
+        .filterNot { (it < ' ' && it != '\t' && it != '\n') || it in INVISIBLE }
 
+    private val OTHER_LINE_BREAKS = Regex("[\\u0085\\u2028\\u2029]")
     private val WHITESPACE = Regex("[\\s\\u00A0]+")
     private val OPENERS = Regex("[\\[({]{2,}|[\\[{]")
     private val CLOSERS = Regex("[])}]{2,}|[]}]")
     private val TAG_MARK = Regex("#(?=\\S)")
     private val DOUBLED = Regex("([{(])(?=\\1)")
     private val PLANNED = Regex("(SCHEDULED|DEADLINE):(?=\\s*<)")
+    private val SAFE_LINKS = listOf("https://", "http://", "mailto:")
+    private val UNSAFE_DESTINATION = Regex("]\\((?!https?://|mailto:)", RegexOption.IGNORE_CASE)
+    private val UNSAFE_ANGLES = Regex("<(?!https?://|mailto:)[^<>`]*>", RegexOption.IGNORE_CASE)
+    private const val MAX_INDENT = 40
     private const val EMPHASIS = "*_~=^$<>!|\\#"
     private const val DESTINATION_BREAKERS = "()<>[]{}\"`\\|^"
     private const val HEX = "0123456789ABCDEF"
     private val INVISIBLE: Set<Char> =
-        (('\u202A'..'\u202E') + ('\u2066'..'\u2069') + listOf('\u007f', '\u200B', '\u200E', '\u200F', '\uFEFF')).toSet()
+        (('\u007f'..'\u009f') + ('\u202A'..'\u202E') + ('\u2066'..'\u2069') + listOf('\u061C', '\u200B', '\u200E', '\u200F', '\uFEFF')).toSet()
 }

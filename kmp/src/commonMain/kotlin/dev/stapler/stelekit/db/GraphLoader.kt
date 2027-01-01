@@ -1005,6 +1005,21 @@ class GraphLoader(
     suspend fun isDiskAheadOfDb(filePath: String, diskContent: String): Boolean =
         fileRegistry.isDiskAhead(FilePath(filePath), diskContent.hashCode())
 
+    /**
+     * True when the database holds everything that [filePath] holds, so a save that renders [page] from the database
+     * loses nothing. It reads nothing into the database: a file that is ahead is for the watcher or the loader to apply.
+     */
+    suspend fun isDatabaseCurrent(page: Page?, filePath: String): Boolean {
+        val content = fileSystem.readFileSuspend(filePath) ?: return !fileSystem.fileExists(filePath)
+        if (content.isBlank()) return true
+        if (page == null || !page.isContentLoaded || isDiskAheadOfDb(filePath, content)) return false
+        if (fileRegistry.getContentHash(FilePath(filePath)) != null) return true
+        // Not seen changing in this run: the same rule by which a load skips a page that is up to date.
+        val modified = fileSystem.getLastModifiedTime(filePath) ?: return false
+        // A page without a file was made by the app, before it looked at this one.
+        return !page.filePath.isNullOrBlank() && page.updatedAt.toEpochMilliseconds() >= modified
+    }
+
     override suspend fun acknowledgeDiskContent(filePath: String) {
         fileRegistry.markApplied(FilePath(filePath))
     }

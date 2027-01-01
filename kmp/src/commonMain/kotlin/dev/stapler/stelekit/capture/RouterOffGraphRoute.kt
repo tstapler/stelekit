@@ -63,6 +63,8 @@ object OffGraphCapture {
         return if (created > fallback) fallback else created
     }
 
+    fun isUuid(captureId: String): Boolean = UUID_FORM.matches(captureId)
+
     /** Same uuid the active path gives the block (`BlockUuid(captureId)`) when [captureId] is a uuid, else a stable hash. */
     fun blockUuid(captureId: String): String =
         if (UUID_FORM.matches(captureId)) captureId.lowercase() else UuidRemap.uuidFor(GraphId("capture"), captureId)
