@@ -61,7 +61,8 @@ class LibraryImportSpanTest {
         val items = (0 until NINE).map { item("i$it", emptyList(), pad = 2 * mb - TWO_KB) }
         val text = library(items)
         assertTrue(text.length <= limits.maxImportBytes && text.length > limits.maxLibraryBytes)
-        val left = (parse(text) as Either.Left).value
+        // A stopped clock: this is about size, and a slow iOS simulator can take longer than the 5 s limit for 18 MB.
+        val left = (parse(text, budget = ParseBudget({ 0L }, Long.MAX_VALUE)) as Either.Left).value
         assertEquals(ImportReason.LibraryTooLarge, left.reason)
         assertEquals(limits.maxLibraryBytes, left.cap)
     }
