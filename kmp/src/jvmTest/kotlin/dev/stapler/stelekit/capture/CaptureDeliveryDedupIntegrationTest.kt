@@ -25,8 +25,7 @@ import kotlin.test.assertIs
  * never sees that reply — a dropped packet, a client crash right after sending — and falls back
  * to [PendingCaptureWriter] with the SAME `captureId` [CaptureSocketClient.trySend] already
  * generated. When [PendingCapturePoller] later replays that fallback file, the write must
- * resolve to the single block the listener already applied, not a duplicate — proven here via
- * [CaptureWriter]'s `INSERT OR REPLACE` semantics keyed on `captureId`.
+ * resolve to the single block the listener already applied, in the database and in the file.
  */
 class CaptureDeliveryDedupIntegrationTest {
 
@@ -56,10 +55,10 @@ class CaptureDeliveryDedupIntegrationTest {
             val text = "Ship the feature before the ack times out"
 
             // (a) The listener already applied the write — simulating CaptureSocketListener
-            // having decoded the payload and called writeCaptureDirect before its "OK\n" reply
-            // was lost in transit.
-            val listenerWrite = CaptureWriter.writeCaptureDirect(graphManager, fileSystem, text, captureId)
-            assertIs<CaptureResult.Saved>(listenerWrite, "listener write returned $listenerWrite")
+            // having decoded the payload and written it before its "OK\n" reply was lost in transit.
+            val listener = ExternalCaptureWriter(fileSystem).apply { attachGraphManager(graphManager) }
+            val listenerWrite = listener.write(PendingCaptureFile(captureId, text, capturedAt = ""))
+            assertIs<AppendOutcome.Appended>(listenerWrite, "listener write returned $listenerWrite")
 
             // (b) The client, having timed out waiting for the ack, falls back to writing the
             // same captureId to the pending-captures queue (CaptureSocketClient.trySend's
@@ -79,8 +78,16 @@ class CaptureDeliveryDedupIntegrationTest {
             assertEquals(
                 1,
                 matching.size,
-                "expected the lost-ack replay to resolve to a single block via INSERT OR REPLACE, not a duplicate",
+                "expected the lost-ack replay to resolve to a single block, not a duplicate",
             )
             assertEquals(text, matching.single().content)
+
+            // The DB row alone is not enough: the page file is rewritten from the block list, so a replay that
+            // appended to that list would leave the text in the user's notes twice.
+            val notes = java.nio.file.Path.of(requireNotNull(graphManager.getActiveNotesPath()).value)
+            val onDisk = Files.walk(notes).use { paths ->
+                paths.filter { it.toString().endsWith(".md") }.map(Files::readString).toList()
+            }.joinToString("\n")
+            assertEquals(1, onDisk.split(text).size - 1, "the journal file must hold the capture once:\n$onDisk")
         }
 }

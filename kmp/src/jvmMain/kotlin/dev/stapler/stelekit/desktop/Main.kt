@@ -17,14 +17,21 @@ import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
+import dev.stapler.stelekit.browser.browserExtensionArgs
+import dev.stapler.stelekit.browser.browserHostOrigin
+import dev.stapler.stelekit.browser.runBrowserExtensionCli
+import dev.stapler.stelekit.browser.runBrowserHost
 import dev.stapler.stelekit.capture.CaptureController
 import dev.stapler.stelekit.cli.runSketchCli
 import dev.stapler.stelekit.cli.sketchSubcommandArgs
 import dev.stapler.stelekit.capture.CapturePopupWindow
 import dev.stapler.stelekit.capture.CaptureSocketListener
+import dev.stapler.stelekit.capture.CaptureTargetSettings
+import dev.stapler.stelekit.capture.ExternalCaptureWriter
 import dev.stapler.stelekit.capture.GlobalHotkeyListener
 import dev.stapler.stelekit.capture.JKeymasterHotkeyListener
 import dev.stapler.stelekit.capture.PendingCapturePoller
+import dev.stapler.stelekit.capture.ShareCaptureServices
 import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.merge.sweepMergeArtifactsOnDisk
 import dev.stapler.stelekit.platform.measurement.MeasurementDeviceFactory
@@ -48,6 +55,7 @@ import dev.stapler.stelekit.ui.StelekitAppPlatformIntegrations
 import dev.stapler.stelekit.ui.components.warmMermaidEngine
 import dev.stapler.stelekit.ui.theme.setSystemDarkTheme
 import dev.stapler.stelekit.platform.PlatformFileSystem
+import dev.stapler.stelekit.platform.PlatformSettings
 import dev.stapler.stelekit.logging.Logger
 import dev.stapler.stelekit.error.JvmErrorTracker
 import dev.stapler.stelekit.performance.BuildInfo
@@ -73,6 +81,11 @@ fun main(args: Array<String>) {
         System.setProperty("java.awt.headless", "true")
         exitProcess(runSketchCli(it))
     }
+
+    // Chrome starts this same binary as the extension's native messaging host. Headless, and stdout is the
+    // protocol channel, so it must also return before anything can print.
+    browserHostOrigin(args)?.let { exitProcess(runBrowserHost(it)) }
+    browserExtensionArgs(args)?.let { exitProcess(runBrowserExtensionCli(it)) }
 
     // Headless CLI capture mode: try the socket fast path first (delivers immediately if
     // SteleKit is already running), falling back to the pending-capture queue — reusing the
@@ -285,8 +298,8 @@ fun main(args: Array<String>) {
                         shareInbox = dev.stapler.stelekit.capture.shareInboxConfigFor(
                             dev.stapler.stelekit.db.DriverFactory().getDatabaseDirectory(),
                         ),
-                        onShareServicesReady = captureSurfaces.controller::attachShareServices,
-                        onCaptureSettingsReady = captureSurfaces.controller::attachTargetSettings,
+                        onShareServicesReady = captureSurfaces::attachShareServices,
+                        onCaptureSettingsReady = captureSurfaces::attachTargetSettings,
                         copyHost = copyHost,
                     ),
                 ),
@@ -313,11 +326,22 @@ internal class CaptureSurfaces(
     val hotkeyListener: JKeymasterHotkeyListener,
     val poller: PendingCapturePoller,
     val socketListener: CaptureSocketListener,
+    private val externalCaptures: ExternalCaptureWriter,
 ) {
     fun attachGraphManager(gm: GraphManager) {
         controller.attachGraphManager(gm)
         poller.attachGraphManager(gm)
         socketListener.attachGraphManager(gm)
+    }
+
+    fun attachShareServices(services: ShareCaptureServices) {
+        controller.attachShareServices(services)
+        externalCaptures.attachAppender(services.appender)
+    }
+
+    fun attachTargetSettings(settings: CaptureTargetSettings) {
+        controller.attachTargetSettings(settings)
+        externalCaptures.attachTargetSettings(settings)
     }
 
     fun stopAll() {
@@ -331,15 +355,19 @@ internal class CaptureSurfaces(
 private fun rememberCaptureSurfaces(fileSystem: PlatformFileSystem): CaptureSurfaces {
     val controller = remember(fileSystem) { CaptureController(fileSystem) }
     val hotkeyListener = remember { JKeymasterHotkeyListener() }
+    // One writer for everything that arrives from another process. The app hands over its live settings a moment
+    // after the graph; until then the saved ones apply, so the first drain already goes to the right graph.
+    val externalCaptures = remember(fileSystem) {
+        ExternalCaptureWriter(fileSystem).apply { attachTargetSettings(CaptureTargetSettings(PlatformSettings())) }
+    }
     // Cold-start drain of any pending-capture files left on disk (headless CLI captures, or a
-    // capture taken before the graph finished loading) — replayed through the same
-    // CaptureWriter chain the live popup uses, every 5s and once immediately on start.
-    val poller = remember(fileSystem) { PendingCapturePoller(fileSystem) }
+    // capture taken before the graph finished loading), every 5s and once immediately on start.
+    val poller = remember(fileSystem) { PendingCapturePoller(fileSystem, captures = externalCaptures) }
     // Unix-domain-socket fast path: a CLI capture delivered while SteleKit is already running
     // skips the poller's up-to-5s latency entirely (see CaptureSocketClient).
-    val socketListener = remember(fileSystem) { CaptureSocketListener(fileSystem) }
+    val socketListener = remember(fileSystem) { CaptureSocketListener(fileSystem, captures = externalCaptures) }
     val surfaces = remember(controller, hotkeyListener, poller, socketListener) {
-        CaptureSurfaces(controller, hotkeyListener, poller, socketListener)
+        CaptureSurfaces(controller, hotkeyListener, poller, socketListener, externalCaptures)
     }
     LaunchedEffect(surfaces) {
         controller.start(hotkeyListener)

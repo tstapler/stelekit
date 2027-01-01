@@ -89,11 +89,14 @@ import dev.stapler.stelekit.git.VaultCredentialStoreTest
 import dev.stapler.stelekit.google.JvmGoogleAuthManagerTest
 import dev.stapler.stelekit.ui.sketch.SketchCanvasDrawTest
 import dev.stapler.stelekit.annotate.AnnotationExporterTest
+import dev.stapler.stelekit.browser.BrowserExtensionCliTest
+import dev.stapler.stelekit.browser.BrowserHostTest
 import dev.stapler.stelekit.capture.CaptureControllerTargetTest
 import dev.stapler.stelekit.capture.CaptureControllerTest
 import dev.stapler.stelekit.capture.CaptureDeliveryDedupIntegrationTest
 import dev.stapler.stelekit.capture.CaptureWriterIntegrationTest
 import dev.stapler.stelekit.capture.CaptureWriterTest
+import dev.stapler.stelekit.capture.ExternalCaptureWriterTest
 import dev.stapler.stelekit.capture.JKeymasterHotkeyListenerTest
 import dev.stapler.stelekit.capture.PendingCapturePollerIntegrationTest
 import dev.stapler.stelekit.capture.PendingCapturePollerTest
@@ -317,7 +320,10 @@ import org.junit.runners.Suite
     AnnotationExporterTest::class,
     CaptureControllerTargetTest::class,
     CaptureControllerTest::class,
+    BrowserExtensionCliTest::class,
+    BrowserHostTest::class,
     CaptureDeliveryDedupIntegrationTest::class,
+    ExternalCaptureWriterTest::class,
     CaptureWriterIntegrationTest::class,
     CaptureWriterTest::class,
     JKeymasterHotkeyListenerTest::class,

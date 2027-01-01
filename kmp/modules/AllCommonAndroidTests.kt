@@ -36,6 +36,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.calibration.HeightOffsetPlaneCompositionTest::class,
     dev.stapler.stelekit.calibration.OutOfModelRobustnessTest::class,
     dev.stapler.stelekit.capture.CaptureTargetResolverTest::class,
+    dev.stapler.stelekit.capture.WebClipFormatterTest::class,
     dev.stapler.stelekit.clipboard.BlockTreeAlgorithmsTest::class,
     dev.stapler.stelekit.coroutines.GraphScopedSessionCallerCancellationTest::class,
     dev.stapler.stelekit.coroutines.GraphScopedSessionCancellationTest::class,

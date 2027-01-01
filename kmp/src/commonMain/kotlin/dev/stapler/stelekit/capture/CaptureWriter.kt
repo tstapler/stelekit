@@ -40,8 +40,8 @@ object CaptureWriter {
      *
      * When [captureId] is non-null, the new block's UUID is derived from it rather than
      * freshly generated, so replaying the same capture (crash-then-resume, a lost-ack retry)
-     * resolves through `insertBlock`'s `INSERT OR REPLACE` semantics to a single row instead
-     * of a duplicate. [writer] lets a caller that keeps using the writer afterwards (post-save
+     * replaces that block where it stands, in the database and in the file, instead of adding
+     * a second one. [writer] lets a caller that keeps using the writer afterwards (post-save
      * edits) supply its own. `captureId == null` (the live hotkey-popup path) keeps today's behavior
      * of a fresh UUIDv7 per save.
      */
@@ -70,12 +70,13 @@ object CaptureWriter {
             }
         }
 
+        val replayed = captureId?.let { id -> existingBlocks.firstOrNull { it.uuid == BlockUuid(id) } }
         val now = Clock.System.now()
         val newBlock = Block(
             uuid = captureId?.let { BlockUuid(it) } ?: BlockUuid(UuidGenerator.generateV7()),
             pageUuid = page.uuid,
             content = text,
-            position = FractionalIndexing.generateKeyBetween(
+            position = replayed?.position ?: FractionalIndexing.generateKeyBetween(
                 existingBlocks.maxByOrNull { it.position }?.position, null
             ),
             createdAt = now,
@@ -85,7 +86,7 @@ object CaptureWriter {
         saveBlockWithFallback(repoSet, newBlock)?.let { return it }
 
         // Bug 8 mitigation: flush the Markdown file after every actor write.
-        val allBlocks = existingBlocks + newBlock
+        val allBlocks = existingBlocks.filterNot { it.uuid == newBlock.uuid } + newBlock
         writer.savePage(page, allBlocks, graphPath)
             .getOrElse { return CaptureResult.Failed("Save failed: $it") }
 
@@ -169,22 +170,5 @@ object CaptureWriter {
         if (graphManager.getActiveRepositorySet() == null) return CaptureResult.NoActiveGraph
         if (graphManager.getActiveGraphInfo()?.isParanoidMode == true) return CaptureResult.GraphLocked
         return null
-    }
-
-    /**
-     * Headless entry point for non-UI callers (a background poller, a socket listener) —
-     * independent of `CaptureController`. Resolves capture availability, then the active
-     * graph's repository set and path, and delegates to [writeCapture].
-     */
-    suspend fun writeCaptureDirect(
-        graphManager: GraphManager,
-        fileSystem: PlatformFileSystem,
-        text: String,
-        captureId: String? = null,
-    ): CaptureResult {
-        resolveCaptureAvailability(graphManager)?.let { return it }
-        val repoSet = graphManager.getActiveRepositorySet() ?: return CaptureResult.NoActiveGraph
-        val graphPath = graphManager.getActiveNotesPath() ?: return CaptureResult.NoActiveGraph
-        return writeCapture(repoSet, fileSystem, graphPath, text, captureId)
     }
 }

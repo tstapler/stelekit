@@ -25,7 +25,7 @@ import kotlin.test.assertTrue
 
 /**
  * Coverage for [PendingCapturePoller] — cold-start replay of [PendingCaptureFile]s left on
- * disk by [PendingCaptureWriter] through the same [CaptureWriter.writeCaptureDirect] chain the
+ * disk by [PendingCaptureWriter] through the same write chain the
  * live hotkey popup uses. Uses a real `IN_MEMORY`-backed [GraphManager] (same construction
  * pattern as `CaptureControllerTest`) rather than mocking [CaptureWriter], which is an `object`.
  */
@@ -121,8 +121,8 @@ class PendingCapturePollerTest {
 
         // Simulate a crash between the write landing and the pending-capture file being
         // deleted: the block already exists, but the file is still on disk.
-        val preCrashResult = CaptureWriter.writeCaptureDirect(graphManager, fileSystem, "Ship the feature", captureId)
-        assertIs<CaptureResult.Saved>(preCrashResult)
+        val preCrashResult = JournalAppender(graphManager, fileSystem).append(CaptureTarget.ActiveGraph, "Ship the feature", captureId)
+        assertIs<AppendOutcome.Appended>(preCrashResult)
         writePendingCapture(dir, "Ship the feature", captureId)
 
         val poller = PendingCapturePoller(fileSystem, directory = dir.toString())

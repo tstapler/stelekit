@@ -96,6 +96,7 @@ import dev.stapler.stelekit.git.lfs.GitAttributesParserTest
 import dev.stapler.stelekit.domain.HtmlBlockConverterTest
 import dev.stapler.stelekit.mcp.McpServerControllerTest
 import dev.stapler.stelekit.capture.ActiveWriteHooksTest
+import dev.stapler.stelekit.capture.WebClipFormatterTest
 import dev.stapler.stelekit.vault.VaultHeaderModelTest
 import dev.stapler.stelekit.parser.MarkdownParserInlineStorageTest
 import dev.stapler.stelekit.parser.TableRoundTripTest
@@ -165,6 +166,7 @@ import org.junit.runners.Suite
     PostSyncProjectJobEntryPointTest::class,
     AllBusinessTestsCompletenessTest::class,
     CaptureTargetResolverTest::class,
+    WebClipFormatterTest::class,
     JournalAppenderTest::class,
     JournalAppenderOffGraphTest::class,
     NotesPathWiringTest::class,

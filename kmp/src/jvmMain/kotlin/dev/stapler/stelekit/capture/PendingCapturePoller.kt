@@ -25,19 +25,17 @@ import kotlin.io.path.name
 /**
  * Drains [PendingCaptureFile]s left on disk by [PendingCaptureWriter] — the headless CLI
  * capture path and any capture taken before a graph finished loading — by replaying each one
- * through the same [CaptureWriter.writeCaptureDirect] chain the live hotkey popup uses.
+ * through [ExternalCaptureWriter], which ends in the same write chain the live hotkey popup uses.
  *
  * Runs on its own 5s poll loop (matching [dev.stapler.stelekit.db.GraphFileWatcher]'s
  * convention) plus once on [start] so cold-start replay isn't gated on the first tick.
  */
 class PendingCapturePoller(
-    private val fileSystem: PlatformFileSystem,
+    fileSystem: PlatformFileSystem,
     private val directory: String = PendingCapturesDirectory.path(),
     private val pollIntervalMs: Long = 5_000L,
+    private val captures: ExternalCaptureWriter = ExternalCaptureWriter(fileSystem),
 ) {
-
-    @Volatile
-    private var graphManager: GraphManager? = null
 
     private val logger = Logger("PendingCapturePoller")
 
@@ -47,9 +45,7 @@ class PendingCapturePoller(
         },
     )
 
-    fun attachGraphManager(gm: GraphManager) {
-        graphManager = gm
-    }
+    fun attachGraphManager(gm: GraphManager) = captures.attachGraphManager(gm)
 
     /** Starts the poll loop: an immediate [scanOnce] followed by one every [pollIntervalMs]. */
     fun start() {
@@ -72,7 +68,7 @@ class PendingCapturePoller(
      * its own try/catch so one malformed or failing file never blocks the rest of the batch.
      */
     suspend fun scanOnce() {
-        val gm = graphManager ?: return
+        if (!captures.isReady) return
 
         val dir = Path.of(directory)
         if (!Files.isDirectory(dir)) return
@@ -82,17 +78,19 @@ class PendingCapturePoller(
         }
 
         for (file in files) {
-            replayOne(gm, file)
+            replayOne(file)
         }
     }
 
-    private suspend fun replayOne(gm: GraphManager, file: Path) {
+    private suspend fun replayOne(file: Path) {
         try {
             val pending = Json.decodeFromString<PendingCaptureFile>(Files.readString(file))
 
-            when (val result = CaptureWriter.writeCaptureDirect(gm, fileSystem, pending.text, pending.captureId)) {
-                is CaptureResult.Saved -> Files.deleteIfExists(file)
-                else -> logger.warn("Replay failed for ${file.name}, will retry next scan: $result")
+            val outcome = captures.write(pending)
+            if (outcome.isSafe) {
+                Files.deleteIfExists(file)
+            } else {
+                logger.warn("Replay failed for ${file.name}, will retry next scan: $outcome")
             }
         } catch (e: CancellationException) {
             throw e

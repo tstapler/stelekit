@@ -29,3 +29,10 @@ If the app fails to start, try `APPIMAGE_EXTRACT_AND_RUN=1 ./SteleKit-*.AppImage
 3. Search for **SteleKit** and install.
 
 **Android — direct APK:** download `SteleKit-*-android.apk` from the [latest release](https://github.com/tstapler/stelekit/releases/latest). Enable *Install from unknown sources* first.
+
+**Chrome extension** (optional): right-click a page, a link or selected text to save it to today's journal.
+Works with Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS:
+1. Run `stelekit browser-extension install` (from a `.deb` or `.rpm`: `/opt/stelekit/bin/stelekit browser-extension install`)
+2. In `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and choose the folder that step 1 prints
+
+More in [`browser-extension/README.md`](https://github.com/tstapler/stelekit/blob/main/browser-extension/README.md).

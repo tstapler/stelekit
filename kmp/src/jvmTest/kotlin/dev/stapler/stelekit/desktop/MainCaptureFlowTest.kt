@@ -14,6 +14,7 @@ import dev.stapler.stelekit.capture.CapturePopupState
 import dev.stapler.stelekit.capture.CaptureResult
 import dev.stapler.stelekit.capture.CaptureSocketClient
 import dev.stapler.stelekit.capture.CaptureSocketListener
+import dev.stapler.stelekit.capture.ExternalCaptureWriter
 import dev.stapler.stelekit.capture.JKeymasterHotkeyListener
 import dev.stapler.stelekit.capture.PendingCapturePoller
 import dev.stapler.stelekit.capture.PendingCaptureWriter
@@ -134,7 +135,7 @@ class MainCaptureFlowTest {
         poller.attachGraphManager(graphManager)
         poller.start()
 
-        val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener)
+        val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener, ExternalCaptureWriter(fileSystem))
 
         // main()'s real onCloseRequest calls exactly this before exitApplication() — proving
         // all three real shutdowns happen is the closest headless equivalent to asserting
@@ -168,7 +169,7 @@ class MainCaptureFlowTest {
             val socketPath = createShortTempDirectory("main-attach-socket").resolve("stelekit.sock").toString()
             val socketListener = CaptureSocketListener(fileSystem, socketPath = socketPath)
 
-            val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener)
+            val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener, ExternalCaptureWriter(fileSystem))
 
             // The one call under test: a single GraphManager reference fans out to all three.
             surfaces.attachGraphManager(graphManager)

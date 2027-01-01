@@ -32,17 +32,15 @@ import java.nio.file.attribute.PosixFilePermissions
 /**
  * Unix-domain-socket fast path for quick capture (JEP-380): while SteleKit is running, a CLI
  * capture (`stelekit --capture-text "..."`, via [CaptureSocketClient]) is written directly
- * through [CaptureWriter.writeCaptureDirect] instead of waiting for [PendingCapturePoller]'s
+ * through [ExternalCaptureWriter] instead of waiting for [PendingCapturePoller]'s
  * up-to-5s poll interval. No pending-capture file is ever written for a capture delivered this
  * way — the file path stays a fallback for when no listener is bound.
  */
 class CaptureSocketListener(
-    private val fileSystem: PlatformFileSystem,
+    fileSystem: PlatformFileSystem,
     private val socketPath: String = CaptureSocketPath.path(),
+    private val captures: ExternalCaptureWriter = ExternalCaptureWriter(fileSystem),
 ) {
-
-    @Volatile
-    private var graphManager: GraphManager? = null
 
     @Volatile
     private var serverChannel: ServerSocketChannel? = null
@@ -55,9 +53,7 @@ class CaptureSocketListener(
         },
     )
 
-    fun attachGraphManager(gm: GraphManager) {
-        graphManager = gm
-    }
+    fun attachGraphManager(gm: GraphManager) = captures.attachGraphManager(gm)
 
     /**
      * Binds the socket and launches the accept loop. Never throws: a bind failure leaves the
@@ -158,14 +154,7 @@ class CaptureSocketListener(
                 }
 
                 val pending = Json.decodeFromString<PendingCaptureFile>(payload)
-                val gm = graphManager
-                val response = if (gm == null) {
-                    ERR_RESPONSE
-                } else {
-                    val result = CaptureWriter.writeCaptureDirect(gm, fileSystem, pending.text, pending.captureId)
-                    if (result is CaptureResult.Saved) OK_RESPONSE else ERR_RESPONSE
-                }
-                writeResponse(conn, response)
+                writeResponse(conn, if (captures.write(pending).isSafe) OK_RESPONSE else ERR_RESPONSE)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
