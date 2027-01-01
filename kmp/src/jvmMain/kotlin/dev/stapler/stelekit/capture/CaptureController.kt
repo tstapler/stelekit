@@ -81,6 +81,8 @@ class CaptureController(private val fileSystem: PlatformFileSystem) {
         targetSettings = settings
     }
 
+    fun stripsLinkTracking(): Boolean = targetSettings?.stripsLinkTracking ?: true
+
     /** Registers [hotkeyListener] to call [show] when the bound combo fires. */
     fun start(hotkeyListener: GlobalHotkeyListener) {
         hotkeyListener.register { show() }

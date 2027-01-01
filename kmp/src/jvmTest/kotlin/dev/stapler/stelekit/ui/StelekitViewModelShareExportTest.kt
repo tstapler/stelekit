@@ -19,18 +19,22 @@ import dev.stapler.stelekit.model.BlockUuid
 import dev.stapler.stelekit.model.NotificationType
 import dev.stapler.stelekit.model.Page
 import dev.stapler.stelekit.model.PageUuid
+import dev.stapler.stelekit.platform.STRIP_LINK_TRACKING_KEY
 import dev.stapler.stelekit.platform.google.DriveUploader
 import dev.stapler.stelekit.repository.InMemoryBlockRepository
+import dev.stapler.stelekit.repository.InMemoryPageRepository
 import dev.stapler.stelekit.repository.InMemorySearchRepository
 import dev.stapler.stelekit.ui.fixtures.FakeBlockRepository
 import dev.stapler.stelekit.ui.fixtures.FakeFileSystem
 import dev.stapler.stelekit.ui.fixtures.FakePageRepository
 import dev.stapler.stelekit.ui.fixtures.InMemorySettings
+import dev.stapler.stelekit.ui.state.BlockStateManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.runBlocking
@@ -123,6 +127,8 @@ class StelekitViewModelShareExportTest {
         clipboard: ClipboardProvider = RecordingClipboard(),
         notificationManager: NotificationManager = NotificationManager(),
         exportServiceOverride: ExportService? = null,
+        settings: InMemorySettings = InMemorySettings(),
+        blockStateManager: BlockStateManager? = null,
     ): StelekitViewModel {
         val pageRepo = FakePageRepository()
         val blockRepo = FakeBlockRepository()
@@ -141,7 +147,8 @@ class StelekitViewModelShareExportTest {
                 searchRepository = InMemorySearchRepository(),
                 graphLoader = GraphLoader(fileSystem, pageRepo, blockRepo),
                 graphWriter = GraphWriter(fileSystem),
-                platformSettings = InMemorySettings(),
+                platformSettings = settings,
+                blockStateManager = blockStateManager,
                 scope = scope,
                 notificationManager = notificationManager,
                 exportService = exportService,
@@ -169,6 +176,32 @@ class StelekitViewModelShareExportTest {
             match = notificationManager.history.value.firstOrNull(predicate)
         }
         match
+    }
+
+    // ── exportPage: the shortcut without a dialog ──────────────────────────────
+
+    @Test
+    fun exportPage_followsTheLinkTrackingSetting_notTheDialogsSwitch() = runBlocking {
+        val shown = page()
+        for (setting in listOf(true, false)) {
+            val clipboard = RecordingClipboard()
+            val notifications = NotificationManager()
+            val pages = InMemoryPageRepository().also { it.savePage(shown) }
+            val repository = InMemoryBlockRepository().also { it.saveBlock(block("b1", "see <https://a.com/?id=7&utm_source=n>")) }
+            val blocks = BlockStateManager(repository, GraphLoader(FakeFileSystem(), pages, repository))
+            blocks.observePage(shown.uuid)
+            withTimeout(5_000) { blocks.blocks.first { it.containsKey(shown.uuid.value) } }
+            val settings = InMemorySettings().apply { putBoolean(STRIP_LINK_TRACKING_KEY, setting) }
+            val vm = makeViewModel(clipboard, notifications, settings = settings, blockStateManager = blocks)
+            vm.navigateTo(Screen.PageView(shown))
+            withTimeout(5_000) { vm.uiState.first { it.currentPage?.uuid == shown.uuid } }
+            vm.setStripTrackingParams(!setting)
+
+            vm.exportPage("markdown")
+
+            awaitNotification(notifications) { it.type == NotificationType.SUCCESS }
+            assertEquals(!setting, clipboard.writtenText!!.contains("utm_source"), "setting $setting: ${clipboard.writtenText}")
+        }
     }
 
     // ── exportScopeToClipboard: success path ────────────────────────────────────

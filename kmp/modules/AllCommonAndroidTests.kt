@@ -532,6 +532,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.ui.components.EditorToolbarCursorResolutionTest::class,
     dev.stapler.stelekit.ui.components.ExtractSuggestionsTest::class,
     dev.stapler.stelekit.ui.components.HeadingScaleTest::class,
+    dev.stapler.stelekit.ui.components.PastedLinksTest::class,
     dev.stapler.stelekit.ui.components.QueryResultCountTextTest::class,
     dev.stapler.stelekit.ui.components.SuggestionItemTest::class,
     dev.stapler.stelekit.ui.components.TableColumnLayoutTest::class,

@@ -27,6 +27,7 @@ import dev.stapler.stelekit.model.ImageSource
 import dev.stapler.stelekit.model.PageUuid
 import dev.stapler.stelekit.platform.sensor.PlatformImageFile
 import dev.stapler.stelekit.platform.sensor.SensorModule
+import dev.stapler.stelekit.platform.stripsLinkTracking
 import dev.stapler.stelekit.service.AttachmentResult
 import dev.stapler.stelekit.service.DroppedFileBytes
 import dev.stapler.stelekit.service.MediaAttachmentService
@@ -166,7 +167,10 @@ private fun buildEditorCapabilities(
         },
         onPasteHtml = deps.platformIntegrations.readClipboardHtml?.let { read ->
             { editingBlockUuid: BlockUuid? ->
-                pasteClipboardHtml(read, inputs.viewModelStack.blockStateManager, viewModel::sendSnackbar, editingBlockUuid)
+                pasteClipboardHtml(
+                    read, inputs.viewModelStack.blockStateManager, viewModel::sendSnackbar, editingBlockUuid,
+                    deps.platformSettings::stripsLinkTracking,
+                )
             }
         },
         onCaptureImage = buildOnCaptureImage(deps, viewModel, inputs, captureState),

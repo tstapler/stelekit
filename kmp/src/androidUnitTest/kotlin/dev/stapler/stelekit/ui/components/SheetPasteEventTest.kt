@@ -63,10 +63,18 @@ class SheetPasteEventTest {
         fixture?.close()
     }
 
-    private fun open(): SheetFixture =
+    private fun open(stripsLinkTracking: Boolean = true): SheetFixture =
         SheetFixture(rule, gridContent(rows = 4, cols = 4)).also {
             fixture = it
-            it.show(realCommands = true, wrap = { inner -> CompositionLocalProvider(LocalPasteEventSource provides source) { inner() } })
+            it.show(
+                realCommands = true,
+                wrap = { inner ->
+                    CompositionLocalProvider(
+                        LocalPasteEventSource provides source,
+                        LocalStripsLinkTracking provides { stripsLinkTracking },
+                    ) { inner() }
+                },
+            )
         }
 
     private fun deliver(text: String): Boolean {
@@ -89,6 +97,22 @@ class SheetPasteEventTest {
         assertTrue(deliver("1\t2\n3\t4"))
         assertEquals(listOf("1", "2", "3", "4"), listOf(f.s.rawText(CellAddress(2, 1)), f.s.rawText(CellAddress(2, 2)), f.s.rawText(CellAddress(3, 1)), f.s.rawText(CellAddress(3, 2))))
         assertEquals(before + 1, f.s.announcementSeq, "one paste, one announcement")
+    }
+
+    @Test
+    fun eventPaste_should_RemoveTrackingParams_From_LinksInCells() {
+        val f = open()
+        select(f, CellAddress(2, 1))
+        assertTrue(deliver("site\thttps://a.com/?id=7&utm_source=n"))
+        assertEquals("https://a.com/?id=7", f.s.rawText(CellAddress(2, 2)))
+    }
+
+    @Test
+    fun eventPaste_should_LeaveLinksUntouched_When_TheSettingIsOff() {
+        val f = open(stripsLinkTracking = false)
+        select(f, CellAddress(2, 1))
+        assertTrue(deliver("site\thttps://a.com/?id=7&utm_source=n"))
+        assertEquals("https://a.com/?id=7&utm_source=n", f.s.rawText(CellAddress(2, 2)))
     }
 
     @Test

@@ -10,7 +10,6 @@ import dev.stapler.stelekit.error.DomainError
 import dev.stapler.stelekit.error.DomainError.ExportError
 import dev.stapler.stelekit.export.ClipboardProvider
 import dev.stapler.stelekit.export.ExportService
-import dev.stapler.stelekit.export.ShareExportSettings
 import dev.stapler.stelekit.model.Block
 import dev.stapler.stelekit.model.NotificationType
 import dev.stapler.stelekit.model.Page
@@ -73,20 +72,15 @@ class ShareExportCoordinator(
     private val blockStateManager: BlockStateManager?,
     private val scope: CoroutineScope,
     private val uiState: MutableStateFlow<AppState>,
-    private val shareExportSettings: ShareExportSettings? = null,
+    /** The app-wide setting: the dialog starts from it, and the shortcuts without a dialog follow it. */
+    private val stripsLinkTracking: () -> Boolean,
 ) {
-
-    init {
-        shareExportSettings?.let { s ->
-            uiState.update { it.copy(shareStripTrackingParams = s.getStripTrackingParams()) }
-        }
-    }
 
     // ===== Share Dialog =====
 
-    /** Opens the share dialog. */
+    /** Opens the share dialog, with its link switch back at the app-wide setting. */
     fun showShareDialog() {
-        uiState.update { it.copy(shareDialogVisible = true) }
+        uiState.update { it.copy(shareDialogVisible = true, shareStripTrackingParams = stripsLinkTracking()) }
     }
 
     /** Closes the share dialog. */
@@ -104,9 +98,8 @@ class ShareExportCoordinator(
         uiState.update { it.copy(shareScope = scope) }
     }
 
-    /** Persists and applies the opt-in "strip tracking parameters" share option. */
+    /** Sets the dialog's link switch for this share only; the app-wide setting stays as it is. */
     fun setStripTrackingParams(enabled: Boolean) {
-        shareExportSettings?.setStripTrackingParams(enabled)
         uiState.update { it.copy(shareStripTrackingParams = enabled) }
     }
 
@@ -124,10 +117,24 @@ class ShareExportCoordinator(
         formatId: String,
         journalFrom: LocalDate? = null,
         journalTo: LocalDate? = null,
+    ): Either<DomainError, String> = resolveExportContent(
+        shareScope, page, allBlocks, selectedUuids, formatId, journalFrom, journalTo,
+        strip = uiState.value.shareStripTrackingParams,
+    )
+
+    /** [strip] is read when the person presses the button: the dialog can close, or open again, while the export runs. */
+    private suspend fun resolveExportContent(
+        shareScope: ShareScope,
+        page: Page,
+        allBlocks: List<Block>,
+        selectedUuids: Set<String>,
+        formatId: String,
+        journalFrom: LocalDate?,
+        journalTo: LocalDate?,
+        strip: Boolean,
     ): Either<DomainError, String> {
         val svc = exportService
             ?: return ExportError.SerializationFailed("Export service unavailable").left()
-        val strip = uiState.value.shareStripTrackingParams
         return when (shareScope) {
             ShareScope.CurrentPage -> svc.exportToString(page, allBlocks, formatId, strip)
             ShareScope.SelectedBlocks -> svc.exportToString(
@@ -177,7 +184,7 @@ class ShareExportCoordinator(
                     else -> {
                         val result = resolveExportContent(
                             shareScope, page, allBlocks, selectedUuids, formatId,
-                            journalFrom, journalTo,
+                            journalFrom, journalTo, strip,
                         )
                         result.fold(
                             ifLeft = { err ->
@@ -192,7 +199,7 @@ class ShareExportCoordinator(
                                 if (formatId == "html") {
                                     val plainResult = resolveExportContent(
                                         shareScope, page, allBlocks, selectedUuids,
-                                        "plain-text", journalFrom, journalTo,
+                                        "plain-text", journalFrom, journalTo, strip,
                                     )
                                     svc.clipboard.writeHtml(content, plainResult.getOrNull() ?: content)
                                 } else {
@@ -268,11 +275,12 @@ class ShareExportCoordinator(
         journalFrom: LocalDate? = null,
         journalTo: LocalDate? = null,
     ) {
+        val strip = uiState.value.shareStripTrackingParams
         uiState.update { it.copy(isExportingToDrive = true) }
         scope.launch(Dispatchers.Default) {
             try {
                 val htmlResult = resolveExportContent(
-                    shareScope, page, allBlocks, selectedUuids, "html", journalFrom, journalTo,
+                    shareScope, page, allBlocks, selectedUuids, "html", journalFrom, journalTo, strip,
                 )
                 htmlResult.fold(
                     ifLeft = { err ->
@@ -340,7 +348,7 @@ class ShareExportCoordinator(
         }
         if (uiState.value.isExporting) return
         uiState.update { it.copy(isExporting = true) }
-        val strip = uiState.value.shareStripTrackingParams
+        val strip = stripsLinkTracking()
         scope.launch(Dispatchers.Default) {
             try {
                 val result = exportService.exportToClipboard(page, sortedBlocks, formatId, strip)
@@ -377,7 +385,7 @@ class ShareExportCoordinator(
         }
         if (uiState.value.isExporting) return
         uiState.update { it.copy(isExporting = true) }
-        val strip = uiState.value.shareStripTrackingParams
+        val strip = stripsLinkTracking()
         scope.launch(Dispatchers.Default) {
             try {
                 val subtreeBlocks = exportService.subtreeBlocks(allBlocks, selectedUuids)

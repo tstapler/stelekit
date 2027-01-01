@@ -9,6 +9,8 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -29,6 +31,8 @@ import dev.stapler.stelekit.repository.InMemoryBlockRepository
 import dev.stapler.stelekit.repository.InMemoryPageRepository
 import dev.stapler.stelekit.repository.InMemorySearchRepository
 import dev.stapler.stelekit.repository.JournalService
+import dev.stapler.stelekit.ui.components.SHARE_STRIP_LINK_TRACKING_HELPER
+import dev.stapler.stelekit.ui.components.STRIP_LINK_TRACKING_LABEL
 import dev.stapler.stelekit.ui.components.ShareContent
 import dev.stapler.stelekit.ui.components.ShareDialog
 import kotlinx.coroutines.CoroutineScope
@@ -206,6 +210,25 @@ class ShareContentTest {
 
         composeTestRule.onNodeWithText("Plain Text").performClick()
         assertEquals("plain-text", vm.uiState.value.shareFormat)
+    }
+
+    @Test
+    fun linkTrackingSwitch_should_StartFromTheSetting_AndChangeThisShareOnly() {
+        val vm = makeViewModel()
+        vm.showShareDialog()
+        showContent(viewModel = vm)
+        val switch = composeTestRule.onNodeWithText(STRIP_LINK_TRACKING_LABEL)
+        switch.assertIsDisplayed()
+        switch.assertIsOn()
+        composeTestRule.onNodeWithText(SHARE_STRIP_LINK_TRACKING_HELPER).assertIsDisplayed()
+
+        switch.performClick()
+
+        switch.assertIsOff()
+        assertEquals(false, vm.uiState.value.shareStripTrackingParams)
+        vm.hideShareDialog()
+        vm.showShareDialog()
+        switch.assertIsOn()
     }
 
     @Test

@@ -20,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import dev.stapler.stelekit.platform.ANNOTATOR_AUTO_RETURN_TO_SELECT_KEY
 import dev.stapler.stelekit.platform.ANNOTATOR_STICKY_TOOLS_KEY
+import dev.stapler.stelekit.platform.STRIP_LINK_TRACKING_KEY
 import dev.stapler.stelekit.platform.Settings
 import dev.stapler.stelekit.ui.components.MULTI_BLOCK_DRAG_SELECT_KEY
 import dev.stapler.stelekit.ui.components.setMultiBlockDragSelect
@@ -27,11 +28,14 @@ import dev.stapler.stelekit.ui.isMobile
 import dev.stapler.stelekit.ui.density.DensityController
 import dev.stapler.stelekit.platform.annotatorAutoReturnToSelect
 import dev.stapler.stelekit.platform.annotatorStickyTools
+import dev.stapler.stelekit.platform.stripsLinkTracking
+import dev.stapler.stelekit.ui.components.STRIP_LINK_TRACKING_LABEL
 import dev.stapler.stelekit.ui.components.TableDensity
 import dev.stapler.stelekit.ui.components.TableOverflow
 import dev.stapler.stelekit.ui.components.TablePreferences
 
 const val DRAG_SELECT_LABEL = "Drag to select text across blocks (mouse)"
+const val STRIP_LINK_TRACKING_HELPER = "When you paste, share or export them. The Share dialog can change it for one share."
 const val ANNOTATOR_AUTO_RETURN_LABEL = "Return to Select after each measurement"
 const val ANNOTATOR_STICKY_TOOLS_LABEL = "Keep tools active"
 const val TABLE_WRAP_LABEL = "Wrap text in table cells"
@@ -64,6 +68,7 @@ fun EditorSettings(
                 annotatorSettings.setMultiBlockDragSelect(it)
             }
         }
+        SettingsSection("Links") { StripLinkTrackingRow(annotatorSettings) }
         SettingsSection("Image annotator") {
             AnnotatorAutoReturnRow(annotatorSettings)
         }
@@ -118,6 +123,22 @@ private fun TableFirstRunNote() {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+}
+
+@Composable
+private fun StripLinkTrackingRow(settings: Settings) {
+    var checked by remember(settings) { mutableStateOf(settings.stripsLinkTracking()) }
+    Column {
+        SettingsSwitchRow(STRIP_LINK_TRACKING_LABEL, checked) {
+            checked = it
+            settings.putBoolean(STRIP_LINK_TRACKING_KEY, it)
+        }
+        Text(
+            STRIP_LINK_TRACKING_HELPER,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
 }
 
 @Composable

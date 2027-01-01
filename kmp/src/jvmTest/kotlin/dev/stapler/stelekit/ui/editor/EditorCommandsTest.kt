@@ -205,4 +205,19 @@ class EditorCommandsTest {
         rig.assertField("alpha1")
         rig.assertSaved("alpha1")
     }
+
+    /** Some keyboards add a space right behind a pasted link, before the field is drawn with the cleaned one. */
+    @Test
+    fun `pasted link and a space within one frame`() {
+        open("see | now")
+        rule.mainClock.autoAdvance = false
+        rule.runOnUiThread {
+            val setText = rig.field.fetchSemanticsNode().config[SemanticsActions.SetText].action!!
+            setText(AnnotatedString("see https://a.com/x?id=7&utm_source=n now"))
+            setText(AnnotatedString("see https://a.com/x?id=7&utm_source=n  now"))
+        }
+        rule.mainClock.autoAdvance = true
+        rig.assertField("see https://a.com/x?id=7  now")
+        rig.assertSaved("see https://a.com/x?id=7  now")
+    }
 }

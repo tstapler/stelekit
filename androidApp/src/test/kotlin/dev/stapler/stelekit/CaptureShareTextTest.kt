@@ -9,8 +9,8 @@ import org.junit.Test
 class CaptureShareTextTest {
 
     // Shorthand
-    private fun build(clip: String?, extra: String?, subject: String?) =
-        CaptureActivity.buildShareText(clip, extra, subject)
+    private fun build(clip: String?, extra: String?, subject: String?, stripsLinkTracking: Boolean = true) =
+        CaptureActivity.buildShareText(clip, extra, subject) { stripsLinkTracking }
 
     private fun normalize(text: String) = CaptureActivity.normalizeShareWhitespace(text)
 
@@ -39,6 +39,24 @@ class CaptureShareTextTest {
     fun `subject and url are combined with newline (browser URL share pattern)`() {
         assertEquals("Example Page\nhttps://example.com",
             build("https://example.com", null, "Example Page"))
+    }
+
+    @Test
+    fun `tracking parameters are removed from a shared link`() {
+        assertEquals("https://youtu.be/dQw4?t=42", build(null, "https://youtu.be/dQw4?si=AbC&t=42", null))
+        assertEquals("Example Page\nRead https://example.com/a?id=7 today",
+            build("Read https://example.com/a?id=7&utm_source=app today", null, "Example Page"))
+    }
+
+    @Test
+    fun `a shared link comes in untouched when the setting is off`() {
+        val tracked = "https://youtu.be/dQw4?si=AbC&t=42"
+        assertEquals(tracked, build(null, tracked, null, stripsLinkTracking = false))
+    }
+
+    @Test
+    fun `subject that differs from the link only by tracking is not repeated`() {
+        assertEquals("https://example.com/a", build("https://example.com/a?utm_source=app", null, "https://example.com/a"))
     }
 
     @Test

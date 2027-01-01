@@ -1,18 +1,20 @@
 package dev.stapler.stelekit.ui
 
 import arrow.core.getOrElse
+import dev.stapler.stelekit.export.BulletListExporter
 import dev.stapler.stelekit.export.ClipboardProvider
 import dev.stapler.stelekit.export.ExportService
 import dev.stapler.stelekit.export.HtmlExporter
 import dev.stapler.stelekit.export.JsonExporter
 import dev.stapler.stelekit.export.MarkdownExporter
 import dev.stapler.stelekit.export.PlainTextExporter
-import dev.stapler.stelekit.export.ShareExportSettings
 import dev.stapler.stelekit.model.Block
 import dev.stapler.stelekit.model.BlockUuid
 import dev.stapler.stelekit.model.Page
 import dev.stapler.stelekit.model.PageUuid
+import dev.stapler.stelekit.platform.STRIP_LINK_TRACKING_KEY
 import dev.stapler.stelekit.platform.Settings
+import dev.stapler.stelekit.platform.stripsLinkTracking
 import dev.stapler.stelekit.repository.InMemoryBlockRepository
 import dev.stapler.stelekit.repository.InMemoryPageRepository
 import kotlinx.coroutines.CoroutineScope
@@ -77,7 +79,7 @@ class ShareExportCoordinatorTest {
 
     private fun coordinator(settings: MapSettings = MapSettings()) = ShareExportCoordinator(
         exportService = ExportService(
-            listOf(MarkdownExporter(), PlainTextExporter(), HtmlExporter(), JsonExporter()),
+            listOf(MarkdownExporter(), PlainTextExporter(), HtmlExporter(), JsonExporter(), BulletListExporter()),
             clipboard,
             blockRepo,
         ),
@@ -87,20 +89,50 @@ class ShareExportCoordinatorTest {
         blockStateManager = null,
         scope = coordinatorScope,
         uiState = uiState,
-        shareExportSettings = ShareExportSettings(settings),
+        stripsLinkTracking = { settings.stripsLinkTracking() },
     )
 
     @Test
-    fun setStripTrackingParams_updatesState_andIsRestoredByNextCoordinator() {
-        val settings = MapSettings()
-        val first = coordinator(settings)
-        assertFalse(uiState.value.shareStripTrackingParams)
-        first.setStripTrackingParams(true)
-        assertTrue(uiState.value.shareStripTrackingParams)
+    fun dialogSwitch_startsFromTheSetting_andAChangeLastsForOneShare() {
+        for (setting in listOf(true, false)) {
+            val settings = MapSettings().apply { putBoolean(STRIP_LINK_TRACKING_KEY, setting) }
+            val c = coordinator(settings)
 
-        uiState.value = AppState()
-        coordinator(settings)
-        assertTrue(uiState.value.shareStripTrackingParams, "init must restore the persisted value")
+            c.showShareDialog()
+            assertEquals(setting, uiState.value.shareStripTrackingParams, "opens at the setting")
+
+            c.setStripTrackingParams(!setting)
+            assertEquals(!setting, uiState.value.shareStripTrackingParams)
+            assertEquals(setting, settings.stripsLinkTracking(), "the setting itself is untouched")
+
+            c.hideShareDialog()
+            c.showShareDialog()
+            assertEquals(setting, uiState.value.shareStripTrackingParams, "the next share starts from the setting again")
+        }
+    }
+
+    @Test
+    fun switch_coversEveryFormat() = runTest {
+        val c = coordinator()
+        for (format in listOf("markdown", "plain-text", "html", "json", "bullet-list")) {
+            for (strip in listOf(true, false)) {
+                c.setStripTrackingParams(strip)
+                val out = c.resolveExportContent(ShareScope.CurrentPage, page, blocks, emptySet(), format)
+                    .getOrElse { error(it.message) }
+                assertEquals(!strip, out.contains("utm_source"), "$format, switch $strip: $out")
+            }
+        }
+    }
+
+    @Test
+    fun runningExport_keepsTheChoiceItStartedWith() = runTest {
+        val c = coordinator()
+        c.setStripTrackingParams(true)
+        c.exportScopeToClipboard(ShareScope.PageAndLinks, page, blocks, emptySet(), "html")
+        c.setStripTrackingParams(false)
+        withContext(Dispatchers.Default) { withTimeout(10_000) { while (clipboard.text == null) delay(10) } }
+        assertFalse(clipboard.html!!.contains("utm_source"), clipboard.html)
+        assertFalse(clipboard.text!!.contains("utm_source"), clipboard.text)
     }
 
     @Test

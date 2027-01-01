@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import dev.stapler.stelekit.coroutines.PlatformDispatcher
+import dev.stapler.stelekit.export.TrackingParamStripper
 import dev.stapler.stelekit.logging.Logger
 import dev.stapler.stelekit.table.CellAddress
 import dev.stapler.stelekit.table.CellRange
@@ -326,14 +327,20 @@ internal class SheetClipboard(
         val slotted = slot.rawFor(text)
         when {
             slotted != null -> TabularParse.Grid(slotted)
-            offThread -> withContext(parseContext) { TabularText.parse(text) }
-            else -> TabularText.parse(text)
+            offThread -> withContext(parseContext) { parseWithCleanLinks(text) }
+            else -> parseWithCleanLinks(text)
         }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Throwable) {
         log.warn("clipboard parse failed: ${e.message}")
         null
+    }
+
+    /** Cells from outside; a paste of the sheet's own copy comes from [slot] and stays as it was. */
+    private fun parseWithCleanLinks(text: String): TabularParse = when (val parsed = TabularText.parse(text)) {
+        is TabularParse.Grid -> TabularParse.Grid(parsed.rows.map { row -> row.map { TrackingParamStripper.stripInContent(it, state.stripsLinkTracking) } })
+        TabularParse.TooLarge -> parsed
     }
 
     private fun apply(text: String, parsed: TabularParse?) {

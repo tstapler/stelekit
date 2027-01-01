@@ -46,6 +46,7 @@ import dev.stapler.stelekit.table.formula.TableCalc
 import dev.stapler.stelekit.table.formula.TableEngine
 import dev.stapler.stelekit.ui.components.TableMessages
 import dev.stapler.stelekit.ui.components.TableParseFailure
+import dev.stapler.stelekit.ui.components.withCleanPastedLinks
 import kotlin.time.TimeSource
 
 /** A table parsed for the grid: [doc] is null with a [failure] when it cannot be edited as a grid; [calc] is null above the formula cap. */
@@ -111,6 +112,7 @@ internal class SheetState(
     private val host: SheetHostPort,
     var sink: SheetCommandSink = NoOpSheetCommandSink,
     private val editor: TableEditor = TableEngine.editor(),
+    val stripsLinkTracking: () -> Boolean = { true },
 ) : SheetBodyHooks {
     var doc: TableDoc? by mutableStateOf(parsed.doc)
         private set
@@ -299,8 +301,9 @@ internal class SheetState(
         barFocusToken++
     }
 
-    fun onFieldChange(value: TextFieldValue) {
+    fun onFieldChange(newValue: TextFieldValue) {
         val d = draft ?: return
+        val value = withCleanPastedLinks(fieldValue, newValue, stripsLinkTracking)
         draft = d.edit(
             newText = value.text,
             newSelection = TextSelection(value.selection.start, value.selection.end),
@@ -835,10 +838,17 @@ internal class SheetState(
             if (s.isSingleCell) s.anchor.toString() else "${s.range.topLeft}:${s.range.bottomRight}"
 
         /** Saves [SheetSnapshot]'s plain data; [parsed] is the table the restored state sits on. */
-        fun saver(parsed: ParsedSheet, host: SheetHostPort, sink: SheetCommandSink = NoOpSheetCommandSink): Saver<SheetState, Any> =
+        fun saver(
+            parsed: ParsedSheet,
+            host: SheetHostPort,
+            sink: SheetCommandSink = NoOpSheetCommandSink,
+            stripsLinkTracking: () -> Boolean = { true },
+        ): Saver<SheetState, Any> =
             Saver(
                 save = { state -> state.snapshot().toSaved() },
-                restore = { saved -> SheetState(parsed, host, sink).also { it.restore(SheetSnapshot.fromSaved(saved)) } },
+                restore = { saved ->
+                    SheetState(parsed, host, sink, stripsLinkTracking = stripsLinkTracking).also { it.restore(SheetSnapshot.fromSaved(saved)) }
+                },
             )
     }
 }

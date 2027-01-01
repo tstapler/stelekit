@@ -10,6 +10,7 @@ import dev.stapler.stelekit.ui.components.CrossBlockSelectionTest
 import dev.stapler.stelekit.ui.components.EditorToolbarCursorResolutionTest
 import dev.stapler.stelekit.ui.components.ExtractSuggestionsTest
 import dev.stapler.stelekit.ui.components.HeadingScaleTest
+import dev.stapler.stelekit.ui.components.PastedLinksTest
 import dev.stapler.stelekit.ui.components.QueryResultCountTextTest
 import dev.stapler.stelekit.ui.components.SuggestionItemTest
 import dev.stapler.stelekit.ui.components.TableMessagesTest
@@ -61,6 +62,7 @@ import org.junit.runners.Suite
     EditorToolbarCursorResolutionTest::class,
     ExtractSuggestionsTest::class,
     HeadingScaleTest::class,
+    PastedLinksTest::class,
     QueryResultCountTextTest::class,
     SuggestionItemTest::class,
     TableMessagesTest::class,

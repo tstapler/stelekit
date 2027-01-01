@@ -94,9 +94,11 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import dev.stapler.stelekit.app.R
 import dev.stapler.stelekit.capture.OffGraphCapture
+import dev.stapler.stelekit.export.TrackingParamStripper
 import dev.stapler.stelekit.model.GraphId
 import dev.stapler.stelekit.tile.CaptureTileService
 import dev.stapler.stelekit.ui.NoGraphPlaceholderContent
+import dev.stapler.stelekit.ui.components.rememberPasteCleaningField
 import dev.stapler.stelekit.ui.theme.StelekitTheme
 import dev.stapler.stelekit.ui.theme.StelekitThemeMode
 import kotlinx.coroutines.delay
@@ -203,7 +205,7 @@ class CaptureActivity : ComponentActivity() {
         val clipText  = intent.clipData?.getItemAt(0)?.coerceToText(this)?.toString()
         val extraText = intent.getStringExtra(Intent.EXTRA_TEXT)
         val subject   = intent.getStringExtra(Intent.EXTRA_SUBJECT)
-        val text = buildShareText(clipText, extraText, subject)
+        val text = buildShareText(clipText, extraText, subject, viewModel::stripsLinkTracking)
 
         // Bug 2 mitigation: copy EXTRA_STREAM synchronously before any coroutine launch. Only content://
         // streams are read (exported activity: a file:// URI or a path in text must never be opened).
@@ -270,22 +272,28 @@ class CaptureActivity : ComponentActivity() {
             clipText: String?,
             extraText: String?,
             subject: String?,
+            stripsLinkTracking: () -> Boolean,
         ): String {
             // takeIf { isNotBlank() } prevents an empty/blank source from blocking fallbacks
-            val body = normalizeShareWhitespace(
+            val body = cleanShareText(
                 clipText?.takeIf { it.isNotBlank() }
                     ?: extraText?.takeIf { it.isNotBlank() }
-                    ?: ""
+                    ?: "",
+                stripsLinkTracking,
             )
             // Normalized before the equality check below, so whitespace-only differences
             // between subject and body (e.g. double-space vs single-space) don't defeat dedup.
-            val title = subject?.takeIf { it.isNotBlank() }?.let { normalizeShareWhitespace(it) }
+            val title = subject?.takeIf { it.isNotBlank() }?.let { cleanShareText(it, stripsLinkTracking) }
             return when {
                 title != null && body.isNotBlank() && title != body -> "$title\n$body"
                 body.isNotBlank() -> body
                 else -> title ?: ""
             }
         }
+
+        /** Shared text as it goes into the note: tidy whitespace, and links without tracking parameters if that is on. */
+        private fun cleanShareText(text: String, stripsLinkTracking: () -> Boolean): String =
+            TrackingParamStripper.stripInContent(normalizeShareWhitespace(text), stripsLinkTracking)
 
         /**
          * Normalizes whitespace artifacts common in browser/HTML-aware share payloads.
@@ -615,9 +623,10 @@ private fun CaptureSheet(
             )
             Spacer(Modifier.height(8.dp))
 
+            val field = rememberPasteCleaningField(captureText, viewModel::stripsLinkTracking, viewModel::updateText)
             OutlinedTextField(
-                value = captureText,
-                onValueChange = viewModel::updateText,
+                value = field.value,
+                onValueChange = field.onValueChange,
                 enabled = !isDone,
                 modifier = Modifier
                     .fillMaxWidth()
