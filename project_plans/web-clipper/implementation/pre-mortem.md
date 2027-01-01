@@ -70,3 +70,23 @@ Counts: P1: 2, P2: 4, P3: 1.
 - The built version was tried by hand from packages (ADR-001). This plan then rewrites the host, the modes in `main()`, the JVM's output options and the list of bundled files, so that evidence is out of date.
 - In the smoke test: run `install` with a made-up browser folder, start the registered path with the extension's origin, send a framed message, and check that the output is exactly one frame with `queued` and that one file is in the queue. Run the wrapper text from the formula the same way.
 - After the release, one save from the owner's everyday Chrome is still the only test of a branded Chrome.
+
+## Round 2
+**Date**: 2027-01-01. Checked against the repaired plan at `0d62a5c`. N-numbers are in `adversarial-review.md`.
+
+| # | Now | Where, or why |
+|---|---|---|
+| 1. One bullet blocks the day | **Covered** for the block, **open** for the damage | Story 1.1, "Ordinary pages are never refused"; ADR-002 drops the page-comparing writer. Still open: each read and render multiplies an old quote bullet (ran again), and the plan doesn't say so. N3: do the quote fix first, or write the limit down |
+| 2. Queued for ever | **Partly covered** | Story 1.3, last criterion, and Task 1.3b: the file stays and the app shows a notice. Open: waits that don't end (read-only folder, conflict markers) show nothing, and the file can't be copied or discarded (N4). The share queue for other graphs uses the old writer (N2) |
+| 3. Update day, second copy | **Open** for the old running app, **mostly covered** for the self-test | The Migration Plan counts the old app's `OK` as saved and gives no reason for accepting its writer (N10). The self-test shares the real queue, but reading first and the folder lock (Stories 1.1, 1.2) protect the journal |
+| 4. Wrong command, old AppImage | **Covered**, except an old AppImage that still exists | Story 3.3: the command for this computer, repair when the program is gone, sandboxed browsers named. An old file that is still there keeps being started; small, since old and new hosts use the same file format. `status` should show the program's path |
+| 5. No sign, then twice | **Covered** by the pin step, badge and "didn't answer" notice; the repeat check is not taken over | Stories 3.1 and 3.3, `design/ux.md` D6. Accepting a second bullet is reasonable, since it can be seen and deleted, but the plan doesn't write that down. The printed `install` text lacks the pin step |
+| 6. The wrong day | Day of the save **accepted**, time zone **open** | Accepted with a reason: a late save belongs to its day, as in other graphs. Travel between save and add still moves it, and a repeat can look on the wrong page (N7) |
+| 7. Packages | **Covered** | Story 4.1: the packaged program is started as Chrome does, and the reply is compared byte for byte |
+
+New ways to fail that the repair brought in, both P1:
+
+| # | Failure | First symptom | Prevention |
+|---|---------|---------------|------------|
+| 8 | The journal is read from disk while the person is typing or a conflict dialog is open, or a file with conflict markers is overwritten after the start | A sentence just typed disappears when a page is saved from Chrome | N1: fixed order, read through one function that reports a refusal, tests for each case |
+| 9 | A save for an encrypted graph that isn't open waits as plain text and is written into the vault as plain text | A readable `.md` in the vault's folder, or a journal that no longer opens | N2: refuse encrypted targets first, in the writer and in the drain |
