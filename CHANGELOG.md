@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.129.0](https://github.com/tstapler/stelekit/compare/v0.128.1...v0.129.0) (2027-01-01)
+
+
+### Features
+
+* strip tracking parameters from pasted and shared links ([#855](https://github.com/tstapler/stelekit/issues/855)) ([6ccdb1d](https://github.com/tstapler/stelekit/commit/6ccdb1d547b956e72329abfae473d2093ec7a14d))
+
+
+### Bug Fixes
+
+* **sync:** recover by itself after Android kills a sync, and keep retrying ([#872](https://github.com/tstapler/stelekit/issues/872)) ([f2cdc45](https://github.com/tstapler/stelekit/commit/f2cdc45cc0eecd7ca8e31fd858e02611dfefc533))
+
 ## [0.128.1](https://github.com/tstapler/stelekit/compare/v0.128.0...v0.128.1) (2026-12-31)
 
 
