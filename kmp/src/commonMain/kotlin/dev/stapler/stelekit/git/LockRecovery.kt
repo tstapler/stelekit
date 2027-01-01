@@ -22,6 +22,18 @@ object LockAllowList {
     }
 }
 
+// A record from another boot proves its writer is gone; tick counts are only comparable within one boot.
+private fun bootIdsDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
+    record.bootId != null && self.bootId != null && record.bootId != self.bootId
+
+private fun machinesDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
+    record.machineId != null && self.machineId != null && record.machineId != self.machineId
+
+// Without two readable pid namespaces "this pid is gone" only holds on the machine that wrote it; a shared hostname
+// proves nothing.
+private fun sameProvenMachine(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
+    (record.pidNs != null && self.pidNs != null) || (record.machineId != null && record.machineId == self.machineId)
+
 object LockRecovery {
     /**
      * Pure over the **existing** record (ours does not exist yet): reads, never writes or deletes.
@@ -52,18 +64,6 @@ object LockRecovery {
     /** The ones of [locks] a verdict allows deleting: none unless it [LockVerdict.deletes], and never a non-allow-listed path. */
     fun deletableLocks(verdict: LockVerdict, locks: List<LockFileEntry>): List<LockFileEntry> =
         if (verdict.deletes) locks.filter { LockAllowList.isAllowListed(it.path) } else emptyList()
-
-    // A record from another boot proves its writer is gone; tick counts are only comparable within one boot.
-    private fun bootIdsDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
-        record.bootId != null && self.bootId != null && record.bootId != self.bootId
-
-    private fun machinesDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
-        record.machineId != null && self.machineId != null && record.machineId != self.machineId
-
-    // Without two readable pid namespaces "this pid is gone" only holds on the machine that wrote it; a shared hostname
-    // proves nothing.
-    private fun sameProvenMachine(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
-        (record.pidNs != null && self.pidNs != null) || (record.machineId != null && record.machineId == self.machineId)
 
     private fun probe(record: LockOwnerRecord, liveness: ProcessLiveness, self: LockOwnerRecord): LockVerdict =
         when (liveness.probe(record.pid, record.processStartTicks, record.pidNs, record.host)) {
