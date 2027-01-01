@@ -1,6 +1,6 @@
 # Owner verification checklist: Epic 1 (sync single-flight and safe lock recovery)
 
-Task 1.8c. Every item below is a **remaining wall-clock blocker** on Tyler's phone; none was run by an agent and none can be closed by CI. E1 may merge CI-green without them. Until item 2 and 3 are ticked, every unreadable liveness probe stays `OwnerUnknown` (fail closed), so the unverified Android `/proc` behaviour can only produce the amber "Sync paused" state, never a delete on a guess.
+Task 1.8c. Every item below is a **remaining wall-clock blocker** on Tyler's phone; none was run by an agent and none can be closed by CI. E1 may merge CI-green without them. Until item 2 and 3 are ticked, every unreadable liveness probe stays `OwnerUnknown` (fail closed), so the unverified Android `/proc` behaviour can only produce the amber "Sync paused" state, never a delete on a guess. (Since ADR-008, an app-private repository that has been idle for two minutes is also cleared, logged as `ClearedAbandoned`.)
 
 Where to read evidence: in-app **Logs** screen (filter on `SyncSingleFlight`, `AndroidGitRepository`, `GitSyncService`). On the next launch after a crash or force-stop the previous session's tail is replayed there too (`PreviousSessionLog`); the files behind it are `filesDir/logs/current.log` and `previous.log`. Do not use `adb logcat`.
 
@@ -9,7 +9,7 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 - `sync origin=<Origin> decision=started key=<hash>` (a run took the gate and the claim passed)
 - `sync origin=<Origin> decision=coalesced key=<hash> heldBy=<Origin|null> followUpQueued=<true|false>` (a press was folded into a running sync)
 - `sync origin=<Origin> decision=skipped reason=<StaleLockFile|config-unreadable>` (claim refused or config unreadable)
-- `lock verdict=<NoLock|ClearedOwn|ClearedDeadOwner|OwnerAlive|OwnerUnknown(reason=...)|NoRecord>` (one line per claim)
+- `lock verdict=<NoLock|ClearedOwn|ClearedDeadOwner|ClearedAbandoned|OwnerAlive|OwnerUnknown(reason=...)|NoRecord>` (one line per claim)
 
 ## 1. Triple-press during a slow sync (story 1.4)
 
@@ -21,7 +21,7 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 
 - [ ] Start a sync on a large change set, then Android Settings > Apps > SteleKit > **Force stop** while the status row says Syncing.
 - Relaunch and press **Sync now**.
-- Expect one of: `lock verdict=ClearedDeadOwner` followed by `decision=started` and a normal sync (best case, an automatic clear), or amber "Sync paused - retrying automatically" with `lock verdict=OwnerUnknown(reason=...)` and then, after the two automatic retries (about 30 s and 2 min), the red "Couldn't sync. Your notes are saved on this device." with **Sync now**. Never an unexplained red state and never a deleted lock on an `OwnerUnknown` line.
+- Expect one of: `lock verdict=ClearedDeadOwner` followed by `decision=started` and a normal sync (best case, an automatic clear), or amber "Sync paused - retrying automatically" with `lock verdict=OwnerUnknown(reason=...)` that keeps retrying by itself (about 30 s, 2 min, then every 5 min). Never an unexplained red state and never a deleted lock on an `OwnerUnknown` line.
 - Record which branch happened and the `reason=` value (`LivenessUnknown` means item 3 failed; `ForeignLockSuspected` means the lock was newer than the record).
 - Confirm no data loss: the notes edited before the force-stop are present after the next successful sync.
 
@@ -30,6 +30,7 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 - [ ] After item 2, the claim logs `lock verdict=ClearedDeadOwner` only if `/proc/<pid>/stat` for the dead pid returned ENOENT (Absent) and the start-tick comparison ran. Record the Android version and outcome:
   - `ClearedDeadOwner`: ENOENT is readable as Dead on this device (closes the question; `ProcfsProbe.probe` Absent path confirmed).
   - `OwnerUnknown(reason=LivenessUnknown)` on every force-stop: the probe returned Unreadable (EACCES or parse failure), which is the fail-closed outcome; file a follow-up to add a different liveness source.
+- **Update 2026-12-31 (ADR-008):** the field report showed the fail-closed outcome. Stock Android kernels have no pid namespaces, so the probe now relies on the install id instead. With that fix, `LivenessUnknown` after a force-stop is a bug; expect `ClearedDeadOwner` on the first **Sync now** after relaunch, with no amber step.
 - Also record whether `pidNs` matched: a `OwnerUnknown(reason=DifferentHost)` or an absent pid in a different pid namespace is expected to stay Unknown.
 
 ## 4. `/proc/sys/kernel/random/boot_id` readable on this Android version (plan "Unresolved questions")
@@ -51,9 +52,10 @@ Log lines this epic writes (tag `SyncSingleFlight`):
 ## 7. Wired Retry now and paused states on the device (stories 1.7a-1.7c)
 
 - [ ] Reach the amber state (item 2 when the verdict is `OwnerUnknown`, or leave a stray `index.lock` with no owner record to get `NoRecord`).
-- Expect: row text "Sync paused - retrying automatically", sheet body without the words "another git operation" or "running", Details "try 1 of 2" with a countdown, a 48 dp "Retry now" button, and a single polite TalkBack announcement "Sync paused. Retrying automatically." per entry.
-- Press **Retry now** five times quickly: at most one extra attempt runs at a time, the "try n of 2" number does not move, the state does not reach Failed from presses alone.
-- After both automatic tries fail: Failed row reads "Couldn't sync. Your notes are saved on this device." with **Sync now** and **Details**; **Sync now** restarts a fresh two-try cycle if the owner is still unknown.
+- Expect: row text "Sync paused - retrying automatically", sheet body without the words "another git operation" or "running", Details "try 1" with a countdown, a 48 dp "Retry now" button, and a single polite TalkBack announcement "Sync paused. Retrying automatically." per entry.
+- Press **Retry now** five times quickly: at most one extra attempt runs at a time, the "try n" number does not move.
+- Leave it alone: after the second try it stays amber and tries again about every 5 min; the red row never appears from waiting. Remove the cause and expect a normal sync at the next try with no press.
+- Put the app in the background for longer than the wait shown, then come back: the overdue retry runs at once.
 - Verify the amber row contrast in light and dark themes by eye (the 4.5:1 check is also asserted by Robolectric).
 
 ## 8. Lock removal entry is not wired yet (known gap, no action for the owner)

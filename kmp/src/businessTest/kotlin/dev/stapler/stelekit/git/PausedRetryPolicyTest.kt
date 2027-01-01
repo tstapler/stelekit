@@ -12,11 +12,17 @@ import kotlin.test.assertTrue
 
 class PausedRetryPolicyTest {
     @Test
-    fun default_should_BeTwoRetriesAtThirtySecondsThenTwoMinutes_MatchingTheDisplayedBudget() {
+    fun default_should_RetryAfterThirtySecondsThenTwoMinutesThenEveryFiveMinutesWithoutEnd() {
         val policy = PausedRetryPolicy()
-        assertEquals(PausedRetryInfo.MAX_TRIES, policy.maxTries)
         assertEquals(30_000L, policy.delayMs(1))
         assertEquals(120_000L, policy.delayMs(2))
+        listOf(3, 4, 50, 100_000).forEach { assertEquals(300_000L, policy.delayMs(it), "try $it") }
+    }
+
+    @Test
+    fun default_should_OutlastTheIdleRuleByTheSecondTry_SoAPausedPrivateRepositoryClearsBeforeTheSlowPace() {
+        val policy = PausedRetryPolicy()
+        assertTrue(policy.delayMs(1) + policy.delayMs(2) > LockRecovery.PRIVATE_STALE_MS)
     }
 
     @Test

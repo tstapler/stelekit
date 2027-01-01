@@ -16,7 +16,7 @@ class TornRecordIsUnknownTest {
             val verdict = LockRecovery.decide(RecordRead(content, 1), files, { _, _, _, _ -> Liveness.Dead }, self)
 
             assertEquals(LockVerdict.OwnerUnknown(UnknownReason.TornRecord), verdict, "content=<$content>")
-            assertTrue(LockRecovery.deletableLocks(verdict, files).isEmpty())
+            assertTrue(LockRecovery.deletableLocks(verdict, files.listAllowListedLocks()).isEmpty())
             assertTrue(files.mutations.isEmpty())
         }
     }

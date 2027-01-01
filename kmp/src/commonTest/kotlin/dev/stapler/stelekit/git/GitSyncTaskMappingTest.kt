@@ -33,6 +33,7 @@ class GitSyncTaskMappingTest {
         assertEquals(TaskRunResult.Failed("boom", retryable = false), TickOutcome.Failure("boom").toTaskRunResult())
         assertEquals(TaskRunResult.Skipped("busy"), TickOutcome.Skip(SkipReason.Busy).toTaskRunResult())
         assertEquals(TaskRunResult.Skipped("offline"), TickOutcome.Skip(SkipReason.Offline).toTaskRunResult())
+        assertEquals(TaskRunResult.Skipped("lock-unsure"), TickOutcome.Skip(SkipReason.LockUnsure).toTaskRunResult())
         val expected = mapOf(
             ScheduledSkipReason.EditingInProgress to "editing-in-progress",
             ScheduledSkipReason.Busy to "busy",
@@ -51,7 +52,7 @@ class GitSyncTaskMappingTest {
 
     @Test
     fun map_should_neverReturnFailed_When_OutcomeIsSkip() {
-        val skips = listOf(SkipReason.Busy, SkipReason.Offline) + ScheduledSkipReason.entries.map { SkipReason.Policy(it) }
+        val skips = listOf(SkipReason.Busy, SkipReason.Offline, SkipReason.LockUnsure) + ScheduledSkipReason.entries.map { SkipReason.Policy(it) }
         for (reason in skips) {
             assertFalse(TickOutcome.Skip(reason).toTaskRunResult() is TaskRunResult.Failed, "$reason")
         }

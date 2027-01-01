@@ -56,7 +56,7 @@ sealed interface ScheduledSyncLine {
 }
 
 /** The deliberate skip causes the status line names. */
-enum class StatusSkip { Editing, AnotherSyncRunning, VaultLocked, ConflictPending }
+enum class StatusSkip { Editing, AnotherSyncRunning, VaultLocked, ConflictPending, LockUnsure }
 
 /** The status-line skip for a run-log skip code (see `TaskOutcomeMapping`), or null when it has no dedicated copy. */
 fun statusSkipFor(code: String): StatusSkip? = when (code) {
@@ -64,6 +64,7 @@ fun statusSkipFor(code: String): StatusSkip? = when (code) {
     "conflict-pending" -> StatusSkip.ConflictPending
     "editing-in-progress" -> StatusSkip.Editing
     "busy" -> StatusSkip.AnotherSyncRunning
+    "lock-unsure" -> StatusSkip.LockUnsure
     else -> null
 }
 
@@ -83,6 +84,7 @@ fun skipText(reason: StatusSkip): String = when (reason) {
     StatusSkip.AnotherSyncRunning -> "Another sync is running."
     StatusSkip.VaultLocked -> "Locked. Sync resumes after you unlock."
     StatusSkip.ConflictPending -> "Resolve the conflict to resume."
+    StatusSkip.LockUnsure -> "Sync paused. Retrying automatically."
 }
 
 private const val MS_PER_HOUR = 3_600_000L
@@ -199,6 +201,7 @@ fun scheduledSyncLine(
     lateness is ScheduleLateness.Late && capabilities != null && lateStatusAllowed(capabilities) -> lateLine(lateness)
     status.tickInFlight -> ScheduledSyncLine.CheckInProgress
     status.lastSkip == SkipReason.Busy -> ScheduledSyncLine.SkippedBecause(StatusSkip.AnotherSyncRunning)
+    status.lastSkip == SkipReason.LockUnsure -> ScheduledSyncLine.SkippedBecause(StatusSkip.LockUnsure)
     status.lastSkip is SkipReason.Policy && statusSkipFor(status.lastSkip.reason) != null ->
         ScheduledSyncLine.SkippedBecause(checkNotNull(statusSkipFor(status.lastSkip.reason)))
     status.lastSkip == SkipReason.Offline -> ScheduledSyncLine.Offline

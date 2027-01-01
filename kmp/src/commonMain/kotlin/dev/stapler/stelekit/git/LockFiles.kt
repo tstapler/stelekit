@@ -22,6 +22,12 @@ class RecoveryLockUnsupportedException(message: String, cause: Throwable? = null
  * Blocking java.io/NIO in the one adapter, so callers run it off the main thread.
  */
 interface LockFiles {
+    /**
+     * False only when nothing but this app can write to the git directory (an app-private Android folder), so a lock
+     * cannot belong to a terminal, an IDE or another device. The safe answer, and the default, is true.
+     */
+    val externalGitPossible: Boolean get() = true
+
     /** Allow-listed lock files currently present (see [LockAllowList]), with mtimes. */
     fun listAllowListedLocks(): List<LockFileEntry>
 

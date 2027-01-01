@@ -34,6 +34,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.git.AndroidGitRepositoryShadowWorktreeTest::class,
     dev.stapler.stelekit.git.AndroidGitRepositoryStorageGuardTest::class,
     dev.stapler.stelekit.git.AndroidGitRepositoryTestRemoteTest::class,
+    dev.stapler.stelekit.git.AndroidKilledSyncRecoveryTest::class,
     dev.stapler.stelekit.git.AndroidNotificationPermissionAccessTest::class,
     dev.stapler.stelekit.git.GitCloneWorkerFastFailIntegrationTest::class,
     dev.stapler.stelekit.git.GitCloneWorkerNotificationTest::class,

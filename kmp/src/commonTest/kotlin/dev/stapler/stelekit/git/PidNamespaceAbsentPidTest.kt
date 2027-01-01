@@ -36,6 +36,35 @@ class PidNamespaceAbsentPidTest {
     }
 
     @Test
+    fun judge_should_CompareStartTicks_When_ThePlatformHasOnePidSpaceAndNoReadableNamespace() {
+        fun judge(recordNs: String?, selfNs: String?, probe: ProbeResult) =
+            LivenessPolicy.judge(StartStampBasis.ProcTicks, 5L, recordNs, selfNs, probe, onePidSpace = true)
+
+        assertEquals(Liveness.Dead, judge(null, null, ProbeResult.Absent))
+        assertEquals(Liveness.Dead, judge(null, null, ProbeResult.Present(6L)), "the pid was reused")
+        assertEquals(Liveness.Alive, judge(null, null, ProbeResult.Present(5L)))
+        assertEquals(Liveness.Unknown, judge(null, null, ProbeResult.Unreadable))
+        // Namespaces that can be read still have to match.
+        assertEquals(Liveness.Unknown, judge("pid:[999]", ns, ProbeResult.Absent))
+        assertEquals(Liveness.Unknown, judge(null, ns, ProbeResult.Absent))
+    }
+
+    @Test
+    fun decide_should_NeedTheSameInstall_When_ADeadPidWasJudgedWithoutBothNamespaces() {
+        fun verdict(recordNs: String?, selfNs: String?, machineId: String?) = LockRecovery.decide(
+            RecordRead(testRecord(pidNs = recordNs, bootId = null).copy(machineId = machineId).encode(), 1),
+            RecordingLockFiles(),
+            NEVER_ALIVE,
+            self.copy(pidNs = selfNs, machineId = "install"),
+        )
+        val unknown = LockVerdict.OwnerUnknown(UnknownReason.LivenessUnknown)
+        for ((recordNs, selfNs) in listOf(null to null, ns to null, null to ns)) {
+            assertEquals(unknown, verdict(recordNs, selfNs, machineId = null))
+            assertEquals(LockVerdict.ClearedDeadOwner, verdict(recordNs, selfNs, machineId = "install"))
+        }
+    }
+
+    @Test
     fun decide_should_ReturnClearedDeadOwner_When_PidAbsentInSameNonNullNamespace() {
         assertEquals(LockVerdict.ClearedDeadOwner, absentPidVerdict(recordNs = ns, selfNs = ns))
     }

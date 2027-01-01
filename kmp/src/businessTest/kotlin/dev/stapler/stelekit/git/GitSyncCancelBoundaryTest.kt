@@ -25,10 +25,12 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import java.io.File
 import java.nio.file.Files
@@ -366,6 +368,34 @@ class GitSyncCancelBoundaryTest {
 
         late.complete(Unit)
         withTimeout(20_000) { while (gate.isHeld(key())) kotlinx.coroutines.delay(20) } // real-clock hang guard: awaits real threads
+    }
+
+    // Closing the graph cancels the service scope, but a blocking git call runs on: its lock is live until it returns, and
+    // an app-private repository's idle rule (ADR-008) relies on the gate saying so.
+    // runBlocking: this test times or races work on real dispatchers; virtual time would not wait for it
+    @Test
+    fun shutdown_should_KeepTheLease_UntilARunningCommitReallyEnds() = runBlocking<Unit> {
+        for (shutdownFirst in listOf(false, true)) {
+            val entered = CompletableDeferred<Unit>()
+            val late = CompletableDeferred<Unit>()
+            val git = Repo(localChanges = true).apply {
+                onCommit = { withContext(NonCancellable) { entered.complete(Unit); late.await() } }
+            }
+            val svc = service(git).also { it.commitUnitTimeoutMs = 300 }
+
+            val run = scope.async { svc.sync("g") }
+            withTimeout(20_000) { entered.await() } // real-clock hang guard: awaits real threads
+            if (shutdownFirst) svc.shutdown()
+            withTimeout(20_000) { run.join() } // real-clock hang guard: awaits real threads
+            svc.shutdown()
+            kotlinx.coroutines.delay(200)
+
+            assertTrue(gate.isHeld(key()), "the commit still runs (shutdownFirst=$shutdownFirst)")
+            assertIs<DomainError.GitError.SyncInProgress>(service(Repo()).sync("g", origin = SyncOrigin.Scheduled).leftOrNull())
+
+            late.complete(Unit)
+            withTimeout(20_000) { while (gate.isHeld(key())) kotlinx.coroutines.delay(20) } // real-clock hang guard: awaits real threads
+        }
     }
 
     // PR #683 review m1: a later complete reload of other files must not clear an earlier incomplete one.

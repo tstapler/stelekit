@@ -25,7 +25,7 @@ enum class StartStampBasis {
     InstantMs,
 }
 
-/** Pure liveness decision; the platform adapters only gather the [ProbeResult] and their own pid namespace. */
+/** Pure liveness decision; the platform adapters only gather the [ProbeResult] and what they know of pid namespaces. */
 object LivenessPolicy {
     const val INSTANT_TOLERANCE_MS = 2_000L
 
@@ -35,11 +35,14 @@ object LivenessPolicy {
         recordedPidNs: String?,
         selfPidNs: String?,
         probe: ProbeResult,
+        /** The platform runs every possible owner in one pid namespace, so an unreadable namespace link proves nothing either way. */
+        onePidSpace: Boolean = basis == StartStampBasis.InstantMs,
     ): Liveness {
-        // A pid number only identifies a process inside one pid namespace (sandboxed app vs host CLI).
-        // macOS/Windows have no pid namespaces (both sides null), so a same-host pid there is globally unique.
-        val sameNamespace = (recordedPidNs != null && recordedPidNs == selfPidNs) ||
-            (basis == StartStampBasis.InstantMs && recordedPidNs == null && selfPidNs == null)
+        // A pid number only identifies a process inside one pid namespace (sandboxed app vs host CLI). macOS and Windows
+        // have none, and Android never gives an app its own, so there a pid is unique on the machine that wrote it
+        // (`LockRecovery.decide` proves the machine).
+        val sameNamespace =
+            if (recordedPidNs != null || selfPidNs != null) recordedPidNs == selfPidNs else onePidSpace
         return when (probe) {
             ProbeResult.Unreadable -> Liveness.Unknown
             ProbeResult.Absent -> if (sameNamespace) Liveness.Dead else Liveness.Unknown

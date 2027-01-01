@@ -166,7 +166,7 @@ internal suspend fun runOwned(
             handleGitError(err, output, graphPath, config.remoteBranch)
         }
         when (val v = verdict.getOrElse { LockVerdict.NoRecord }) {
-            LockVerdict.NoLock, LockVerdict.ClearedOwn, LockVerdict.ClearedDeadOwner -> Unit
+            LockVerdict.NoLock, LockVerdict.ClearedOwn, LockVerdict.ClearedDeadOwner, LockVerdict.ClearedAbandoned -> Unit
             LockVerdict.OwnerAlive -> busy(output, graphPath, config)
             else -> {
                 output.error("A git lock exists and its owner could not be confirmed dead ($v); nothing was deleted")
