@@ -100,7 +100,7 @@ class PeriodicSyncDriverTest {
         assertEquals(ScheduledSyncStatus(), d.status.value)
         val outcomes: List<TickOutcome> = listOf(
             TickOutcome.Success, TickOutcome.Failure("x"), TickOutcome.Skip(SkipReason.Busy), TickOutcome.Skip(SkipReason.Offline),
-            TickOutcome.Fetched,
+            TickOutcome.Fetched, TickOutcome.Skip(SkipReason.LockUnsure),
         )
         val names = outcomes.map { o ->
             when (o) {
@@ -111,10 +111,11 @@ class PeriodicSyncDriverTest {
                     SkipReason.Busy -> "busy"
                     SkipReason.Offline -> "offline"
                     is SkipReason.Policy -> "policy"
+                    SkipReason.LockUnsure -> "lock-unsure"
                 }
             }
         }
-        assertEquals(listOf("success", "failure", "busy", "offline", "fetched"), names)
+        assertEquals(listOf("success", "failure", "busy", "offline", "fetched", "lock-unsure"), names)
     }
 
     @Test
