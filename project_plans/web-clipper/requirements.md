@@ -37,7 +37,7 @@ capture path that the hotkey popup, `--capture-text` and the pending-captures fo
 
 Medium (0.5–3M CU), informational.
 
-**Wall-clock blockers**: CI runs (macOS runners queue); the owner's yes to merge; the owner trying it in an everyday
+**Wall-clock blockers**: CI runs (macOS runners queue); the owner's approval of the look (renders), then the yes to merge; the owner trying it in an everyday
 Chrome, which only happens after a release.
 
 ## Constraints
@@ -72,6 +72,12 @@ Chrome, which only happens after a release.
 7. Security: no listening port; only this extension may call SteleKit; the extension can read a page only when it is asked
    to on that page; text from a page can't add queries, embeds, properties, planned dates or extra bullets.
 8. A failed save says so, and says what to do.
+9. **UX and UI fit SteleKit's standards** (owner, 2027-01-01: "We need to make sure the ux and UI fit our standards").
+   Every surface is covered: menu wording and icon, the saved, queued and failed notices, the install command's output and
+   the steps in Chrome, the extension's card in `chrome://extensions`, and how an entry looks in the journal. Wording
+   matches the app's own capture screens; WCAG AA as in `docs/accessibility.md` (keyboard, light and dark, large text);
+   icon as in `assets/brand/DESIGN_BRIEF.md`. The owner approves renders of each surface before the merge
+   (`CLAUDE.md`, "Owner approval of UI/UX: send renders").
 
 ### Out of Scope
 
