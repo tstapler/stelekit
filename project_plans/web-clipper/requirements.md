@@ -27,7 +27,7 @@ capture path that the hotkey popup, `--capture-text` and the pending-captures fo
 
 ## Success Metrics
 
-- A titled link, a link target or a selection is saved in two clicks without leaving the page (baseline: two copies, a
+- A titled link, a link target or a selection is saved in two clicks without leaving the page; three where two entries match, such as a linked image (baseline: two copies, a
   window switch, a paste and typing).
 - No save that the notice calls successful is ever missing from the journal or in it twice, whether SteleKit is open, closed
   or starting.
@@ -60,17 +60,18 @@ Chrome, which only happens after a release.
 ### In Scope
 
 1. Right-click entries: "Save page to SteleKit" (also on an image, a video or sound), "Save link to SteleKit", "Save
-   selection to SteleKit"; the toolbar button saves the page.
+   selection to SteleKit"; the toolbar button saves the page; a shortcut saves the selection, or else the page.
 2. What lands: `[title](address)` for a page or link; for a selection, the page's link and the text as quoted lines under it,
    line breaks kept.
-3. Where it lands: a new bullet at the end of today's journal, in the graph chosen for captures in Settings, or else the
+3. Where it lands: a new bullet at the end of the journal of the day it was saved, in the graph chosen for captures in Settings, or else the
    open graph, like the hotkey popup and Android sharing.
 4. SteleKit closed: the save is kept on disk and added at the next start. The notice says which of the two happened.
 5. Tracking parameters are removed from addresses when that setting is on (#855).
 6. Install: one command that connects the browsers and unpacks the extension, a status command and a remove command.
    Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS.
 7. Security: no listening port; only this extension may call SteleKit; the extension can read a page only when it is asked
-   to on that page; text from a page can't add queries, embeds, properties, planned dates or extra bullets.
+   to on that page; text from a page can't add queries, embeds, properties, planned dates or extra bullets,
+   and can't open or load anything but a web or mail link. Page links and tags in selected text stay live, as in a paste.
 8. A failed save says so, and says what to do.
 9. **UX and UI fit SteleKit's standards** (owner, 2027-01-01: "We need to make sure the ux and UI fit our standards").
    Every surface is covered: menu wording and icon, the saved, queued and failed notices, the install command's output and

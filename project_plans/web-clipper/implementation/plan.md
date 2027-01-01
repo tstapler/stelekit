@@ -13,13 +13,13 @@ looks and reads. Status per story: **built**, **change**, **new**.
 
 ## Approaches considered
 
-1. **Patch the built path**: keep "database first, render the whole page", add `id::` and a few checks. Smallest change, but
-   keeps two writers with different rules, which is where the data loss comes from.
-2. **One route, folder first** (chosen): every capture from another program is a file in `pending-captures`, and one
-   drainer writes it through the `TargetWriterRouter` that shares already use. One path to reason about; costs a rewrite of the
-   listener and the poller.
-3. **Write the journal file from the host**: no app needed. Breaks "never write markdown of the active graph behind
-   `GraphWriter`" and would fight the editor.
+1. **Send captures for the open graph through `TargetWriterRouter`**, as shares into other graphs go. First choice; rejected by the reviews. Its writer
+   refuses a whole page when any old bullet reads back differently (a quote, `---`, a numbered list), so one such bullet would block every save
+   of that day, and the check against unread disk changes would never clear for ordinary headings.
+2. **Write the way the editor writes, after reading the file** (chosen): take the editor's own `GraphWriter` and file tracking, let the
+   app read the journal from disk first if it hasn't, then add the bullet. Nothing new to refuse, no second opinion about the page's content.
+3. **Write the file from the host**: breaks "never write markdown of the active graph behind `GraphWriter`" and would fight the editor.
+4. **Put the file first and use the socket only to wake the app**: nicer, but not needed once a repeat is harmless. Left out as scope drift.
 
 ## Domain Glossary
 
@@ -27,74 +27,76 @@ looks and reads. Status per story: **built**, **change**, **new**.
 |---|---|---|
 | `WebClip` | What the extension sends: kind, address, title, text | Raw, untrusted |
 | `WebClipFormatter` | Turns a `WebClip` into the markdown of one block | Pure, in `commonMain` |
-| `PendingCaptureFile` | One capture from another program, on disk until it is in the notes | Exists; `captureId` is a UUIDv7 and becomes the block's `id::` |
-| `PendingCaptureDrain` | The one place that turns a `PendingCaptureFile` into a journal block | New; replaces the write half of listener and poller |
-| `DrainResult` | `Written(graphName?)`, `Waiting(reason)` or `Refused(reason)` | Sealed; what the socket answers |
-| `WaitReason` | `NotReady`, `PageBusy`, `UnreadDiskChange`, `OtherInstance` | Goes away by itself |
-| `RefuseReason` | `EncryptedGraph`, `NoGraph`, `Unwritable` | Needs the user |
-| nudge | The socket message "drain this id now" | Carries no text |
+| `PendingCaptureFile` | One capture from another program, as JSON: on the socket, or on disk until it is in the notes | Exists; `captureId` is a UUIDv7 |
+| `ExternalCaptureWriter` | The one place that turns a `PendingCaptureFile` into a journal bullet | Built; its insides change |
+| `ActiveWriteBinding` | The open graph's editor-side objects: writer, dirty check, and now "read this file again" | Exists, one field added |
+| `CaptureDelivery` | `Written(graphName?)`, `Queued(graphName?)`, `Waiting(reason)` or `Refused(reason)` | Sealed; also the socket's answer |
+| `WaitReason` | `NotReady`, `PageBusy`, `UnreadDiskChange`, `WriteFailed` | Goes away by itself; the capture stays on disk |
+| `RefuseReason` | `EncryptedGraph`, `NoGraph` | Needs the user |
 | `BrowserClipReply` | What the host answers the extension: `written`, `queued` or an error, plus graph name and reason | |
-| unread disk change | A block that is in the page's file and not in the database | The case that lost notes |
+| unread disk change | The page's file holds something the app has not read into the database | The case that lost notes |
 
 ## Pattern Decisions
 
 | Component | Pattern | Source | Alternative rejected | Reason |
 |---|---|---|---|---|
 | Extension to app | Adapter: native messaging host | GoF | Local HTTP port, custom link | ADR-001 |
-| Delivery | Write-ahead queue with an idempotent consumer | Outbox | Payload over a socket, file as fallback | A lost reply or crash then needs no second path |
-| Writer choice | The existing `TargetWriterRouter` | PoEAA Service Layer | A second writer for the open graph | "One router, one lock" (CLAUDE.md) |
-| `DrainResult` | Sealed interface | Type-driven design | Boolean `isSafe` | The boolean is what made "queued" read as "saved" |
-| One drainer per machine | OS file lock on the folder | n/a | Renaming files to claim them | The system frees the lock after a crash; a renamed file would be stuck |
-| Journal day | Derived from `captureId` | n/a | Day of the drain | A replay after midnight finds its own block; same rule as other graphs |
+| Delivery | Socket, else file, with an idempotent consumer | Outbox | File first, socket as a wake-up | A repeat is harmless with `id::`, so the second route costs nothing |
+| Writer for the open graph | The editor's `GraphWriter` through `ActiveWriteHooks` | Seam that shares already use | A private `GraphWriter`; the router's page writer | The private one is invisible to the file tracking; the router's refuses pages (approach 1) |
+| `CaptureDelivery` | Sealed interface | Type-driven design | Boolean `isSafe` | The boolean is what made "queued" read as "saved" |
+| One consumer at a time | A mutex in the app, plus an OS file lock between programs | n/a | Renaming files to claim them | The system frees the lock after a crash; a renamed file would be stuck |
+| Journal day | From `captureId` (`OffGraphCapture.journalDateFor`) | n/a | Day of the drain | A repeat after midnight finds its own bullet; same rule as other graphs |
 | Notices | One function per result, in `lib/clip.js` | n/a | Text from the app | Chrome shows them even if the app never answered |
 
 ## Tech Debt Disposition
 
 | Area | Existing issue | Disposition | Justification |
 |---|---|---|---|
-| `JournalAppender`, `CaptureWriter` for captures from other programs | Renders the page from the database over the file; no `id::` | **Refactor-first** (Story 1.1) | Every save from Chrome would inherit the loss |
+| `CaptureWriter` for captures from other programs | Renders the page from the database over the file through a private writer; no `id::` | **Refactor-first** (Story 1.1) | Every save from Chrome would inherit the loss |
 | The same path for the hotkey popup and Android sharing into the open graph | Same defect | **Not touched here**; its own fix, raised with the owner | It ships to phones and needs the editor's post-save edits; a separate change keeps both reviewable |
-| `desktop/Main.kt` | Four command-line modes in `main()` | **Isolate via seam** (Story 1.4) | The next mode then costs one line |
-| `GraphWriter.kt` (852 lines) | Hotspot | **Isolate via seam** | The unread-change check goes in `ActiveTargetWriter`, not here |
+| `desktop/Main.kt` | Busy composition root | **Extend as-is** | Two lines for the new modes; moving the modes out was judged scope drift |
+| `GraphWriter.kt` (852 lines) | Hotspot | **Isolate via seam** | Reached through `ActiveWriteBinding`, not changed |
 | `InlineParser` | Exponential on unclosed emphasis | **Refactor-first** (Story 2.1) | A web page can choose the text |
-| `CaptureSocketListener`, `PendingCapturePoller` | No owner check on the socket, endless log lines | **Refactor-first** (Story 1.2) | They are rewritten by the chosen approach anyway |
+| `CaptureSocketListener`, `PendingCapturePoller` | No owner check on the socket, endless log lines, no lock | **Refactor-first** (Story 1.2) | Small fixes in place |
+| `createTargetWriterRouter` | Never says which graphs are encrypted, so a capture or share could write plain text into a closed encrypted graph | **Refactor-first** (Story 1.1) | One argument; captures from Chrome reach that path |
 
 ## Migration Plan
 
-- No schema change. `PendingCaptureFile` keeps its format, and old files are drained as before.
-- New host with an older running app: the nudge is not JSON, the old app answers `ERR`, its poller drains the file within 5 s.
-- Older `--capture-text` with a newer app: its JSON payload is refused, it falls back to a file, which is drained.
+- No schema change. `PendingCaptureFile` keeps its format; readers ignore unknown fields from now on, so a later field can't strand a file.
+- The socket answer grows from `OK` or `ERR` to one line of JSON. A new host with an older running app understands `OK` and treats anything else as "not
+  delivered"; an older `--capture-text` with a newer app does the same, writes a file, and the app finds the bullet already there.
 - Rollback: revert the pull request. Files still waiting are in the old format.
 
 ## Observability Plan
 
-- **Logs**: one line per drained capture (`capture.drain id=… graph=… result=…`), and one line per waiting capture when its
-  reason changes, not every 5 s. The host appends failures to `~/.stelekit/logs/browser-host.log`. No log line holds the
+- **Logs**: one line per capture with its result, and for a waiting one a line only when the reason changes, not every 5 s. The host appends failures to `~/.stelekit/logs/browser-host.log`. No log line holds the
   page's title, address or text, and exception messages that could hold them are not logged.
 - **Metrics, alerts**: none; a desktop app without telemetry.
 
 ## Risk Control
 
 - **Feature flag**: not gated. Nothing is registered until `browser-extension install` runs; `remove` undoes it.
-- **Shared code that ships to everyone**: `InlineParser` (output compared with the old one on random input and on real
-  pages) and the unread-change check in `ActiveTargetWriter` (also used by shares and page copies: they get a retry instead
-  of a loss).
+- **Shared code that ships to everyone**: `InlineParser` (output compared with the old one on random input), and the router's
+  encrypted-graph argument. The hotkey popup, Android sharing and page copies keep their code paths.
 - **Rollback**: revert.
 
 ## Unresolved Questions
 
 - [ ] Look of every surface — blocks the merge, not the code — owner: the owner, from renders (Story 3.5).
-- [ ] How a saved selection looks: link plus `> ` lines, or the whole bullet as a quote — the second needs the separate
-  quote-bullet fix first — owner: the owner.
+- [ ] How a saved selection looks: link plus `> ` lines, or the whole bullet as a quote (recommended in `design/ux.md`). The second needs the
+  separate quote-bullet fix first, so the first ships now — owner: the owner.
 - [ ] Journal or a page of its own — built on the journal — owner: the owner.
+
+Settled without asking, because they follow what the app already does: a late save belongs to the day it was made (as in other graphs); page links
+and tags in selected text stay live (as in a paste or an Android share).
 
 ## Dependency Visualization
 
 ```
-1.1 route + unread-change check ──► 1.2 drain, lock, nudge ──► 1.3 honest results to host ──► 3.1 notices, badge ──► 3.5 renders
-1.4 modes seam (independent)          2.1 parser (independent)  2.2 formatter (independent)
-3.2 shortcut and button (independent) 3.3 install, help, CLI (after 1.3) 3.4 icon (independent) ─────────────────────► 3.5
-4.1 docs, ADRs (last) ──► verify
+1.1 write path ──► 1.2 lock, socket, folder ──► 1.3 results to host and app ──► 3.1 notices, badge ──► 3.5 renders
+2.1 parser (independent)   2.2 formatter (independent)   3.2 button, shortcut (independent)   3.4 icon (independent)
+3.3 install, help, command line (after 1.3) ──────────────────────────────────────────────────────► 3.5
+4.1 package smoke test, documents (last) ──► verify
 ```
 
 ---
@@ -103,75 +105,72 @@ looks and reads. Status per story: **built**, **change**, **new**.
 
 ### Epic 1.1: one write path
 
-#### Story 1.1: captures go through the router — change
-**As a** note keeper, **I want** a save to add one bullet and change nothing else, **so that** nothing I wrote elsewhere is lost.
+#### Story 1.1: captures are written the way the editor writes — change
+**As a** note keeper, **I want** a save to add one bullet and do nothing else that an edit in the app wouldn't, **so that** nothing I wrote elsewhere is lost.
 **Acceptance Criteria**:
 - Lines that only the file has are never erased.
-  - *Given* today's journal holds "- from my phone" on disk that the app has not read, *When* a capture is drained, *Then* the
-    result is `Waiting(UnreadDiskChange)`, the file is unchanged, and after the app has read the file the next drain adds the capture below it.
+  - *Given* today's journal has "- from my phone" on disk and the app has not read it, *When* a capture arrives, *Then* the app reads the file first, and the journal
+    ends up with "- from my phone" and, below it, the capture.
+- A day's journal that exists on disk but not in the database keeps its bullets, in the file it has (`2027-01-02.md` or `2027_01_02.md`).
 - The same capture is never there twice.
-  - *Given* capture `0192…` was written and the journal was read again from disk, *When* the same file is drained again, *Then*
-    the journal still has one block `0192…` and the pending file is gone.
-- A day's journal that exists on disk but not in the database is not replaced.
-  - *Given* `journals/2027_01_02.md` with two bullets and no page row, *When* a capture for that day is drained, *Then* the result is
-    `Waiting(UnreadDiskChange)` and both bullets are still there.
+  - *Given* capture `0192…` was written and the journal was read again from disk, *When* the same capture arrives again, *Then* the journal still has one bullet with
+    `id:: 0192…`, and an edit the user made to it is kept.
 - The editor's next save of the journal is not refused.
-  - *Given* the journal is open in the editor, *When* a capture is written and the user then types in another bullet, *Then* both are saved and no
-    conflict is shown.
-- A capture saved at 23:59 and drained the next morning is in the journal of the day it was saved.
-**Files**: `kmp/src/commonMain/.../merge/ActiveTargetWriter.kt`, `.../merge/UnreadDiskChange.kt` (new), `.../capture/ShareCaptureServices.kt`,
-`kmp/src/jvmMain/.../capture/PendingCaptureDrain.kt` (new, replaces `ExternalCaptureWriter.kt`)
+  - *Given* the journal is open, *When* a capture is written and the user then types in another bullet, *Then* both are saved and no conflict is shown.
+- Ordinary pages are never refused.
+  - *Given* a journal with a quote bullet, `---`, a numbered list, a heading and a table, *When* a capture arrives, *Then* it is added.
+- If the app stops between the database row and the file, the next start ends with the bullet in the file, once.
+- Unsaved typing in the journal is not overwritten: the capture waits until it is saved.
+- A closed encrypted graph never gets a plain-text file.
+- A capture saved at 23:59 and added the next morning is in the journal of the day it was saved.
+**Files**: `kmp/src/jvmMain/.../capture/ExternalCaptureWriter.kt`, `kmp/src/commonMain/.../capture/{ActiveWriteHooks,CaptureWriter,JournalAppender,ShareCaptureServices}.kt`,
+`.../repository/JournalService.kt`, `.../ui/App.kt` (registers the binding)
 
-##### Task 1.1a: unread-change check (S)
-- `UnreadDiskChange.find(fileText, databaseBlocks, page)`: parse the file and parse what the database would render, with the same
-  parser, and report the first block that only the file has. Comparing two parses, not text with database rows, keeps parser quirks out.
-- `ActiveTargetWriter.write` calls it before any change and returns `Retryable(UnreadDiskChange)`.
-##### Task 1.1b: drain through the non-queuing route (S)
-- `ShareCaptureServices` exposes the `RouterOffGraphRoute` it already builds for the inbox drain. `PendingCaptureDrain` resolves the target graph
-  (Settings, else the open one) and calls it for every graph, the open one included. The pending folder stays the only queue for these captures.
-- An open encrypted graph is refused before the route, as today: the plain writer would put plain text in it.
+##### Task 1.1a: the order of work for the open graph (S)
+Under `GraphWriteLock` of that graph: no binding yet means `NotReady`; encrypted means `Refused`. Find the journal's file for the day. If its content is not what the file tracking last applied
+(`isDiskAheadOfDb`, or never read in this run), have the loader read it (`reloadFiles`, which refuses conflict markers) and look again; still ahead means `UnreadDiskChange`.
+Unsaved edits mean `PageBusy`; try for 2 s before giving up. Then add the bullet with `id::` through the editor's writer. A bullet that is already there is left alone and the page is saved again, which repairs
+a stop in between.
+##### Task 1.1b: `JournalService.ensureJournal(date)`; `isEncrypted` for the router (XS)
 
-#### Story 1.2: one drainer, nudged — change
+#### Story 1.2: one consumer — change
 **As a** user with two SteleKit windows or a dev build, **I want** a save to land once, in my real notes.
 **Acceptance Criteria**:
-- *Given* two running instances with different graphs open, *When* one file is queued, *Then* exactly one graph has the block.
-- *Given* an instance already listens, *When* a second one starts and stops, *Then* the first one still answers nudges.
+- *Given* two running instances with different graphs open, *When* one file is queued, *Then* exactly one graph has the bullet.
+- *Given* an instance already listens, *When* a second one starts and stops, *Then* the first one still answers.
 - *Given* a dev build started with `stelekit.devDataDir`, *When* it polls, *Then* it uses its own folder and socket.
-- *Given* the app is killed while it holds the folder lock, *When* it starts again, *Then* the capture is drained.
-- *Given* a capture that has to wait, *When* 100 polls pass with the same reason, *Then* the log has one line about it.
-**Files**: `kmp/src/jvmMain/.../capture/{CaptureSocketListener,CaptureSocketClient,PendingCapturePoller,PendingCapturesDirectory,CaptureSocketPath}.kt`
-
-##### Task 1.2a: lock, drain one, drain all (S)
-##### Task 1.2b: socket as nudge; probe before taking over a socket file; delete only an own socket (S)
+- *Given* a file system that refuses locks, *When* a file is queued, *Then* it is still added, and the log says once that there is no lock.
+- *Given* a capture that has to wait, *When* 100 polls pass with the same reason, *Then* the log has one line about it. No log line holds captured text.
+**Files**: `kmp/src/jvmMain/.../capture/{CaptureSocketListener,PendingCapturePoller,PendingCapturesDirectory,CaptureSocketPath}.kt` (S)
+- The lock is a file of its own in the folder, taken with `tryLock` inside the app's mutex, around reading, writing and deleting one file; a file that is gone by then was handled.
+- The socket takes up to 1 MiB, so the longest selection fits.
 
 #### Story 1.3: results that are true — change
 **As a** reader, **I want** the notice to say what happened.
 **Acceptance Criteria**:
-- *Given* the capture graph "Work" is not the open one and its folder can't be written, *When* a page is saved, *Then* the host answers `queued`, not `written`.
-- *Given* an open encrypted graph, *When* a page is saved, *Then* the host answers an error that says so, and no copy of the text stays on disk.
-- *Given* two graphs, *When* a page is saved, *Then* the reply names the graph it is in.
-- *Given* SteleKit is closed, *When* a page is saved, *Then* the reply is `queued`.
-**Files**: `kmp/src/jvmMain/.../browser/BrowserHost.kt`, `kmp/src/jvmMain/.../capture/HeadlessCapture.kt` (moved from `desktop/CaptureCliArgs.kt`)
+- *Given* the capture graph "Work" is not open and its folder can't be written now, *When* a page is saved, *Then* the host answers `queued` with "Work", and the save shows in the app's Queued shares panel.
+- *Given* an open encrypted graph, *When* a page is saved, *Then* the host answers an error that says so, and no copy of the text is on disk.
+- *Given* two graphs, *When* a page is saved, *Then* the reply names the graph it is in. With one graph it names none.
+- *Given* SteleKit is closed, *When* a page is saved, *Then* the reply is `queued`, and says so.
+- *Given* a queued save that is refused at the next start, *Then* the file stays and the app shows one notice that says what to do; after that is done the save is added.
+**Files**: `kmp/src/jvmMain/.../browser/BrowserHost.kt`, `.../capture/{CaptureSocketClient,HeadlessCapture}.kt`, `.../desktop/{CaptureCliArgs,Main}.kt`
 
-##### Task 1.3a: host writes the file, nudges, maps `DrainResult`; removes the file on `Refused` (S)
-##### Task 1.3b: failures go to `browser-host.log`; any exception still gets an answer; an older or newer extension gets the right advice; an oversized selection is called that (S)
-
-#### Story 1.4: command-line modes out of `main()` — change
-- `desktop/HeadlessModes.kt`: `runHeadlessMode(args): Int?` for `sketch`, the browser host, `browser-extension` and `--capture-text`;
-  `java.awt.headless` set for all. `desktop/CaptureSurfaces.kt` holds the class and its `remember` function.
-- *Given* `main(["--capture-text", "x"])`, *When* it runs, *Then* no window, log file or OpenTelemetry start happens.
-- `package-desktop.sh`: JVM warnings go to stderr, because they would corrupt the reply on stdout. (XS)
+##### Task 1.3a: one JSON line as the socket's answer; `runHeadlessCapture` returns a `CaptureDelivery` and moves to `capture/` (S)
+##### Task 1.3b: in-app notice for refused captures, once per reason and run (XS)
+##### Task 1.3c: host: failures to `browser-host.log` without the page's text; any exception still gets an answer; an older or newer extension gets the right advice; an oversized selection is
+called that; JVM warnings go to stderr (`package-desktop.sh`); `java.awt.headless` (S)
 
 ## Phase 2: text from a page stays text
 
 #### Story 2.1: no input makes the parser hang — change
-- *Given* a title of 290 characters of unclosed emphasis, *When* it is parsed, *Then* it takes under 100 ms.
+- *Given* the longest allowed selection (100,000 characters) made of any one opener (`[`, `![`, `<`, `*`, `_`, `~~`, `==`, `` ` ``, `((`, `{{`, `#`, `[a](`) or the worst mix found, *When* it is parsed as a page and inline, *Then* each takes under 2 s, and a 300 character title under 100 ms.
 - *Given* 200,000 random inputs, *When* parsed by the old and the new parser, *Then* the results are the same.
-**Files**: `kmp/src/commonMain/.../parsing/InlineParser.kt`, `kmp/src/commonTest/.../parsing/InlineParserTest.kt` (S)
+**Files**: `kmp/src/commonMain/.../parsing/InlineParser.kt` and its test (S)
 
 #### Story 2.2: formatter — change
-- A link in selected text with a scheme other than `http`, `https` or `mailto` doesn't open anything.
-  - *Given* a selection "[invoice](file:///etc/passwd)", *When* it is saved, *Then* the journal shows that text and no link.
+- Nothing in selected text opens or loads anything but a web address or a mail link, in every form the app reads as a link or an image.
+  - *Given* a selection with "[invoice](file:///etc/passwd)", "<smb://host/share>" and "![x](https://tracker.example/p.gif)", *When* it is saved, *Then* the journal shows that text, with no link and no image.
+  - Links of this kind that a person writes in their own notes are not touched.
 - Indentation of selected code is kept; a cut title doesn't split an emoji; a page without a title is labelled with its address without
   the query; tracking parameters are also removed from links inside title and text.
 - `[[Page]]` and `#tag` in selected text stay live, as in a paste or an Android share. Requirement 7 says so.
@@ -186,20 +185,21 @@ looks and reads. Status per story: **built**, **change**, **new**.
   - *Given* the host is missing, *Then* it reads "Couldn't save to SteleKit", stays until dismissed, and a click opens the help page.
 - The toolbar button shows the same result as a badge, so a save is confirmed with system notices off.
 - A notice that fails to show never turns a save into a failure.
-- A second click on the same thing while it is being saved does nothing.
+- A second click on the same thing while it is being saved does nothing. No answer in 15 s gets a notice of its own; "Saving…" shows after 2 s.
 **Files**: `browser-extension/background.js`, `lib/clip.js`, `tests/clip.test.js` (S)
 
 #### Story 3.2: button and shortcut — change
-- The toolbar button and `Alt+Shift+S` save the selection if there is one, else the page. Chrome lists the shortcut under
+- The toolbar button saves the page. `Alt+Shift+S` saves the selection if there is one, else the page. The button's own menu has `Help`. Chrome lists the shortcut under
   `chrome://extensions/shortcuts`, where it can be changed.
 - On a page the extension may not read (Chrome's own pages), the notice says so at once.
 - A PDF tab saves the PDF's address.
 **Files**: `browser-extension/manifest.json`, `background.js`, `lib/clip.js` (XS)
 
 #### Story 3.3: install, help page, command output — change
-- `browser-extension/help.html`: what the extension does, the install command with a Copy button, what to check when it fails. Light and dark, AA
-  contrast, usable at 200% and by keyboard.
-- `install` says: Developer mode has to stay on; how to paste the folder's path; try it. `status` says when a registered program is gone. `remove` deletes
+- `browser-extension/help.html` as in `design/ux.md`. `install` writes the command that works on this computer next to it, and the page shows that one; without it, one
+  per way of installing. Light and dark, AA contrast, usable at 200% and by keyboard.
+- Updates: at each start the app refreshes the unpacked copy it made, and repairs a registration whose program is gone (an AppImage has its version in its name). It does nothing if no browser was ever connected.
+- `install` says: Developer mode has to stay on; how to paste the folder's path; pin the button; try it. `status` says when a registered program is gone. `remove` deletes
   the unpacked copy. `--help` ends with 0. Lines fit 80 columns. Files are readable by the owner only.
 - A Flatpak or Snap browser is named as not supported. Folders for Chrome's beta, dev and canary builds, and the right macOS folder for Chrome for Testing.
 **Files**: `browser-extension/help.{html,css,js}`, `kmp/src/jvmMain/.../browser/{BrowserConnection,BrowserExtensionCli}.kt` (S)
@@ -213,7 +213,8 @@ looks and reads. Status per story: **built**, **change**, **new**.
 ## Phase 4: documents
 
 #### Story 4.1
-- ADR-001 corrected (extension id in the store, Firefox's work, why not #232's API first, AppImage); ADR-002 written; `docs/install.md`, `README.md`,
+- `scripts/ci/smoke-desktop-app.sh` also starts the packaged program as Chrome does, sends one message and checks the reply byte for byte. (XS)
+- ADR-001 corrected (extension id in the store, Firefox's work, why not #232's API first, AppImage); ADR-002; `docs/install.md`, `README.md`,
   `browser-extension/README.md`; `validation.md` matches the tests that exist. (XS)
 
 ---
@@ -222,7 +223,7 @@ looks and reads. Status per story: **built**, **change**, **new**.
 
 | Story | Class | Raw tokens (inferred) |
 |---|---|---|
-| 1.1 to 1.4 | S + S + S + S + S + XS | ~250k |
+| 1.1 to 1.3 | S + XS + S + S + XS + S | ~220k |
 | 2.1, 2.2 | S + S | ~90k |
 | 3.1 to 3.5 | S + XS + S + XS + S | ~200k |
 | 4.1 | XS | ~30k |
