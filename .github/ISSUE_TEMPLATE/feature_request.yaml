@@ -1,0 +1,74 @@
+name: Feature Request
+description: Ask for something SteleKit can't do yet
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for helping make SteleKit better. The most useful thing you can tell us is what you need and what you do today. A design isn't needed.
+
+        Still working out what you need? Start with [an idea in Discussions](https://github.com/tstapler/stelekit/discussions/new?category=ideas) instead.
+
+  - type: checkboxes
+    id: confirm-search
+    attributes:
+      label: Search first
+      options:
+        - label: I searched [existing issues](https://github.com/tstapler/stelekit/issues?q=is%3Aissue) and none ask for this
+          required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What can't you do, or what is harder than it should be? Who runs into it?
+      placeholder: I take notes on my phone in meetings, and ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: baseline
+    attributes:
+      label: What you do today
+      description: Your workaround, another app you use for this, or "nothing, I go without".
+    validations:
+      required: true
+
+  - type: textarea
+    id: success
+    attributes:
+      label: What success looks like
+      description: What would you be able to do that you can't do now? Something you could check is best.
+      placeholder: I can attach a PDF to a note on my phone and open it on my laptop after a sync.
+    validations:
+      required: true
+
+  - type: input
+    id: platforms
+    attributes:
+      label: Platforms (optional)
+      description: "Where you need it, e.g. Android, iOS, Linux, macOS, Windows, web"
+
+  - type: textarea
+    id: scope
+    attributes:
+      label: Suggested scope (optional)
+      description: If you have a solution in mind, describe it here. Screenshots and sketches are welcome.
+
+  - type: textarea
+    id: limits
+    attributes:
+      label: Limits (optional)
+      description: Anything it must not do or change, and anything you'd leave out of a first version.
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered (optional)
+      description: Other ways to solve this, and why they fall short.
+
+  - type: textarea
+    id: open-questions
+    attributes:
+      label: Risks and open questions (optional)
+      description: What might turn out to be hard, or still needs a decision? Links to related issues help too.

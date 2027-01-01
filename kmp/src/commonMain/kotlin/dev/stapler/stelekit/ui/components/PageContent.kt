@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
@@ -50,6 +51,7 @@ fun PageContent(
     localPageNames: Set<String> = emptySet(),
     hasSectionFilter: Boolean = false,
     formatEvents: SharedFlow<FormatAction>? = null,
+    todoToggleEvents: SharedFlow<Unit>? = null,
     onMergeBlock: (String) -> Unit = {},
     onBackspace: (String) -> Unit = {},
     onLoadContent: (String) -> Unit = {},
@@ -132,6 +134,7 @@ fun PageContent(
             onResolveContent = onResolveContent,
             onSearchPages = onSearchPages,
             formatEvents = formatEvents,
+            todoToggleEvents = todoToggleEvents,
             suggestionMatcher = suggestionMatcher,
             onNavigateAllSuggestions = onNavigateAllSuggestions,
             onMoveSelectedBlocks = onMoveSelectedBlocks,
@@ -148,7 +151,7 @@ fun PageContent(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(48.dp)
+                .height(currentBlockMetrics().chrome.tailHeight)
                 .clickable { onAddBlockToPage() }
         )
     }

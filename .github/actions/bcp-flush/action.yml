@@ -1,0 +1,33 @@
+name: Flush bazel-cache-proxy
+description: >
+  Last step of a job that ran setup-bcp, with `if: always()`. Publishes the blobs this job built (only where
+  setup-bcp got `upload: true`) and puts the cache's hit rate and sizes in the step summary. Never fails the job.
+
+runs:
+  using: composite
+  steps:
+    - name: Publish and report the Bazel cache
+      shell: bash
+      run: |
+        dir="$RUNNER_TEMP/bcp"
+        [ -f "$dir/pid" ] || { echo "bazel-cache-proxy was not started"; exit 0; }
+        api=http://127.0.0.1:9090
+        flush=$(curl -sS --fail-with-body --max-time 330 -X POST "$api/admin/flush") \
+          || echo "::warning::bazel-cache-proxy could not publish: ${flush:-no answer}"
+        stats=$(curl -fsS --max-time 10 "$api/admin/stats") || true
+        {
+          echo '### Bazel cache'
+          jq -r '"Hit rate \((.ac_get.hit_rate // 0) * 100 | round)% (\(.ac_get.hit) of \(.ac_get.hit + .ac_get.miss) actions), restored \(.restore_bytes / 1e6 | round) MB in \(.restore_ms / 1000 | round) s, published \(.flush_bytes_uploaded / 1e6 | round) MB"' <<<"$stats" 2>/dev/null \
+            || echo '(no statistics from bazel-cache-proxy)'
+          echo '```json'
+          printf '%s\n' "$flush" "$stats"
+          echo '```'
+        } | tee -a "$GITHUB_STEP_SUMMARY"
+        # Wait for the exit: a proxy still uploading when the job ends leaves packs that no manifest lists.
+        pid=$(cat "$dir/pid")
+        kill "$pid" 2>/dev/null || true
+        for _ in $(seq 340); do
+          case $(ps -o stat= -p "$pid" 2>/dev/null) in ''|Z*) break ;; esac
+          sleep 1
+        done
+        grep -E 'WARN|ERROR' "$dir/proxy.log" | tail -n 20 || true

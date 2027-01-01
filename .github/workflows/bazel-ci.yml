@@ -52,12 +52,13 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends rpm fakeroot xvfb xauth unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -113,6 +114,10 @@ jobs:
           test -s opt/stelekit/lib/app/stelekit.cfg
           test -s opt/stelekit/lib/runtime/lib/server/libjvm.so  # jpackage strips bin/java
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── macOS dmg / Windows msi (the same scripts release.yml runs) ─────────────
   bazel-desktop-package-macos:
     name: Bazel desktop dmg (macOS)
@@ -135,7 +140,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: shared
-          repository-cache: true
+          # No repository-cache: 2.4 GB of the repository's 10 GB, which pushed out the build caches (a Mac build without one takes 23 min, not 8).
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
@@ -228,7 +233,7 @@ jobs:
         with:
           bazelisk-version: ""
           disk-cache: shared
-          repository-cache: true
+          # No repository-cache: 2.4 GB of the repository's 10 GB for no gain while the disk cache hits (6.9 min without, 6.2-6.8 with).
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
 
@@ -307,17 +312,14 @@ jobs:
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs (not job-scoped): their action graphs
-          # heavily overlap (commonMain compile, external repo fetch/build, etc.),
-          # and GitHub evicts the whole repo's caches once combined size crosses
-          # ~10GB, so 4 separate near-duplicate multi-hundred-MB disk-caches were
-          # starving each other out. One shared cache stores that overlap once.
-          disk-cache: shared
           # Shared Maven/artifact download cache across all jobs (keyed by MODULE.bazel).
           repository-cache: true
           # Cache large individual external repos (Compose Desktop, AndroidX) separately.
@@ -389,6 +391,10 @@ jobs:
             ${{ runner.temp }}/bazel-jvm-build.log
             ${{ runner.temp }}/bazel-jvm-test.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Business-logic tests (no UI) ────────────────────────────────────────────
   bazel-business:
     name: Bazel business-logic tests
@@ -403,13 +409,13 @@ jobs:
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -463,6 +469,10 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-business-test.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Incremental coverage over the changed lines (scripts/ci/bazel-diff-coverage.py) ─────────────────────
   # One job per test tier, then the gate. A core-file change selects nearly every test and nothing is cached
   # for it (the change invalidates exactly the selected tests). Worst case seen: JVM 25 min, Android 21 min.
@@ -484,6 +494,7 @@ jobs:
       - uses: ./.github/actions/setup-coverage
         with:
           base-ref: ${{ github.base_ref }}
+          cache-prefix: linux-${{ matrix.tier }}
 
       - name: Run the selected tests under the JaCoCo agent
         env:
@@ -502,6 +513,10 @@ jobs:
           name: bazel-coverage-${{ matrix.tier }}
           path: ~/bazel-diff-coverage/*.xml
           retention-days: 7
+
+      - name: Report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
 
   bazel-diff-coverage:
     name: Bazel incremental coverage (changed lines)
@@ -591,6 +606,10 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
 
+      - name: Report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Android build ──────────────────────────────────────────────────────────
   bazel-android:
     name: Bazel Android build
@@ -628,13 +647,14 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
+          max-size: 6 GiB  # the emulator job alone writes 5.2 GB; a smaller store drops cached actions
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           # Main-only, like the other four jobs. This job used to save on PRs too, writing ~1.9 GB
@@ -699,6 +719,10 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-android-build.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Android unit tests ─────────────────────────────────────────────────────
   bazel-android-tests:
     name: Bazel Android unit tests
@@ -731,13 +755,14 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
+          max-size: 6 GiB  # the emulator job alone writes 5.2 GB; a smaller store drops cached actions
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across all 5 Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -788,15 +813,32 @@ jobs:
         with:
           log-files: ${{ runner.temp }}/bazel-android-tests.log
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Instrumented tests on an emulator ──────────────────────────────────────
   # rules_android 0.7.3 has no android_instrumentation_test, so third_party/android_instrumented
   # installs the APKs with adb and runs `am instrument`.
   bazel-android-emulator:
-    name: Bazel Android emulator tests
+    name: Bazel Android emulator tests (${{ matrix.android }})
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - android: Android 10
+            api-level: 29
+            report-only: false
+          # The version the app targets. Report-only until it has a week of clean runs; then it becomes the gate.
+          # Its image sets the app heap before zygote starts, so it does not have the 16 MB heap race of Android 10.
+          - android: Android 16
+            api-level: 36
+            report-only: true
+    continue-on-error: ${{ matrix.report-only }}
     permissions:
       checks: write  # the test-results check run
       contents: read
@@ -817,6 +859,10 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends unzip
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-android
+          max-size: 6 GiB  # the emulator job alone writes 5.2 GB; a smaller store drops cached actions
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Enable KVM for hardware acceleration
         run: |
@@ -828,7 +874,6 @@ jobs:
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -842,7 +887,7 @@ jobs:
       - name: Run instrumented tests on the emulator
         uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 29
+          api-level: ${{ matrix.api-level }}
           target: default
           arch: x86_64
           profile: pixel_5
@@ -850,9 +895,12 @@ jobs:
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -memory 2048
           disable-animations: true
           script: |
-            bazel test --config=android-device --config=remote-cache --flaky_test_attempts=2 //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+            bazel test --config=android-device --config=remote-cache --flaky_test_attempts=2 --test_env=INSTRUMENT_ARGS="-e notClass $BENCHMARKS" //kmp/src/androidInstrumentedTest/kotlin:kmp_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
             python3 scripts/ci/check-flaky-attempts.py bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests
             bazel test --config=android-device --config=remote-cache //androidApp:android_app_instrumented_tests || { adb logcat -d > instrumented-logcat.txt; exit 1; }
+        env:
+          # About 6 minutes of benchmarks that android-benchmark.yml runs: the first on every pull request, all three on main.
+          BENCHMARKS: dev.stapler.stelekit.benchmark.AndroidGraphBenchmark,dev.stapler.stelekit.performance.annotation.LibraryScrollSwitchResourceTest,dev.stapler.stelekit.performance.sketch.SketchCanvasBenchmarkTest
 
       # Real copies: the report action does not follow the bazel-testlogs symlink.
       - name: Collect test results
@@ -871,18 +919,22 @@ jobs:
           report_paths: 'instrumented-results/*.xml'
           fail_on_failure: true
           require_tests: true
-          check_name: Android Smoke Test Results
+          check_name: Android Smoke Test Results (${{ matrix.android }})
 
       - name: Upload test logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: bazel-android-emulator-logs
+          name: bazel-android-emulator-logs-api-${{ matrix.api-level }}
           path: |
             bazel-testlogs/androidApp/android_app_instrumented_tests/
             bazel-testlogs/kmp/src/androidInstrumentedTest/kotlin/kmp_instrumented_tests/
             instrumented-logcat.txt
           retention-days: 14
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
 
   # ── WASM/JS web build ─────────────────────────────────────────────────────
   # //kmp:web_app, built by Bazel alone (third_party/rules_kotlin_wasm, third_party/web_bundler).
@@ -899,12 +951,14 @@ jobs:
       - uses: ./.github/actions/ci-resource-monitor
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-web
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -973,6 +1027,10 @@ jobs:
           path: bazel-bin/kmp/web_dist.tar.gz
           retention-days: 7
 
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
+
   # ── Detekt (ADR-008) ────────────────────────────────────────────────────────
   # The lint gate.
   bazel-detekt:
@@ -987,13 +1045,13 @@ jobs:
           fetch-depth: 0  # full history needed for the baseline-ratchet merge-base diff below
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""  # use the runner image's Bazelisk; "1.x" needs a GitHub releases lookup that intermittently fails
-          # Shared across the Bazel jobs — see comment on bazel-jvm's setup step.
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: ${{ github.event_name != 'pull_request' }}
@@ -1034,3 +1092,7 @@ jobs:
           name: bazel-detekt-report
           path: bazel-bin/kmp/detekt_detekt_report.*
           retention-days: 7
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush

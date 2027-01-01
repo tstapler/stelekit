@@ -31,12 +31,13 @@ jobs:
           persist-credentials: false
 
       - uses: ./.github/actions/setup-bcp
+        with:
+          prefix: linux-jvm
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
         with:
           bazelisk-version: ""
-          disk-cache: shared
           repository-cache: true
           external-cache: true
           cache-save: false
@@ -138,6 +139,10 @@ jobs:
             kmp/build/reports/graph-load-wall.jfr
             kmp/build/reports/graph-load.jfr
           retention-days: 30
+
+      - name: Publish and report the Bazel cache
+        if: always()
+        uses: ./.github/actions/bcp-flush
 
   commit-history:
     name: Commit benchmark summary

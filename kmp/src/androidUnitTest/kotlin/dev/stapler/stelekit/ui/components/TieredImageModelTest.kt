@@ -32,6 +32,8 @@ private class MemoryFileSystem : FileSystem {
     /** When set, existence checks for [blockedPath] wait on it, holding that lookup pending. */
     @Volatile var blockedPath: String? = null
     @Volatile var gate: CountDownLatch? = null
+    /** When set, reading [blockedReadPath] waits on [gate], holding thumbnail generation pending. */
+    @Volatile var blockedReadPath: String? = null
     private val dirs = mutableSetOf<String>()
 
     override fun getDefaultGraphPath() = "/graph"
@@ -52,7 +54,13 @@ private class MemoryFileSystem : FileSystem {
     override fun deleteFile(path: String) = files.remove(path) != null
     override fun pickDirectory(): String? = null
     override fun getLastModifiedTime(path: String): Long? = null
-    override fun readFileBytes(path: String): ByteArray? = files[path]
+    override fun readFileBytes(path: String): ByteArray? {
+        if (path == blockedReadPath) {
+            gateReached.countDown()
+            gate?.await()
+        }
+        return files[path]
+    }
     override fun writeFileBytes(path: String, data: ByteArray): Boolean { files[path] = data; return true }
 }
 
@@ -123,6 +131,27 @@ class TieredImageModelTest {
         rule.waitUntil(timeoutMillis = 10_000) { state.value.model != null }
         assertTrue(assertNotNull(state.value.model).endsWith(".thumb.jpg"), state.value.toString())
         assertNull(state.value.placeholder)
+    }
+
+    @Test
+    fun `thumbnail tier stays empty while the thumbnail is being generated`() {
+        fs.files["/graph/assets/generating.png"] = png(600, 400)
+        // Only generation reads the original's bytes, so this gate is past the existing() lookup.
+        val gate = CountDownLatch(1)
+        fs.gate = gate
+        fs.blockedReadPath = "/graph/assets/generating.png"
+        val state = modelFor("../assets/generating.png", ImageTier.THUMBNAIL)
+        try {
+            // waitUntil pumps the main looper, which the producer needs to get from existing() to ensure().
+            rule.waitUntil(timeoutMillis = 10_000) { fs.gateReached.count == 0L }
+            rule.waitForIdle()
+            assertNull(state.value.model, "original must not be handed to Coil while the thumbnail is generated")
+        } finally {
+            gate.countDown()
+        }
+
+        rule.waitUntil(timeoutMillis = 10_000) { state.value.model != null }
+        assertTrue(assertNotNull(state.value.model).endsWith(".thumb.jpg"), state.value.toString())
     }
 
     @Test

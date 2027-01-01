@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Feature request
-    url: ../../discussions/new?category=ideas
-    about: Suggest an idea or improvement for SteleKit
+  - name: Early idea
+    url: https://github.com/tstapler/stelekit/discussions/new?category=ideas
+    about: Not sure yet what you need? Talk it over in Discussions first. If you can describe the problem, use the Feature Request form.
   - name: Questions & Help
-    url: ../../discussions/new?category=q-a
+    url: https://github.com/tstapler/stelekit/discussions/new?category=q-a
     about: Ask a question about using SteleKit

@@ -1,11 +1,27 @@
 package dev.stapler.stelekit.ui.components
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import dev.stapler.stelekit.ui.LocalWindowSizeClass
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import dev.stapler.stelekit.ui.WindowSizeClass
 
 /** Font size and line height for one heading level. */
 internal data class HeadingSpec(val fontSize: TextUnit, val lineHeight: TextUnit)
+
+/** The one text style of a heading, for both the viewer and the editor so text does not jump on focus. */
+@Composable
+internal fun headingTextStyle(level: Int): TextStyle {
+    val spec = headingSpec(level, LocalWindowSizeClass.current)
+    return MaterialTheme.typography.bodyMedium.copy(
+        fontSize = spec.fontSize,
+        lineHeight = spec.lineHeight,
+        fontWeight = if (level <= 3) FontWeight.Bold else FontWeight.SemiBold,
+    )
+}
 
 /**
  * Heading metrics against the 14sp block body. COMPACT (phones) is deliberately flat: little

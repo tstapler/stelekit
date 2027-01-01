@@ -1,5 +1,9 @@
 package dev.stapler.stelekit.ui.screens
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
+import dev.stapler.stelekit.ui.density.rememberDensityAnchor
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -39,6 +43,7 @@ import dev.stapler.stelekit.ui.components.EditorToolbar
 import dev.stapler.stelekit.ui.components.LocalNotesPath
 import dev.stapler.stelekit.ui.components.asLazyKey
 import dev.stapler.stelekit.ui.components.SuggestionItem
+import dev.stapler.stelekit.ui.components.linkAt
 import dev.stapler.stelekit.ui.components.typedItems
 import dev.stapler.stelekit.ui.components.SuggestionNavigatorPanel
 import dev.stapler.stelekit.performance.NavigationTracingEffect
@@ -140,6 +145,9 @@ fun JournalsView(
             .fillMaxSize()
             .imePadding()
     ) {
+        val metrics = currentBlockMetrics()
+        val densityAnchor = rememberDensityAnchor(listState)
+        CompositionLocalProvider(LocalDensityAnchor provides densityAnchor) {
         LazyColumn(
             state = listState,
             // GAP-010: suspend scroll for the duration of any active block drag (see
@@ -147,7 +155,8 @@ fun JournalsView(
             userScrollEnabled = !isAnyBlockDragging.value,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp)
+                .onGloballyPositioned { densityAnchor?.viewport = it }
+                .padding(horizontal = metrics.pageHorizontalPadding)
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = {
                         focusManager.clearFocus()
@@ -157,7 +166,7 @@ fun JournalsView(
                         viewModel.clearSelection()
                     })
                 },
-            contentPadding = PaddingValues(top = 16.dp, bottom = toolbarHeightDp + 8.dp)
+            contentPadding = PaddingValues(top = metrics.chrome.pageTopPadding, bottom = toolbarHeightDp + 8.dp)
         ) {
             if (tagSuggestionViewModel != null && tagSuggestionViewModel.hasLlmProvider) {
                 item(key = "scan_banner") {
@@ -273,9 +282,9 @@ fun JournalsView(
                     onAutoSelectForDrag = { blockUuid -> viewModel.enterSelectionMode(BlockUuid(blockUuid)) },
                 )
 
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.journalDayGap))
                 HorizontalDivider(
-                    modifier = Modifier.padding(vertical = 16.dp),
+                    modifier = Modifier.padding(vertical = metrics.chrome.journalDividerPadding),
                     color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
                 )
             }
@@ -292,6 +301,7 @@ fun JournalsView(
                 }
             }
         }
+        } // CompositionLocalProvider(LocalDensityAnchor)
 
         // Suggestion navigator panel — shown above toolbar when active
         if (navigatorSuggestions.isNotEmpty()) {
@@ -299,17 +309,11 @@ fun JournalsView(
                 suggestions = navigatorSuggestions,
                 currentIndex = navigatorIndex,
                 onLink = {
-                    val item = navigatorSuggestions[navigatorIndex]
-                    val block = allBlocks.values.flatten().find { it.uuid.value == item.blockUuid }
-                    if (block != null) {
-                        val safeEnd = item.contentEnd.coerceAtMost(block.content.length)
-                        val safeStart = item.contentStart.coerceIn(0, safeEnd)
-                        val newContent = block.content.substring(0, safeStart) +
-                            "[[${item.canonicalName}]]" +
-                            block.content.substring(safeEnd)
-                        viewModel.updateBlockContent(BlockUuid(item.blockUuid), newContent, block.version)
-                    }
-                    val updated = navigatorSuggestions.toMutableList().also { it.removeAt(navigatorIndex) }
+                    val updated = navigatorSuggestions.linkAt(
+                        navigatorIndex,
+                        content = { uuid -> viewModel.blockStateManager.contentOf(BlockUuid(uuid)) },
+                        write = { uuid, text -> viewModel.blockStateManager.linkInBlock(BlockUuid(uuid), text) },
+                    )
                     navigatorSuggestions = updated
                     if (updated.isNotEmpty()) navigatorIndex = navigatorIndex.coerceAtMost(updated.size - 1)
                 },
@@ -472,9 +476,13 @@ private fun JournalEntry(
     Column(modifier = modifier) {
         // Journal date header with optional conflict indicator and overflow menu
         var menuExpanded by remember { mutableStateOf(false) }
+        val chrome = currentBlockMetrics().chrome
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(bottom = 16.dp, top = 8.dp)
+            modifier = Modifier.padding(
+                bottom = chrome.dateHeaderBottomPadding,
+                top = chrome.dateHeaderTopPadding,
+            )
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -557,6 +565,7 @@ private fun JournalEntry(
             isInSelectionMode = isInSelectionMode,
             suggestionMatcher = suggestionMatcher,
             formatEvents = formatEvents,
+            todoToggleEvents = todoToggleEvents,
             onAddBlockToPage = { onAddBlockToPage(page.uuid.value) },
             onStartEditing = onStartEditing,
             onStopEditing = onStopEditing,

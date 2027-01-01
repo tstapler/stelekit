@@ -425,6 +425,14 @@ internal fun GraphContentActiveShell(
             dev.stapler.stelekit.ui.components.sheet.LocalTableActivation provides tableActivation,
             dev.stapler.stelekit.ui.components.LocalTablePreferences provides viewModel.tablePreferences,
             dev.stapler.stelekit.ui.components.LocalStripsLinkTracking provides stripsLinkTracking,
+            dev.stapler.stelekit.ui.density.LocalDensityController provides viewModel.densityController,
+            dev.stapler.stelekit.ui.density.LocalDensityContext provides viewModel.densityController.preferences.prefs.let {
+                dev.stapler.stelekit.ui.density.DensityContext(
+                    format = it.format,
+                    mode = it.mode,
+                    relaxWhileEditing = it.relaxWhileEditing,
+                )
+            },
             LocalWindowSizeClass provides windowSizeClass,
             LocalOpenSearchWithText provides { text -> viewModel.setSearchDialogVisible(true, text) },
             LocalFileSystem provides effectiveFileSystem,
@@ -511,6 +519,10 @@ internal fun GraphContentActiveShell(
                     onGoForward = { viewModel.goForward() },
                     onMenuToggle = { viewModel.toggleSidebar() },
                     onShareClick = { viewModel.showShareDialog() },
+                    densityFormat = viewModel.densityController.preferences.prefs.format,
+                    onDensityChange = {
+                        viewModel.densityController.requestFormat(it, dev.stapler.stelekit.ui.density.DensityTrigger.TOP_BAR)
+                    },
                     onShowDebugMenu = if (DebugBuildConfig.isDebugBuild) {{ viewModel.showDebugMenu() }} else null,
                 )
             },

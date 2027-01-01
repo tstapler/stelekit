@@ -13,6 +13,7 @@ import dev.stapler.stelekit.model.PageUuid
 import dev.stapler.stelekit.outliner.BlockSorter
 import dev.stapler.stelekit.performance.DebounceManager
 import dev.stapler.stelekit.repository.BlockRepository
+import dev.stapler.stelekit.repository.wouldCreateCycle
 import dev.stapler.stelekit.repository.DirectRepositoryWrite
 import dev.stapler.stelekit.repository.PageRepository
 import dev.stapler.stelekit.ui.screens.FormatAction
@@ -20,6 +21,7 @@ import dev.stapler.stelekit.util.FractionalIndexing
 import dev.stapler.stelekit.domain.RawBlock
 import dev.stapler.stelekit.util.UuidGenerator
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -51,6 +53,8 @@ import dev.stapler.stelekit.model.EffectiveNotesPath
 private const val MAX_OUTSTANDING_CONTENTS = 16
 private const val OUTSTANDING_MAX_AGE = 64
 private const val MAX_TRACKED_BLOCKS = 8
+
+internal const val NO_SIBLING_TO_MOVE_PAST = "No sibling to move past"
 
 /**
  * Single source of truth for block state across all screens (JournalsView, PageView).
@@ -164,6 +168,16 @@ class BlockStateManager(
         writeActor?.execute { blockRepository.moveBlockDown(uuid) }
             ?: blockRepository.moveBlockDown(uuid)
 
+    private val _moveNotices = MutableSharedFlow<String>(extraBufferCapacity = 1)
+
+    /** Why a move did nothing, for the toolbar to show and announce. */
+    val moveNotices: SharedFlow<String> = _moveNotices.asSharedFlow()
+
+    private fun List<Block>.siblingsOf(blockUuid: BlockUuid): List<Block> {
+        val parent = firstOrNull { it.uuid == blockUuid }?.parentUuid
+        return filter { it.parentUuid == parent }.sortedBy { it.position }
+    }
+
     // ---- Active page sessions ----
 
     private val _activePageUuids = MutableStateFlow<Set<String>>(emptySet())
@@ -249,6 +263,43 @@ class BlockStateManager(
     /** Foreign table edits that arrived while the raw editor had the block open: block -> (local content then, foreign content). */
     private val deferredForeign = MutableStateFlow<Map<String, Pair<String, String>>>(emptyMap())
 
+    /**
+     * Which blocks' text the database may not hold yet: writes issued and not returned, and when each block was last
+     * edited. A read of the database is only as new as the moment it started, so [mergeBlocks] takes a copy from before
+     * the read and leaves alone the text of every block edited since, or still being written then.
+     */
+    private data class TextEdits(
+        val ordinal: Long = 0,
+        val inFlight: Map<String, Int> = emptyMap(),
+        val lastEdit: Map<String, Long> = emptyMap(),
+        /** Lines joined onto another one, which the database may still hold, and their pages. */
+        val joinedAway: Map<String, String> = emptyMap(),
+    ) {
+        fun aheadOf(mark: TextEdits): Set<String> =
+            inFlight.keys + mark.inFlight.keys + lastEdit.filterValues { it > mark.ordinal }.keys
+
+        fun joinedAwaySince(mark: TextEdits): Set<String> =
+            if (joinedAway.isEmpty()) emptySet() else joinedAway.keys intersect aheadOf(mark)
+
+        fun isJoining(pageUuid: String): Boolean = joinedAway.any { (line, page) -> page == pageUuid && line in inFlight }
+    }
+
+    private val textEdits = MutableStateFlow(TextEdits())
+
+    private fun noteTextEdit(uuidStr: String) = textEdits.update {
+        val next = it.ordinal + 1
+        it.copy(
+            ordinal = next,
+            inFlight = it.inFlight + (uuidStr to (it.inFlight[uuidStr] ?: 0) + 1),
+            lastEdit = it.lastEdit + (uuidStr to next),
+        )
+    }
+
+    private fun noteTextWritten(uuidStr: String) = textEdits.update {
+        val left = (it.inFlight[uuidStr] ?: 1) - 1
+        it.copy(inFlight = if (left > 0) it.inFlight + (uuidStr to left) else it.inFlight - uuidStr)
+    }
+
     /** Returns the remaining pending-write count for [uuidStr] after decrementing by one. */
     private fun decrementPendingContentWrite(uuidStr: String): Int {
         var remaining = 0
@@ -284,7 +335,7 @@ class BlockStateManager(
      * Type: [MutableStateFlow]<[Set]<[String]>> (not CopyOnWriteArraySet).
      *
      * Lifecycle (coroutine-sequential in [addBlockToPage]):
-     *   1. UUID added immediately before [blockRepository.saveBlock] is called
+     *   1. UUID added before the block is put in [_blocks], so that no refresh in between can drop it
      *   2. UUID removed immediately after [blockRepository.saveBlock] returns
      * Once removed, the next [mergeBlocks] call will find the block in [incomingBlocks] and
      * treat it as confirmed.
@@ -353,17 +404,16 @@ class BlockStateManager(
             ?.key ?: return@launch
         val before = takePageSnapshot(pageUuid)
         val toDelete = subtreeDedup(selected, pageUuid)
-        writeDeleteBulk(toDelete, deleteChildren = true)
-        val refreshed = blockRepository.getBlocksForPage(PageUuid(pageUuid)).first().getOrNull() ?: emptyList()
-        _blocks.update { state ->
-            state.toMutableMap().apply { put(pageUuid, refreshed) }
+        inUndoOrder {
+            writeDeleteBulk(toDelete, deleteChildren = true)
+            pullBlocksForPage(PageUuid(pageUuid))
+            queueDiskSave(pageUuid)
+            val after = takePageSnapshot(pageUuid)
+            record(
+                undo = { restorePageToSnapshot(pageUuid, before) },
+                redo = { restorePageToSnapshot(pageUuid, after) }
+            )
         }
-        queueDiskSave(pageUuid)
-        val after = takePageSnapshot(pageUuid)
-        record(
-            undo = { restorePageToSnapshot(pageUuid, before) },
-            redo = { restorePageToSnapshot(pageUuid, after) }
-        )
         clearSelection()
     }
 
@@ -506,65 +556,73 @@ class BlockStateManager(
             listOf(existingRightSibling.copy(leftUuid = lastPastedRootNewUuid.let { dev.stapler.stelekit.model.BlockUuid(it) }))
         else emptyList()
 
-        var success = true
-        writeActor?.execute {
-            blockRepository.saveBlocksAtomicWithChainRepair(pastedBlocks, chainRepair)
-                .onLeft { logger.error("pasteBlocks: atomic write failed: $it"); success = false }
-            Unit.right()
-        } ?: run {
-            blockRepository.saveBlocksAtomicWithChainRepair(pastedBlocks, chainRepair)
-                .onLeft { logger.error("pasteBlocks: atomic write failed: $it"); success = false }
-        }
-
-        // BUG 4 fix: remove pending after write completes
-        pendingNewBlockUuids.update { it - newUuids }
-
-        if (!success) return  // BUG 5 fix: early exit on DB error
-
-        // 7. Update in-memory state and persist
-        val repairedExisting = if (existingRightSibling != null && lastPastedRootNewUuid != null)
-            allBlocks.map { if (it.uuid == existingRightSibling.uuid) it.copy(leftUuid = dev.stapler.stelekit.model.BlockUuid(lastPastedRootNewUuid)) else it }
-        else allBlocks
-        _blocks.update { state -> state + (pageUuidStr to (repairedExisting + pastedBlocks)) }
-        queueDiskSave(pageUuidStr)
-
-        if (replaceBlankTarget && afterBlock.content.isBlank() && allBlocks.none { it.parentUuid == afterBlock.uuid }) {
-            writeDeleteBlockStructural(afterBlock.uuid, afterBlock.pageUuid)
-                .onRight {
-                    _blocks.update { state ->
-                        state + (pageUuidStr to state[pageUuidStr].orEmpty().filter { it.uuid != afterBlock.uuid })
-                    }
-                    queueDiskSave(pageUuidStr)
-                }
-                .onLeft { logger.error("pasteClipboardBlocks: could not remove blank target: $it") }
-        }
-
-        // Handle CUT: delete original blocks after successful paste
-        if (clip.isCut) {
-            val cutUuids = clipBlocks.map { it.uuid }
-            var cutSuccess = true
+        inUndoOrder {
+            var success = true
             writeActor?.execute {
-                blockRepository.deleteBulk(cutUuids, deleteChildren = false)
-                    .onLeft { logger.error("pasteBlocks CUT: delete originals failed: $it"); cutSuccess = false }
+                blockRepository.saveBlocksAtomicWithChainRepair(pastedBlocks, chainRepair)
+                    .onLeft { logger.error("pasteBlocks: atomic write failed: $it"); success = false }
                 Unit.right()
-            } ?: blockRepository.deleteBulk(cutUuids, deleteChildren = false)
-                .onLeft { logger.error("pasteBlocks CUT: delete originals failed (no actor): $it"); cutSuccess = false }
-
-            if (cutSuccess) {
-                val cutUuidSet = cutUuids.map { it.value }.toSet()
-                _blocks.update { state ->
-                    state.mapValues { (_, blocks) -> blocks.filter { it.uuid.value !in cutUuidSet } }
-                }
-                _blockClipboard.value = BlockClipboard()
+            } ?: run {
+                blockRepository.saveBlocksAtomicWithChainRepair(pastedBlocks, chainRepair)
+                    .onLeft { logger.error("pasteBlocks: atomic write failed: $it"); success = false }
             }
-        }
 
-        // 8. Record undo
-        val after = takePageSnapshot(pageUuidStr)
-        record(
-            undo = { restorePageToSnapshot(pageUuidStr, before) },
-            redo = { restorePageToSnapshot(pageUuidStr, after) }
-        )
+            // BUG 4 fix: remove pending after write completes
+            pendingNewBlockUuids.update { it - newUuids }
+
+            if (!success) return  // BUG 5 fix: early exit on DB error
+
+            // 7. Update in-memory state and persist
+            //    Onto the page as it is now: it may have been typed in while the write waited.
+            _blocks.update { state ->
+                val existing = (state[pageUuidStr] ?: allBlocks).filter { it.uuid.value !in newUuids }.map {
+                    if (it.uuid == existingRightSibling?.uuid && lastPastedRootNewUuid != null) it.copy(leftUuid = BlockUuid(lastPastedRootNewUuid)) else it
+                }
+                state + (pageUuidStr to (existing + pastedBlocks))
+            }
+            queueDiskSave(pageUuidStr)
+
+            val targetIsBlank = blocksForPage(pageUuidStr).let { page ->
+                page.find { it.uuid == afterBlock.uuid }?.content?.isBlank() == true && page.none { it.parentUuid == afterBlock.uuid }
+            }
+            if (replaceBlankTarget && targetIsBlank) {
+                writeDeleteBlockStructural(afterBlock.uuid, afterBlock.pageUuid)
+                    .onRight {
+                        _blocks.update { state ->
+                            state + (pageUuidStr to state[pageUuidStr].orEmpty().filter { it.uuid != afterBlock.uuid })
+                        }
+                        queueDiskSave(pageUuidStr)
+                    }
+                    .onLeft { logger.error("pasteClipboardBlocks: could not remove blank target: $it") }
+            }
+
+            // Handle CUT: delete original blocks after successful paste
+            if (clip.isCut) {
+                val cutUuids = clipBlocks.map { it.uuid }
+                var cutSuccess = true
+                writeActor?.execute {
+                    blockRepository.deleteBulk(cutUuids, deleteChildren = false)
+                        .onLeft { logger.error("pasteBlocks CUT: delete originals failed: $it"); cutSuccess = false }
+                    Unit.right()
+                } ?: blockRepository.deleteBulk(cutUuids, deleteChildren = false)
+                    .onLeft { logger.error("pasteBlocks CUT: delete originals failed (no actor): $it"); cutSuccess = false }
+
+                if (cutSuccess) {
+                    val cutUuidSet = cutUuids.map { it.value }.toSet()
+                    _blocks.update { state ->
+                        state.mapValues { (_, blocks) -> blocks.filter { it.uuid.value !in cutUuidSet } }
+                    }
+                    _blockClipboard.value = BlockClipboard()
+                }
+            }
+
+            // 8. Record undo
+            val after = takePageSnapshot(pageUuidStr)
+            record(
+                undo = { restorePageToSnapshot(pageUuidStr, before) },
+                redo = { restorePageToSnapshot(pageUuidStr, after) }
+            )
+        }
     }
 
     /**
@@ -582,6 +640,13 @@ class BlockStateManager(
         val pageUuid = _blocks.value.entries
             .find { (_, blocks) -> blocks.any { it.uuid.value in selected } }
             ?.key ?: return@launch
+
+        // A target inside the moved subtree would detach it from the page: move nothing.
+        val parents = _blocks.value[pageUuid].orEmpty().associate { it.uuid to it.parentUuid }
+        if (selected.any { wouldCreateCycle(BlockUuid(it), newParentUuid) { uuid -> parents[uuid] } }) {
+            clearSelection()
+            return@launch
+        }
 
         val before = takePageSnapshot(pageUuid)
 
@@ -610,26 +675,25 @@ class BlockStateManager(
             siblings.firstOrNull()?.position
         }
 
-        // Move each block in sorted order, generating sequential fractional keys
-        var prevMovePosition: String? = afterPosition
-        toMove.forEach { uuid ->
-            val newPos = dev.stapler.stelekit.util.FractionalIndexing.generateKeyBetween(prevMovePosition, nextSiblingPosition)
-            prevMovePosition = newPos
-            writeMoveBlock(BlockUuid(uuid), newParentUuid, newPos)
-        }
+        inUndoOrder {
+            // Move each block in sorted order, generating sequential fractional keys
+            var prevMovePosition: String? = afterPosition
+            toMove.forEach { uuid ->
+                val newPos = dev.stapler.stelekit.util.FractionalIndexing.generateKeyBetween(prevMovePosition, nextSiblingPosition)
+                prevMovePosition = newPos
+                writeMoveBlock(BlockUuid(uuid), newParentUuid, newPos)
+            }
 
-        // Refresh state
-        val refreshed = blockRepository.getBlocksForPage(PageUuid(pageUuid)).first().getOrNull() ?: emptyList()
-        _blocks.update { state ->
-            state.toMutableMap().apply { put(pageUuid, refreshed) }
-        }
-        queueDiskSave(pageUuid)
+            // Refresh state
+            pullBlocksForPage(PageUuid(pageUuid))
+            queueDiskSave(pageUuid)
 
-        val after = takePageSnapshot(pageUuid)
-        record(
-            undo = { restorePageToSnapshot(pageUuid, before) },
-            redo = { restorePageToSnapshot(pageUuid, after) }
-        )
+            val after = takePageSnapshot(pageUuid)
+            record(
+                undo = { restorePageToSnapshot(pageUuid, before) },
+                redo = { restorePageToSnapshot(pageUuid, after) }
+            )
+        }
         clearSelection()
     }
 
@@ -670,6 +734,19 @@ class BlockStateManager(
         _undoRecordCount.update { it + 1 }
     }
 
+    /**
+     * Runs an edit that is recorded only once the database has it, with its place in the history taken now: what is typed
+     * while it waits is undone before it, not after.
+     */
+    private inline fun inUndoOrder(edit: BlockUndoManager.Place.() -> Unit) {
+        val place = undoManager.reserve()
+        try {
+            place.edit()
+        } finally {
+            if (place.close()) _undoRecordCount.update { it + 1 }
+        }
+    }
+
     override fun undo(): Job = undoManager.undo()
     override fun redo(): Job = undoManager.redo()
 
@@ -684,11 +761,12 @@ class BlockStateManager(
      */
     private suspend fun pullBlocksForPage(pageUuid: PageUuid) {
         val pageUuidStr = pageUuid.value
+        val mark = textEdits.value
         val result = blockRepository.getBlocksForPage(pageUuid).first()
         val incomingBlocks = result.getOrNull() ?: return
         _blocks.update { current ->
             val localBlocks = current[pageUuidStr] ?: emptyList()
-            val merged = mergeBlocks(localBlocks, incomingBlocks)
+            val merged = mergeBlocks(localBlocks, incomingBlocks, mark)
             current + (pageUuidStr to merged)
         }
     }
@@ -744,7 +822,10 @@ class BlockStateManager(
                                     if (event.pageUuid != pageUuid) return@collect
                                     _blocks.update { current ->
                                         val localBlocks = current[pageUuidStr] ?: emptyList()
-                                        current + (pageUuidStr to mergeBlocks(localBlocks, event.blocks))
+                                        // The event may have waited here while a later edit was written: that edit's own
+                                        // confirmation is still behind it in this queue.
+                                        val unconfirmed = _pendingContentWriteCounts.value.keys
+                                        current + (pageUuidStr to mergeBlocks(localBlocks, event.blocks, alsoAhead = unconfirmed))
                                     }
                                 }
                                 is BlockUpdateEvent.BlockContentPatched -> {
@@ -809,7 +890,9 @@ class BlockStateManager(
             observationJobs.remove(pageUuidStr)?.cancel()
             val blockUuids = _blocks.value[pageUuidStr]?.map { it.uuid.value } ?: emptyList()
             _dirtyBlocks.update { m -> m - blockUuids.toSet() }
+            _pendingContentWriteCounts.update { m -> m - blockUuids.toSet() }
             outstandingWrites.update { m -> m - blockUuids.toSet() }
+            textEdits.update { it.copy(lastEdit = it.lastEdit - blockUuids.toSet(), joinedAway = it.joinedAway.filterKeys { line -> line in it.inFlight }) }
             deferredForeign.update { m -> m - blockUuids.toSet() }
         }
     }
@@ -826,12 +909,33 @@ class BlockStateManager(
      * Dirty blocks keep their local version; clean blocks accept the DB version.
      * Pending new blocks (optimistically inserted, DB write still in-flight) are
      * preserved at the end of the list so they don't disappear on reactive re-emissions.
+     *
+     * [mark] is [textEdits] from before the blocks were read. The dirty versions alone cannot protect a keystroke: the
+     * database counts a split or a merge that the editor's numbering does not, so its older text can carry the higher version.
      */
-    private fun mergeBlocks(localBlocks: List<Block>, incomingBlocks: List<Block>): List<Block> {
+    private fun mergeBlocks(
+        localBlocks: List<Block>,
+        incomingBlocks: List<Block>,
+        mark: TextEdits = textEdits.value,
+        alsoAhead: Set<String> = emptySet(),
+    ): List<Block> {
+        // A block whose text arrives as it is here has caught up, also when its write has yet to return: treating it as
+        // ahead would leave it marked unsaved with no later emission to clear the mark.
+        val local = localBlocks.associateBy { it.uuid }
+        val caughtUp = incomingBlocks.filter { local[it.uuid]?.content == it.content }.mapTo(HashSet()) { it.uuid.value }
+        val edits = textEdits.value
+        val ahead = edits.aheadOf(mark) + alsoAhead - caughtUp
+        val joinedAway = edits.joinedAwaySince(mark).filterTo(HashSet()) { BlockUuid(it) !in local }
         val result = BlockTreeAlgorithms.mergeBlocks(
             localBlocks = localBlocks,
-            incomingBlocks = incomingBlocks,
-            dirtyBlocks = _dirtyBlocks.value,
+            incomingBlocks = if (joinedAway.isEmpty()) {
+                incomingBlocks
+            } else {
+                // Read before the join was written: its line is gone, and that line's children have moved already.
+                incomingBlocks.filter { it.uuid.value !in joinedAway }
+                    .map { if (it.parentUuid?.value in joinedAway) local[it.uuid] ?: it else it }
+            },
+            dirtyBlocks = _dirtyBlocks.value + ahead.associateWith { Long.MAX_VALUE },
             pendingNewBlockUuids = pendingNewBlockUuids.value,
         )
         if (result.clearedDirtyUuids.isNotEmpty()) {
@@ -971,7 +1075,9 @@ class BlockStateManager(
     // ---- Editing focus management ----
 
     override fun requestEditBlock(blockUuid: BlockUuid?, cursorIndex: Int?) {
-        if (blockUuid == null || blockUuid != _editingBlockUuid.value) _editingSelectionRange.value = null
+        // The field reports its selection a frame later; until then the asked-for cursor is the best answer there is.
+        if (cursorIndex != null) _editingSelectionRange.value = cursorIndex..cursorIndex
+        else if (blockUuid == null || blockUuid != _editingBlockUuid.value) _editingSelectionRange.value = null
         val previous = _editingBlockUuid.value
         _editingBlockUuid.value = blockUuid
         _editingCursorIndex.value = cursorIndex
@@ -1031,7 +1137,7 @@ class BlockStateManager(
      * silently overwriting unsaved edits with a stale snapshot.
      */
     private suspend fun findBlockOrNull(blockUuid: BlockUuid): Block? =
-        _blocks.value.values.flatten().find { it.uuid == blockUuid }
+        _blocks.value.values.firstNotNullOfOrNull { page -> page.find { it.uuid == blockUuid } }
             ?: blockRepository.getBlockByUuid(blockUuid).first().getOrNull()
 
     // Per-block mutex guarding the read-modify-write sequence in the text/link insertion
@@ -1057,6 +1163,10 @@ class BlockStateManager(
     private suspend fun contentMutationMutex(blockUuid: BlockUuid): Mutex =
         contentMutationMutexGuard.withLock { contentMutationMutexes.getOrPut(blockUuid.value) { Mutex() } }
 
+    /** Where the cursor is now. The index is where editing was last asked to start, and typing leaves it behind. */
+    private fun liveCursor(blockUuid: BlockUuid): Int? =
+        _editingSelectionRange.value?.last?.takeIf { _editingBlockUuid.value == blockUuid }
+
     /**
      * Inserts [text] at the cursor position for the given block.
      * Used for image attachment markdown insertion (`![alt](path)`).
@@ -1068,12 +1178,11 @@ class BlockStateManager(
         scope.launch {
             contentMutationMutex(blockUuid).withLock {
                 val block = findBlockOrNull(blockUuid) ?: return@withLock
-                val cursor = overrideCursorIndex ?: _editingCursorIndex.value ?: block.content.length
+                val cursor = overrideCursorIndex ?: liveCursor(blockUuid) ?: _editingCursorIndex.value ?: block.content.length
                 val safePos = cursor.coerceIn(0, block.content.length)
                 val newContent = block.content.substring(0, safePos) + text + block.content.substring(safePos)
                 val newVersion = block.version + 1
-                applyBlockContentUpdate(blockUuid, newContent, newVersion)
-                requestEditBlock(blockUuid, safePos + text.length)
+                applyBlockContentUpdate(blockUuid, newContent, newVersion, cursor = safePos + text.length)
             }
         }
     }
@@ -1092,8 +1201,7 @@ class BlockStateManager(
                 val safePos = block.content.length
                 val newContent = block.content + text
                 val newVersion = block.version + 1
-                applyBlockContentUpdate(blockUuid, newContent, newVersion)
-                requestEditBlock(blockUuid, safePos + text.length)
+                applyBlockContentUpdate(blockUuid, newContent, newVersion, cursor = safePos + text.length)
             }
         }
     }
@@ -1109,13 +1217,12 @@ class BlockStateManager(
         scope.launch {
             contentMutationMutex(blockUuid).withLock {
                 val block = findBlockOrNull(blockUuid) ?: return@withLock
-                val cursor = overrideCursorIndex ?: _editingCursorIndex.value ?: block.content.length
-                val linkText = "[[$pageName]]"
+                val cursor = overrideCursorIndex ?: liveCursor(blockUuid) ?: _editingCursorIndex.value ?: block.content.length
+                val linkText = "[[${pageName.trim()}]]"
                 val safePos = cursor.coerceIn(0, block.content.length)
                 val newContent = block.content.substring(0, safePos) + linkText + block.content.substring(safePos)
                 val newVersion = block.version + 1
-                applyBlockContentUpdate(blockUuid, newContent, newVersion)
-                requestEditBlock(blockUuid, safePos + linkText.length)
+                applyBlockContentUpdate(blockUuid, newContent, newVersion, cursor = safePos + linkText.length)
             }
         }
     }
@@ -1137,13 +1244,19 @@ class BlockStateManager(
         scope.launch {
             contentMutationMutex(blockUuid).withLock {
                 val block = findBlockOrNull(blockUuid) ?: return@withLock
-                val safeStart = selectionStart.coerceIn(0, block.content.length)
-                val safeEnd = selectionEnd.coerceIn(safeStart, block.content.length)
-                val linkText = "[[$pageName]]"
+                // A phone's word selection often ends with the space after the word: that space stays outside the link.
+                val selected = block.content.substring(
+                    selectionStart.coerceIn(0, block.content.length),
+                    selectionEnd.coerceIn(0, block.content.length),
+                )
+                val blank = selected.isBlank()
+                val safeStart = selectionStart.coerceIn(0, block.content.length) +
+                    if (blank) 0 else selected.length - selected.trimStart().length
+                val safeEnd = safeStart + if (blank) selected.length else selected.trim().length
+                val linkText = "[[${pageName.trim()}]]"
                 val newContent = block.content.substring(0, safeStart) + linkText + block.content.substring(safeEnd)
                 val newVersion = block.version + 1
-                applyBlockContentUpdate(blockUuid, newContent, newVersion)
-                requestEditBlock(blockUuid, safeStart + linkText.length)
+                applyBlockContentUpdate(blockUuid, newContent, newVersion, cursor = safeStart + linkText.length)
             }
         }
     }
@@ -1195,6 +1308,10 @@ class BlockStateManager(
      * Optimistically update block content. Updates local state immediately,
      * marks the block as dirty, and persists to DB asynchronously.
      *
+     * Undispatched, so that by the time this returns a loaded block holds the new text and its write is queued:
+     * keystrokes apply in the order they were typed, and a command that follows them (Enter, a link from the picker)
+     * reads what was typed rather than what the database had caught up with.
+     *
      * Does not acquire the per-block lock itself — callers that already hold it
      * (insertTextAtCursor, insertLinkAtCursor, replaceSelectionWithLink) call
      * [applyBlockContentUpdate] directly instead of going through this Job-launching entry
@@ -1205,9 +1322,30 @@ class BlockStateManager(
         newContent: String,
         newVersion: Long,
         restoreEditFocus: Boolean,
-    ): Job = scope.launch {
+    ): Job = scope.launch(start = CoroutineStart.UNDISPATCHED) {
         applyBlockContentUpdate(blockUuid, newContent, newVersion, restoreEditFocus)
     }
+
+    /** The text of a loaded block as of now, typed text included; a composed copy can be a frame behind. */
+    fun contentOf(blockUuid: BlockUuid): String? =
+        _blocks.value.values.firstNotNullOfOrNull { page -> page.find { it.uuid == blockUuid } }?.content
+
+    /** Saves [newContent] for a line that is not necessarily open, so undoing it does not open the editor either. */
+    fun linkInBlock(blockUuid: BlockUuid, newContent: String): Job =
+        updateBlockContent(blockUuid, newContent, newVersion = 0, restoreEditFocus = false)
+
+    /**
+     * Replaces the block's text with [newContent] on behalf of something that saw it as [expected], such as an accepted
+     * suggestion. False, and no change, when the text has moved on since.
+     */
+    suspend fun replaceContentIfUnchanged(blockUuid: BlockUuid, expected: String, newContent: String): Boolean =
+        contentMutationMutex(blockUuid).withLock {
+            catchUpIfLeft(blockUuid)
+            val block = findBlockOrNull(blockUuid)
+            if (block?.content != expected) return@withLock false
+            applyBlockContentUpdate(blockUuid, newContent, block.version + 1, restoreEditFocus = false)
+            true
+        }
 
     /**
      * Core body of [updateBlockContent]: read-check-apply-record, extracted so the
@@ -1226,6 +1364,7 @@ class BlockStateManager(
         newContent: String,
         newVersion: Long,
         restoreEditFocus: Boolean = true,
+        cursor: Int? = null,
     ) {
         val block = findBlockOrNull(blockUuid) ?: return
         val oldContent = block.content
@@ -1234,33 +1373,46 @@ class BlockStateManager(
 
         // Table commits may pass a stale lower bound; mint a version the in-memory guard accepts.
         val appliedVersion = if (restoreEditFocus) newVersion else maxOf(newVersion, oldVersion + 1)
-        applyContentChange(blockUuid, newContent, appliedVersion)
 
+        // Recorded before the write is awaited, so that undo steps back in the order things were typed.
         record(
             undo = {
-                if (restoreEditFocus) {
-                    applyContentChange(blockUuid, oldContent, oldVersion)
-                    requestEditBlock(blockUuid, oldContent.length)
-                } else {
-                    applyContentChange(blockUuid, oldContent, (findBlockOrNull(blockUuid)?.version ?: oldVersion) + 1)
-                }
+                restoreContent(blockUuid, oldContent, oldVersion, endOfChange(newContent, oldContent).takeIf { restoreEditFocus })
             },
             redo = {
-                if (restoreEditFocus) {
-                    applyContentChange(blockUuid, newContent, appliedVersion)
-                    requestEditBlock(blockUuid, newContent.length)
-                } else {
-                    applyContentChange(blockUuid, newContent, (findBlockOrNull(blockUuid)?.version ?: appliedVersion) + 1)
-                }
+                restoreContent(blockUuid, newContent, appliedVersion, endOfChange(oldContent, newContent).takeIf { restoreEditFocus })
             }
         )
+        applyContentChange(blockUuid, newContent, appliedVersion, cursor)
+    }
+
+    /** Where in [to] the part that differs from [from] ends: the cursor belongs there after an undo or redo. */
+    private fun endOfChange(from: String, to: String): Int {
+        val prefix = from.commonPrefixWith(to).length
+        return to.length - from.substring(prefix).commonSuffixWith(to.substring(prefix)).length
+    }
+
+    /** Puts [content] back as a new edit: with its own old version, [applyContentChange] would refuse it as stale. */
+    private suspend fun restoreContent(blockUuid: BlockUuid, content: String, minVersion: Long, cursor: Int?) {
+        catchUpIfLeft(blockUuid)
+        applyContentChange(blockUuid, content, (findBlockOrNull(blockUuid)?.version ?: minVersion) + 1, cursor)
+    }
+
+    /**
+     * A page that was left stays in memory, but nothing keeps it up to date there. An edit to it from elsewhere saves the
+     * whole page, so without this it would write the old copy over what a sync has changed since.
+     */
+    private suspend fun catchUpIfLeft(blockUuid: BlockUuid) {
+        val page = _blocks.value.entries.firstOrNull { (_, blocks) -> blocks.any { it.uuid == blockUuid } }?.key ?: return
+        if (page !in observationJobs) pullBlocksForPage(PageUuid(page))
     }
 
     /**
      * Core optimistic update: update local state, mark dirty, persist to DB,
-     * and queue a debounced disk write.
+     * and queue a debounced disk write. The [cursor] is asked for along with the text, not after the write:
+     * by then more may have been typed.
      */
-    private suspend fun applyContentChange(blockUuid: BlockUuid, content: String, version: Long) {
+    private suspend fun applyContentChange(blockUuid: BlockUuid, content: String, version: Long, cursor: Int? = null) {
         val uuidStr = blockUuid.value
         val block = findBlockOrNull(blockUuid)
             ?: run {
@@ -1278,9 +1430,31 @@ class BlockStateManager(
         _dirtyBlocks.update { it + (uuidStr to maxOf(it[uuidStr] ?: 0L, version)) }
         _pendingContentWriteCounts.update { it + (uuidStr to ((it[uuidStr] ?: 0) + 1)) }
         noteWriteIssued(uuidStr, block.content, content)
+        noteTextEdit(uuidStr)
+
+        // Before the write, which can wait behind a bulk load: until this is done, the screen and every command that
+        // reads the block see the text from before the edit.
+        _blocks.update { current ->
+            val newBlocks = current.toMutableMap()
+            val pageBlocks = newBlocks[block.pageUuid.value]?.toMutableList() ?: return@update current
+            val idx = pageBlocks.indexOfFirst { it.uuid == blockUuid }
+            // Same out-of-order guard as above: never let a stale (lower-version) keystroke
+            // coroutine overwrite content a later keystroke already applied.
+            if (idx >= 0 && pageBlocks[idx].version <= version) {
+                pageBlocks[idx] = pageBlocks[idx].copy(content = content, version = version)
+            }
+            newBlocks[block.pageUuid.value] = pageBlocks
+            newBlocks
+        }
+
+        if (cursor != null) requestEditBlock(blockUuid, cursor)
 
         val t0 = dev.stapler.stelekit.performance.HistogramWriter.epochMs()
-        val writeResult = writeContentOnly(blockUuid, content, block.pageUuid)
+        val writeResult = try {
+            writeContentOnly(blockUuid, content, block.pageUuid)
+        } finally {
+            noteTextWritten(uuidStr)
+        }
         histogramWriter?.record("editor_input", dev.stapler.stelekit.performance.HistogramWriter.epochMs() - t0)
         if (writeResult.isLeft()) {
             logger.warn("applyContentChange: DB write failed for $uuidStr — content lives in-memory only")
@@ -1289,18 +1463,9 @@ class BlockStateManager(
             // get stuck waiting for a confirmation that will never come.
             decrementPendingContentWrite(uuidStr)
             takeOutstanding(uuidStr, content)
-        }
-
-        val updated = block.copy(content = content, version = version)
-        _blocks.update { current ->
-            val newBlocks = current.toMutableMap()
-            val pageBlocks = newBlocks[block.pageUuid.value]?.toMutableList() ?: return@update current
-            val idx = pageBlocks.indexOfFirst { it.uuid == blockUuid }
-            // Same out-of-order guard as above: never let a stale (lower-version) keystroke
-            // coroutine overwrite content a later keystroke already applied.
-            if (idx >= 0 && pageBlocks[idx].version <= version) pageBlocks[idx] = updated
-            newBlocks[block.pageUuid.value] = pageBlocks
-            newBlocks
+        } else if (block.pageUuid.value !in observationJobs) {
+            // Nobody listens for this page's confirmations, and the write has returned: this is the confirmation.
+            applyContentPatch(block.pageUuid.value, blockUuid, content)
         }
 
         // Queue debounced disk write
@@ -1403,42 +1568,59 @@ class BlockStateManager(
             ?: blockRepository.getBlockByUuid(blockUuid).first().getOrNull()?.pageUuid?.value
     }
 
-    private suspend fun takePageSnapshot(pageUuid: String): List<Block> =
-        blockRepository.getBlocksForPage(PageUuid(pageUuid)).first().getOrNull() ?: emptyList()
+    /**
+     * The page to go back to on undo: as the database holds it, with any text typed ahead of it. While a new, split or joined
+     * line still waits for the database, only memory has the page as the person sees it.
+     */
+    private suspend fun takePageSnapshot(pageUuid: String): List<Block> {
+        val shown = blocksForPage(pageUuid)
+        val waiting = pendingNewBlockUuids.value
+        if (shown.any { it.uuid.value in waiting } || textEdits.value.isJoining(pageUuid)) return shown
+        val mark = textEdits.value
+        val stored = blockRepository.getBlocksForPage(PageUuid(pageUuid)).first().getOrNull() ?: emptyList()
+        return BlockTreeAlgorithms.mergeBlocks(
+            localBlocks = blocksForPage(pageUuid),
+            incomingBlocks = stored,
+            dirtyBlocks = textEdits.value.aheadOf(mark).associateWith { Long.MAX_VALUE },
+            pendingNewBlockUuids = emptySet(),
+        ).mergedBlocks
+    }
+
+    /** Each line after its parent and its left neighbour, since the database refuses a line that names one it does not have. */
+    private fun inSaveOrder(blocks: List<Block>): List<Block> {
+        val saved = HashSet<BlockUuid>()
+        return BlockSorter.sort(blocks).map { block ->
+            saved += block.uuid
+            if (block.leftUuid == null || block.leftUuid in saved) block else block.copy(leftUuid = null)
+        }
+    }
 
     @OptIn(DirectRepositoryWrite::class)
     private suspend fun restorePageToSnapshot(pageUuid: String, snapshot: List<Block>) {
-        val current = blockRepository.getBlocksForPage(PageUuid(pageUuid)).first().getOrNull() ?: return
         val snapshotUuids = snapshot.map { it.uuid }.toSet()
-        val currentUuids = current.map { it.uuid }.toSet()
-        val toDelete = currentUuids - snapshotUuids
-        // Route the delete+save pair through the actor so it doesn't race with queued content saves.
+        val mark = textEdits.value
         var success = true
-        writeActor?.execute {
-            for (uuid in toDelete) {
+        suspend fun restore() {
+            // Looked up here, behind every write queued earlier: one of those may have added a line.
+            val current = blockRepository.getBlocksForPage(PageUuid(pageUuid)).first()
+                .onLeft { logger.error("restorePageToSnapshot: could not read the page: $it"); success = false }
+                .getOrNull() ?: return
+            for (uuid in current.map { it.uuid }.toSet() - snapshotUuids) {
                 blockRepository.deleteBlock(uuid, deleteChildren = false)
                     .onLeft { logger.error("restorePageToSnapshot: deleteBlock failed: $it"); success = false }
             }
             if (success) {
-                blockRepository.saveBlocks(snapshot)
-                    .onLeft { logger.error("restorePageToSnapshot: saveBlocks failed: $it"); success = false }
-            }
-            Unit.right()
-        } ?: run {
-            for (uuid in toDelete) {
-                blockRepository.deleteBlock(uuid, deleteChildren = false)
-                    .onLeft { logger.error("restorePageToSnapshot: deleteBlock failed: $it"); success = false }
-            }
-            if (success) {
-                blockRepository.saveBlocks(snapshot)
+                blockRepository.saveBlocks(inSaveOrder(snapshot))
                     .onLeft { logger.error("restorePageToSnapshot: saveBlocks failed: $it"); success = false }
             }
         }
+        // Route the delete+save pair through the actor so it doesn't race with queued content saves.
+        writeActor?.execute { restore(); Unit.right() } ?: restore()
         if (!success) return
         _blocks.update { state ->
-            val newBlocks = state.toMutableMap()
-            newBlocks[pageUuid] = snapshot
-            newBlocks
+            // Text typed while the write waited stays; its own write is queued behind this one.
+            val typedSince = textEdits.value.lastEdit.filterValues { it > mark.ordinal }.mapValues { Long.MAX_VALUE }
+            state + (pageUuid to BlockTreeAlgorithms.mergeBlocks(state[pageUuid].orEmpty(), snapshot, typedSince, emptySet()).mergedBlocks)
         }
         queueDiskSave(pageUuid)
     }
@@ -1448,62 +1630,88 @@ class BlockStateManager(
             .find { (_, blocks) -> blocks.any { it.uuid == blockUuid } }
             ?.key ?: return
 
-        val pageBlocks = blockRepository.getBlocksForPage(PageUuid(pageUuid)).first().getOrNull() ?: return
-        _blocks.update { state ->
-            val newBlocks = state.toMutableMap()
-            newBlocks[pageUuid] = pageBlocks
-            newBlocks
-        }
+        pullBlocksForPage(PageUuid(pageUuid))
 
         queueDiskSave(pageUuid)
     }
 
     override fun indentBlock(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
-        val before = takePageSnapshot(pageUuid)
-        writeIndentBlock(blockUuid)
-        refreshBlocksForPage(blockUuid)
-        val after = takePageSnapshot(pageUuid)
-        record(
-            undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
-            redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
-        )
+        inUndoOrder {
+            val before = takePageSnapshot(pageUuid)
+            writeIndentBlock(blockUuid)
+            refreshBlocksForPage(blockUuid)
+            val after = takePageSnapshot(pageUuid)
+            record(
+                undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
+                redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
+            )
+        }
     }
 
     override fun outdentBlock(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
-        val before = takePageSnapshot(pageUuid)
-        writeOutdentBlock(blockUuid).onLeft { err -> logger.error("outdentBlock: DB write failed for $blockUuid: $err") }
-        refreshBlocksForPage(blockUuid)
-        val after = takePageSnapshot(pageUuid)
-        record(
-            undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
-            redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
-        )
+        inUndoOrder {
+            val before = takePageSnapshot(pageUuid)
+            writeOutdentBlock(blockUuid).onLeft { err -> logger.error("outdentBlock: DB write failed for $blockUuid: $err") }
+            refreshBlocksForPage(blockUuid)
+            val after = takePageSnapshot(pageUuid)
+            record(
+                undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
+                redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
+            )
+        }
     }
 
     override fun moveBlockUp(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
         val before = takePageSnapshot(pageUuid)
-        writeMoveBlockUp(blockUuid)
-        refreshBlocksForPage(blockUuid)
-        val after = takePageSnapshot(pageUuid)
-        record(
-            undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
-            redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
-        )
+        if (before.siblingsOf(blockUuid).firstOrNull()?.uuid == blockUuid) {
+            _moveNotices.tryEmit(NO_SIBLING_TO_MOVE_PAST)
+            return@launch
+        }
+        inUndoOrder {
+            writeMoveBlockUp(blockUuid)
+            refreshBlocksForPage(blockUuid)
+            val after = takePageSnapshot(pageUuid)
+            record(
+                undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
+                redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
+            )
+        }
     }
 
     override fun moveBlockDown(blockUuid: BlockUuid): Job = scope.launch {
         val pageUuid = getPageUuidForBlock(blockUuid) ?: return@launch
         val before = takePageSnapshot(pageUuid)
-        writeMoveBlockDown(blockUuid)
-        refreshBlocksForPage(blockUuid)
-        val after = takePageSnapshot(pageUuid)
-        record(
-            undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
-            redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
-        )
+        if (before.siblingsOf(blockUuid).lastOrNull()?.uuid == blockUuid) {
+            _moveNotices.tryEmit(NO_SIBLING_TO_MOVE_PAST)
+            return@launch
+        }
+        inUndoOrder {
+            writeMoveBlockDown(blockUuid)
+            refreshBlocksForPage(blockUuid)
+            val after = takePageSnapshot(pageUuid)
+            record(
+                undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid) },
+                redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(blockUuid) }
+            )
+        }
+    }
+
+    /** Puts [new] after the line at [index], the next sibling now to its right, as the database is about to have them. */
+    private fun MutableList<Block>.insertAfter(index: Int, new: Block) {
+        val source = this[index]
+        val next = indexOfFirst { it.leftUuid == source.uuid && it.parentUuid == source.parentUuid }
+        if (next >= 0) this[next] = this[next].copy(leftUuid = new.uuid)
+        add(index + 1, new)
+    }
+
+    /** The reverse of [insertAfter], for a line the database refused. */
+    private fun MutableList<Block>.takeBack(new: Block) {
+        removeAll { it.uuid == new.uuid }
+        val next = indexOfFirst { it.leftUuid == new.uuid }
+        if (next >= 0) this[next] = this[next].copy(leftUuid = new.leftUuid)
     }
 
     private fun nextSiblingPositionFor(block: Block, pageUuidStr: String): String? =
@@ -1537,34 +1745,36 @@ class BlockStateManager(
             createdAt = now,
             updatedAt = now,
         )
+        pendingNewBlockUuids.update { it + expectedNewUuid }
         _blocks.update { state ->
             val pageBlocks = state[pageUuidStr]?.toMutableList() ?: return@update state
             val idx = pageBlocks.indexOfFirst { it.uuid == currentBlockUuid }
-            if (idx >= 0) pageBlocks.add(idx + 1, optimisticNew)
+            if (idx >= 0) pageBlocks.insertAfter(idx, optimisticNew)
             state + (pageUuidStr to pageBlocks)
         }
-        pendingNewBlockUuids.update { it + expectedNewUuid }
         requestEditBlock(expectedNewBlockUuid)   // focus moves here, before DB
 
-        writeSplitBlock(currentBlockUuid, cursorPosition, expectedNewBlockUuid).onRight { newBlock ->
-            pendingNewBlockUuids.update { it - expectedNewUuid }
-            // Repository was given expectedNewUuid — UUIDs always match; no correction needed.
-            queueDiskSave(pageUuidStr)
-            val after = takePageSnapshot(pageUuidStr)
-            record(
-                undo = { restorePageToSnapshot(pageUuidStr, before); requestEditBlock(currentBlockUuid) },
-                redo = { restorePageToSnapshot(pageUuidStr, after); requestEditBlock(newBlock.uuid) }
-            )
-        }.onLeft { err ->
-            logger.error("addNewBlock: DB write failed for $currentBlockUuid: $err")
-            pendingNewBlockUuids.update { it - expectedNewUuid }
-            // Roll back optimistic update
-            _blocks.update { state ->
-                val pageBlocks = state[pageUuidStr]?.toMutableList() ?: return@update state
-                pageBlocks.removeAll { it.uuid == expectedNewBlockUuid }
-                state + (pageUuidStr to pageBlocks)
+        inUndoOrder {
+            writeSplitBlock(currentBlockUuid, cursorPosition, expectedNewBlockUuid).onRight { newBlock ->
+                pendingNewBlockUuids.update { it - expectedNewUuid }
+                // Repository was given expectedNewUuid — UUIDs always match; no correction needed.
+                queueDiskSave(pageUuidStr)
+                val after = takePageSnapshot(pageUuidStr)
+                record(
+                    undo = { restorePageToSnapshot(pageUuidStr, before); requestEditBlock(currentBlockUuid) },
+                    redo = { restorePageToSnapshot(pageUuidStr, after); requestEditBlock(newBlock.uuid) }
+                )
+            }.onLeft { err ->
+                logger.error("addNewBlock: DB write failed for $currentBlockUuid: $err")
+                pendingNewBlockUuids.update { it - expectedNewUuid }
+                // Roll back optimistic update
+                _blocks.update { state ->
+                    val pageBlocks = state[pageUuidStr]?.toMutableList() ?: return@update state
+                    pageBlocks.takeBack(optimisticNew)
+                    state + (pageUuidStr to pageBlocks)
+                }
+                requestEditBlock(currentBlockUuid, cursorPosition)
             }
-            requestEditBlock(currentBlockUuid, cursorPosition)
         }
         }
     }
@@ -1587,6 +1797,8 @@ class BlockStateManager(
         val expectedNewBlockUuid = BlockUuid(expectedNewUuid)
         val now = kotlin.time.Clock.System.now()
         val optimisticSplitPosition = FractionalIndexing.generateKeyBetween(sourceBlock.position, nextSiblingPositionFor(sourceBlock, pageUuid))
+        // Until the write returns, a refresh that read the database before it must not bring the whole line back.
+        noteTextEdit(blockUuid.value)
         val optimisticNew = sourceBlock.copy(
             uuid = expectedNewBlockUuid,
             content = secondPart,
@@ -1595,39 +1807,46 @@ class BlockStateManager(
             createdAt = now,
             updatedAt = now,
         )
+        pendingNewBlockUuids.update { it + expectedNewUuid }
         _blocks.update { state ->
             val pageBlocks = state[pageUuid]?.toMutableList() ?: return@update state
             val idx = pageBlocks.indexOfFirst { it.uuid == blockUuid }
             if (idx >= 0) {
                 pageBlocks[idx] = pageBlocks[idx].copy(content = firstPart)
-                pageBlocks.add(idx + 1, optimisticNew)
+                pageBlocks.insertAfter(idx, optimisticNew)
             }
             state + (pageUuid to pageBlocks)
         }
-        pendingNewBlockUuids.update { it + expectedNewUuid }
         requestEditBlock(expectedNewBlockUuid)   // focus moves here, before DB
 
-        writeSplitBlock(blockUuid, clampedCursor, expectedNewBlockUuid).onRight { newBlock ->
-            pendingNewBlockUuids.update { it - expectedNewUuid }
-            // Repository was given expectedNewUuid — UUIDs always match; no correction needed.
-            queueDiskSave(pageUuid)
-            val after = takePageSnapshot(pageUuid)
-            record(
-                undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid, clampedCursor) },
-                redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(newBlock.uuid) }
-            )
-        }.onLeft { err ->
-            logger.error("splitBlock: DB write failed for $blockUuid: $err")
-            pendingNewBlockUuids.update { it - expectedNewUuid }
-            // Roll back optimistic update
-            _blocks.update { state ->
-                val pageBlocks = state[pageUuid]?.toMutableList() ?: return@update state
-                pageBlocks.removeAll { it.uuid == expectedNewBlockUuid }
-                val idx = pageBlocks.indexOfFirst { it.uuid == blockUuid }
-                if (idx >= 0) pageBlocks[idx] = pageBlocks[idx].copy(content = sourceBlock.content)
-                state + (pageUuid to pageBlocks)
+        inUndoOrder {
+            val result = try {
+                writeSplitBlock(blockUuid, clampedCursor, expectedNewBlockUuid)
+            } finally {
+                noteTextWritten(blockUuid.value)
             }
-            requestEditBlock(blockUuid, clampedCursor)
+            result.onRight { newBlock ->
+                pendingNewBlockUuids.update { it - expectedNewUuid }
+                // Repository was given expectedNewUuid — UUIDs always match; no correction needed.
+                queueDiskSave(pageUuid)
+                val after = takePageSnapshot(pageUuid)
+                record(
+                    undo = { restorePageToSnapshot(pageUuid, before); requestEditBlock(blockUuid, clampedCursor) },
+                    redo = { restorePageToSnapshot(pageUuid, after); requestEditBlock(newBlock.uuid) }
+                )
+            }.onLeft { err ->
+                logger.error("splitBlock: DB write failed for $blockUuid: $err")
+                pendingNewBlockUuids.update { it - expectedNewUuid }
+                // Roll back optimistic update
+                _blocks.update { state ->
+                    val pageBlocks = state[pageUuid]?.toMutableList() ?: return@update state
+                    pageBlocks.takeBack(optimisticNew)
+                    val idx = pageBlocks.indexOfFirst { it.uuid == blockUuid }
+                    if (idx >= 0) pageBlocks[idx] = pageBlocks[idx].copy(content = sourceBlock.content)
+                    state + (pageUuid to pageBlocks)
+                }
+                requestEditBlock(blockUuid, clampedCursor)
+            }
         }
         }
     }
@@ -1657,6 +1876,7 @@ class BlockStateManager(
         )
         // Optimistically add to local state so focus and keyboard land before the DB write
         // completes (the write may be queued behind a Phase-3 batch transaction).
+        pendingNewBlockUuids.update { it + newBlock.uuid.value }
         _blocks.update { current ->
             val updated = current.toMutableMap()
             val pageBlocks = updated[pageUuidStr]?.toMutableList() ?: mutableListOf()
@@ -1664,7 +1884,6 @@ class BlockStateManager(
             updated[pageUuidStr] = pageBlocks
             updated
         }
-        pendingNewBlockUuids.update { it + newBlock.uuid.value }
         requestEditBlock(newBlock.uuid)
         writeBlock(newBlock).onLeft { err ->
             logger.error("addBlockToPage: DB write failed for ${newBlock.uuid}: $err")
@@ -1738,107 +1957,129 @@ class BlockStateManager(
         queueDiskSave(pageUuidStr)
     }
 
-    override fun mergeBlock(blockUuid: BlockUuid): Job = scope.launch {
-        val currentBlock = blockRepository.getBlockByUuid(blockUuid).first().getOrNull() ?: return@launch
-        val pageUuidStr = currentBlock.pageUuid.value
-        val before = takePageSnapshot(pageUuidStr)
+    /**
+     * Joins [from] onto the end of [into], cursor at the seam. In memory first, like the database is about to: whatever is
+     * typed next must land in the joined text, or its write would put back a line that lacks [from].
+     */
+    private suspend fun joinBlocks(into: Block, from: Block, before: List<Block>) {
+        val pageUuidStr = into.pageUuid.value
+        val editedBefore = _editingBlockUuid.value
+        val cursorBefore = _editingCursorIndex.value
+        val seam = into.content.length
 
-        val pageBlocks = blockRepository.getBlocksForPage(currentBlock.pageUuid).first().getOrNull() ?: return@launch
-        val siblings = pageBlocks
-            .filter { it.parentUuid == currentBlock.parentUuid }
-            .sortedBy { it.position }
+        val lastChild = before.filter { it.parentUuid == into.uuid && it.uuid != from.uuid }.maxByOrNull { it.position }
+        var lastPosition = lastChild?.position
+        var left = lastChild?.uuid ?: into.uuid
+        val moved = before.filter { it.parentUuid == from.uuid }.sortedBy { it.position }.associate { child ->
+            val position = FractionalIndexing.generateKeyBetween(lastPosition, null)
+            val place = child.copy(parentUuid = into.uuid, position = position, leftUuid = left, level = into.level + 1)
+            lastPosition = position
+            left = child.uuid
+            child.uuid to place
+        }
+        // Until the write returns, a refresh that read the database before it must bring back neither text.
+        noteTextEdit(into.uuid.value)
+        noteTextEdit(from.uuid.value)
+        textEdits.update { it.copy(joinedAway = it.joinedAway + (from.uuid.value to pageUuidStr)) }
+        _blocks.update { state ->
+            val page = state[pageUuidStr] ?: return@update state
+            state + (pageUuidStr to page.mapNotNull { block ->
+                val place = moved[block.uuid]
+                when {
+                    block.uuid == from.uuid -> null
+                    block.uuid == into.uuid -> block.copy(content = into.content + from.content)
+                    place != null -> block.inPlaceOf(place)
+                    block.leftUuid == from.uuid -> block.copy(leftUuid = from.leftUuid)
+                    else -> block
+                }
+            })
+        }
+        requestEditBlock(into.uuid, seam)
 
-        val currentIndex = siblings.indexOfFirst { it.uuid == blockUuid }
-
-        if (currentIndex > 0) {
-            val prevBlock = siblings[currentIndex - 1]
-            // Snapshot pre-merge focus so the rollback path can restore it precisely.
-            val preMergeEditUuid = _editingBlockUuid.value
-            val preMergeEditCursor = _editingCursorIndex.value
-            // Move focus before the DB round-trip so keyboard lands immediately
-            requestEditBlock(prevBlock.uuid, prevBlock.content.length)
-            writeMergeBlocks(prevBlock.uuid, blockUuid, "", currentBlock.pageUuid).onRight {
+        inUndoOrder {
+            val result = try {
+                writeMergeBlocks(into.uuid, from.uuid, "", into.pageUuid)
+            } finally {
+                noteTextWritten(into.uuid.value)
+                noteTextWritten(from.uuid.value)
+            }
+            result.onRight {
                 queueDiskSave(pageUuidStr)
                 val after = takePageSnapshot(pageUuidStr)
                 record(
-                    undo = { restorePageToSnapshot(pageUuidStr, before); requestEditBlock(blockUuid, 0) },
-                    redo = { restorePageToSnapshot(pageUuidStr, after); requestEditBlock(prevBlock.uuid, prevBlock.content.length) }
+                    undo = { restorePageToSnapshot(pageUuidStr, before); requestEditBlock(from.uuid, 0) },
+                    redo = { restorePageToSnapshot(pageUuidStr, after); requestEditBlock(into.uuid, seam) }
                 )
             }.onLeft { err ->
-                logger.error("mergeBlock: DB write failed for $blockUuid: $err")
+                logger.error("joinBlocks: DB write failed for ${from.uuid}: $err")
+                textEdits.update { it.copy(joinedAway = it.joinedAway - from.uuid.value) }
+                _blocks.update { state ->
+                    val page = state[pageUuidStr] ?: return@update state
+                    val old = before.associateBy { it.uuid }
+                    // Whatever was typed since stays, even if that leaves the second line's words in both places.
+                    state + (pageUuidStr to page.filter { it.uuid != from.uuid }.map { block ->
+                        when {
+                            block.uuid == into.uuid && block.content == into.content + from.content -> block.copy(content = into.content)
+                            block.uuid in moved || old[block.uuid]?.leftUuid == from.uuid -> block.inPlaceOf(old.getValue(block.uuid))
+                            else -> block
+                        }
+                    } + from)
+                }
                 // Restore the exact focus state that existed before the optimistic move.
-                requestEditBlock(preMergeEditUuid, preMergeEditCursor)
+                requestEditBlock(editedBefore, cursorBefore)
             }
         }
     }
 
+    private fun Block.inPlaceOf(other: Block): Block =
+        copy(parentUuid = other.parentUuid, position = other.position, leftUuid = other.leftUuid, level = other.level)
+
+    /** The page as the screen shows it, lines still waiting for the database included; from the database when not loaded. */
+    private suspend fun currentPage(pageUuid: PageUuid): List<Block> =
+        blocksForPage(pageUuid.value).ifEmpty { takePageSnapshot(pageUuid.value) }
+
+    private fun List<Block>.siblingBefore(block: Block): Block? =
+        filter { it.parentUuid == block.parentUuid && it.position < block.position }.maxByOrNull { it.position }
+
+    override fun mergeBlock(blockUuid: BlockUuid): Job = scope.launch {
+        val currentBlock = findBlockOrNull(blockUuid) ?: return@launch
+        val before = currentPage(currentBlock.pageUuid)
+        val previous = before.siblingBefore(currentBlock) ?: return@launch
+        joinBlocks(into = previous, from = currentBlock, before = before)
+    }
+
     override fun handleBackspace(blockUuid: BlockUuid): Job = scope.launch {
-        val currentBlock = blockRepository.getBlockByUuid(blockUuid).first().getOrNull() ?: return@launch
+        val currentBlock = findBlockOrNull(blockUuid) ?: return@launch
         val pageUuidStr = currentBlock.pageUuid.value
-        val before = takePageSnapshot(pageUuidStr)
+        val before = currentPage(currentBlock.pageUuid)
+        val previous = before.siblingBefore(currentBlock)
+        val parent = before.find { it.uuid == currentBlock.parentUuid }
 
-        val pageBlocks = blockRepository.getBlocksForPage(currentBlock.pageUuid).first().getOrNull() ?: return@launch
-        val siblings = pageBlocks
-            .filter { it.parentUuid == currentBlock.parentUuid }
-            .sortedBy { it.position }
-
-        val currentIndex = siblings.indexOfFirst { it.uuid == blockUuid }
-
-        suspend fun afterOp(focusUuid: BlockUuid, focusPos: Int) {
-            queueDiskSave(pageUuidStr)
-            val after = takePageSnapshot(pageUuidStr)
-            record(
-                undo = { restorePageToSnapshot(pageUuidStr, before); requestEditBlock(blockUuid, 0) },
-                redo = { restorePageToSnapshot(pageUuidStr, after); requestEditBlock(focusUuid, focusPos) }
-            )
-        }
-
-        if (currentIndex > 0) {
-            val prevBlock = siblings[currentIndex - 1]
+        suspend fun deleteAndFocus(focusUuid: BlockUuid, focusPos: Int) {
             // Move focus before the DB round-trip so keyboard lands immediately
-            requestEditBlock(prevBlock.uuid, prevBlock.content.length)
-            writeMergeBlocks(prevBlock.uuid, blockUuid, "", currentBlock.pageUuid).onRight {
-                afterOp(prevBlock.uuid, prevBlock.content.length)
-            }.onLeft { err ->
-                logger.error("handleBackspace: DB merge failed for $blockUuid: $err")
-                requestEditBlock(blockUuid, 0)
-            }
-        } else if (currentBlock.parentUuid != null) {
-            val parent = pageBlocks.find { it.uuid == currentBlock.parentUuid }
-            if (parent != null) {
-                if (currentBlock.content.isEmpty()) {
-                    // Move focus before the DB round-trip
-                    requestEditBlock(parent.uuid, parent.content.length)
-                    val result = writeDeleteBlockStructural(blockUuid, currentBlock.pageUuid)
-                    result.onRight {
-                        afterOp(parent.uuid, parent.content.length)
-                    }.onLeft { err ->
-                        logger.error("handleBackspace: DB delete failed for $blockUuid: $err")
-                        requestEditBlock(blockUuid, 0)
-                    }
-                } else {
-                    // Move focus before the DB round-trip
-                    requestEditBlock(parent.uuid, parent.content.length)
-                    writeMergeBlocks(parent.uuid, blockUuid, "", currentBlock.pageUuid).onRight {
-                        afterOp(parent.uuid, parent.content.length)
-                    }.onLeft { err ->
-                        logger.error("handleBackspace: DB merge failed for $blockUuid: $err")
-                        requestEditBlock(blockUuid, 0)
-                    }
-                }
-            }
-        } else {
-            if (currentBlock.content.isEmpty() && siblings.size > 1) {
-                val nextBlock = siblings[1]
-                // Move focus before the DB round-trip
-                requestEditBlock(nextBlock.uuid, 0)
-                val result = writeDeleteBlockStructural(blockUuid, currentBlock.pageUuid)
-                result.onRight {
-                    afterOp(nextBlock.uuid, 0)
+            requestEditBlock(focusUuid, focusPos)
+            inUndoOrder {
+                writeDeleteBlockStructural(blockUuid, currentBlock.pageUuid).onRight {
+                    queueDiskSave(pageUuidStr)
+                    val after = takePageSnapshot(pageUuidStr)
+                    record(
+                        undo = { restorePageToSnapshot(pageUuidStr, before); requestEditBlock(blockUuid, 0) },
+                        redo = { restorePageToSnapshot(pageUuidStr, after); requestEditBlock(focusUuid, focusPos) }
+                    )
                 }.onLeft { err ->
                     logger.error("handleBackspace: DB delete failed for $blockUuid: $err")
                     requestEditBlock(blockUuid, 0)
                 }
+            }
+        }
+
+        when {
+            previous != null -> joinBlocks(into = previous, from = currentBlock, before = before)
+            parent != null && currentBlock.content.isEmpty() -> deleteAndFocus(parent.uuid, parent.content.length)
+            parent != null -> joinBlocks(into = parent, from = currentBlock, before = before)
+            currentBlock.parentUuid == null && currentBlock.content.isEmpty() -> {
+                val next = before.filter { it.parentUuid == null && it.uuid != blockUuid }.minByOrNull { it.position }
+                if (next != null) deleteAndFocus(next.uuid, 0)
             }
         }
     }
@@ -1880,8 +2121,8 @@ class BlockStateManager(
             while (queue.isNotEmpty()) {
                 val current = queue.removeFirst()
                 childrenByParent[current]?.forEach { child ->
-                    descendants.add(child.uuid.value)
-                    queue.add(child.uuid.value)
+                    // The add guard doubles as the visited set, so a cycle terminates.
+                    if (descendants.add(child.uuid.value)) queue.add(child.uuid.value)
                 }
             }
             return descendants
@@ -1911,11 +2152,7 @@ class BlockStateManager(
             }
 
             // Re-fetch and update after potential reload
-            val result = blockRepository.getBlocksForPage(pageUuid).first()
-            val blocks = result.getOrNull() ?: emptyList()
-            _blocks.update { current ->
-                current + (pageUuidStr to blocks)
-            }
+            pullBlocksForPage(pageUuid)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {

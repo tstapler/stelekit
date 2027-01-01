@@ -1,0 +1,196 @@
+{
+  "timestamp": "2026-12-31 02:39:34 UTC",
+  "gitSha": "d3f6f36a5",
+  "branch": "main",
+  "benchEpoch": 2,
+  "graphConfig": "small",
+  "pageCount": 230,
+  "journalCount": 30,
+  "phase1TtiMs": 31,
+  "phase2Ms": 1012,
+  "phase3Ms": 1566,
+  "totalMs": 2609,
+  "jankBaselineP50Ms": 1,
+  "jankBaselineP95Ms": 17,
+  "jankLoadP50Ms": 3,
+  "jankLoadP95Ms": 65,
+  "jankFactor": 3.82,
+  "allocHotspots": [
+    {
+      "frame": "byte[]_[k]",
+      "samples": 1211,
+      "pct": 36.2
+    },
+    {
+      "frame": "java.util.LinkedHashMap$Entry_[k]",
+      "samples": 284,
+      "pct": 8.5
+    },
+    {
+      "frame": "java.lang.String_[k]",
+      "samples": 241,
+      "pct": 7.2
+    },
+    {
+      "frame": "int[]_[k]",
+      "samples": 237,
+      "pct": 7.1
+    },
+    {
+      "frame": "dev.stapler.stelekit.parsing.lexer.Token_[k]",
+      "samples": 123,
+      "pct": 3.7
+    },
+    {
+      "frame": "java.lang.Object[]_[k]",
+      "samples": 114,
+      "pct": 3.4
+    },
+    {
+      "frame": "java.lang.StringBuilder_[k]",
+      "samples": 100,
+      "pct": 3.0
+    },
+    {
+      "frame": "java.util.LinkedHashMap_[k]",
+      "samples": 92,
+      "pct": 2.8
+    },
+    {
+      "frame": "java.nio.DirectByteBuffer_[k]",
+      "samples": 74,
+      "pct": 2.2
+    },
+    {
+      "frame": "java.util.HashMap$Node[]_[k]",
+      "samples": 72,
+      "pct": 2.2
+    }
+  ],
+  "cpuHotspots": [
+    {
+      "frame": "/usr/lib/x86_64-linux-gnu/libc.so.6",
+      "samples": 26761,
+      "pct": 95.9
+    },
+    {
+      "frame": "/home/runner/.bazel/execroot/_main/_tmp/99c3fee54b32bd13c67664c0eb152f30/sqlite-3.51.3.0-3c463ad6-fdb3-4498-8512-d24940b9be48-libsqlitejdbc.so",
+      "samples": 533,
+      "pct": 1.9
+    },
+    {
+      "frame": "pthread_cond_signal",
+      "samples": 98,
+      "pct": 0.4
+    },
+    {
+      "frame": "SR_handler",
+      "samples": 53,
+      "pct": 0.2
+    },
+    {
+      "frame": "munmap",
+      "samples": 26,
+      "pct": 0.1
+    },
+    {
+      "frame": "__xstat64",
+      "samples": 16,
+      "pct": 0.1
+    },
+    {
+      "frame": "syscall",
+      "samples": 15,
+      "pct": 0.1
+    },
+    {
+      "frame": "malloc",
+      "samples": 14,
+      "pct": 0.1
+    },
+    {
+      "frame": "prctl",
+      "samples": 11,
+      "pct": 0.0
+    },
+    {
+      "frame": "free",
+      "samples": 11,
+      "pct": 0.0
+    }
+  ],
+  "queryStats": [
+    {
+      "table": "blocks",
+      "op": "insert",
+      "calls": 6694,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 3,
+      "totalMs": 985
+    },
+    {
+      "table": "blocks",
+      "op": "delete",
+      "calls": 440,
+      "p50": 1,
+      "p99": 50,
+      "maxMs": 24,
+      "totalMs": 421
+    },
+    {
+      "table": "pages",
+      "op": "select",
+      "calls": 461,
+      "p50": 1,
+      "p99": 5,
+      "maxMs": 6,
+      "totalMs": 164
+    },
+    {
+      "table": "blocks",
+      "op": "select",
+      "calls": 230,
+      "p50": 1,
+      "p99": 5,
+      "maxMs": 2,
+      "totalMs": 73
+    },
+    {
+      "table": "wikilink_references",
+      "op": "select",
+      "calls": 440,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 1,
+      "totalMs": 73
+    },
+    {
+      "table": "pages",
+      "op": "insert",
+      "calls": 450,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 21,
+      "totalMs": 49
+    },
+    {
+      "table": "pages",
+      "op": "update",
+      "calls": 643,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 1,
+      "totalMs": 41
+    },
+    {
+      "table": "wikilink_references",
+      "op": "insert",
+      "calls": 2583,
+      "p50": 1,
+      "p99": 1,
+      "maxMs": 1,
+      "totalMs": 39
+    }
+  ]
+}

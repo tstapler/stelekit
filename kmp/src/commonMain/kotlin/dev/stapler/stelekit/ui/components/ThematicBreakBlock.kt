@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.padding
@@ -7,7 +8,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 
 /**
  * Renders a thematic break (horizontal rule) for `---`, `***`, `___` blocks.
@@ -24,7 +24,7 @@ internal fun ThematicBreakBlock(
 ) {
     HorizontalDivider(
         modifier = modifier
-            .padding(vertical = 8.dp)
+            .padding(vertical = currentBlockMetrics().ruleVerticalPadding)
             .combinedClickable(
                 onLongClick = onLongPressSelect,
                 onClick = { if (isInSelectionMode) onToggleSelect() else onStartEditing() },

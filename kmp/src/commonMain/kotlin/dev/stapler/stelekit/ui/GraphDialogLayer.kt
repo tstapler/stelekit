@@ -200,6 +200,7 @@ private fun SettingsDialogHost(
         onLeftHandedChange = { viewModel.setLeftHanded(it) },
         annotatorSettings = viewModel.annotatorSettings,
         tablePreferences = viewModel.tablePreferences,
+        densityController = viewModel.densityController,
         voiceSettings = settings.voiceSettings,
         llmCredentialStore = settings.llmCredentialStore,
         llmProviderRegistry = settings.llmProviderRegistry,

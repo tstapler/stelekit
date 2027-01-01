@@ -1,5 +1,6 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -152,7 +153,7 @@ internal fun QueryBlock(
         }
 
         if (!collapsed) {
-            Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp)) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = currentBlockMetrics().queryBodyVerticalPadding)) {
                 when {
                     unsupported -> Column {
                         Text(

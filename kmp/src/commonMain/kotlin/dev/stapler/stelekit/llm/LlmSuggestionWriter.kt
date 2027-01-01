@@ -41,6 +41,12 @@ class LlmSuggestionWriter(
     private val pageRepository: PageRepository,
     private val blockRepository: BlockRepository,
     private val graphWriter: GraphWriterPort,
+    /**
+     * Edits a block the way the editor does: the open page, the database and the file, with undo. Without it the edit reaches
+     * the file alone, so an open page keeps showing the old text and saves it back over the edit. Returns false
+     * when the block no longer holds `expected`.
+     */
+    private val editBlock: (suspend (block: BlockUuid, expected: String, newContent: String) -> Boolean)? = null,
 ) {
 
     suspend fun materializeAndWrite(
@@ -95,11 +101,13 @@ class LlmSuggestionWriter(
                 ?: return DomainError.DatabaseError.NotFound("Block", blockUuid).left()
         }
 
-        if (block.content != currentContentSnapshot) {
-            return DomainError.ConflictError.ConcurrentWrite(
-                pageUuid,
-                "This block changed since the suggestion was made",
-            ).left()
+        val changedSince = DomainError.ConflictError.ConcurrentWrite(
+            pageUuid,
+            "This block changed since the suggestion was made",
+        ).left()
+        if (block.content != currentContentSnapshot) return changedSince
+        if (editBlock != null) {
+            return if (editBlock(block.uuid, currentContentSnapshot, newContent)) Unit.right() else changedSince
         }
 
         val pageResult = pageRepository.getPageByUuid(PageUuid(pageUuid)).first()

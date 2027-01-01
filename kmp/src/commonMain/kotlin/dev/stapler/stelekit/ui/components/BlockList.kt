@@ -1,5 +1,8 @@
 package dev.stapler.stelekit.ui.components
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
+import dev.stapler.stelekit.ui.density.LocalDensityController
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.ui.graphics.graphicsLayer
@@ -20,6 +23,7 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -231,8 +235,8 @@ fun BlockList(
         while (queue.isNotEmpty()) {
             val current = queue.removeFirst()
             childrenByParent[current]?.forEach { child ->
-                descendants.add(child.uuid.value)
-                queue.add(child.uuid.value)
+                // The add guard doubles as the visited set, so a cycle terminates.
+                if (descendants.add(child.uuid.value)) queue.add(child.uuid.value)
             }
         }
         return descendants
@@ -245,7 +249,8 @@ fun BlockList(
 
     var isShiftDown by remember { mutableStateOf(false) }
     var dragState by remember { mutableStateOf<BlockDragState?>(null) }
-    var blockBounds by remember { mutableStateOf<Map<String, Pair<Float, Float>>>(emptyMap()) }
+    // Read only by gesture callbacks, never during composition. Insertion order is kept for tie-breaks.
+    val blockBounds = remember { LinkedHashMap<String, Pair<Float, Float>>() }
     var dropTargetUuid by remember { mutableStateOf<String?>(null) }
     var currentDropZone by remember { mutableStateOf<DropZone?>(null) }
     var isDropBlocked by remember { mutableStateOf(false) }
@@ -265,6 +270,15 @@ fun BlockList(
     val isDragging = dragState?.isDragging == true || isLassoDragging
     LaunchedEffect(isDragging) { currentOnDragStateChange(isDragging) }
 
+    // A density change asked for mid-gesture waits until the pointer is up.
+    var isTextDragging by remember { mutableStateOf(false) }
+    val densityController = LocalDensityController.current
+    val gesture = remember { Any() }
+    LaunchedEffect(densityController, isDragging || isTextDragging) {
+        if (isDragging || isTextDragging) densityController?.hold(gesture) else densityController?.release(gesture)
+    }
+    DisposableEffect(densityController) { onDispose { densityController?.release(gesture) } }
+
     // Clean up drag state when this composable leaves the composition (e.g. page navigation)
     DisposableEffect(Unit) {
         onDispose {
@@ -278,16 +292,12 @@ fun BlockList(
         }
     }
 
-    // docs/ux/block-reorder-permutations.md §4.5/§4.7: zone-floor and out-of-bounds margins in
-    // px, and the dragged selection's own subtree (own UUIDs + all descendants) precomputed once
-    // per drag rather than walked on every pointer-move tick.
+    // docs/ux/block-reorder-permutations.md §4.5/§4.7: zone-floor and out-of-bounds margins in px.
     val density = LocalDensity.current
-    val minChildZonePx = with(density) { 12.dp.toPx() }
+    val metrics = currentBlockMetrics()
+    val minChildZonePx = with(density) { metrics.childDropZoneFloor.toPx() }
+    val anchor = LocalDensityAnchor.current
     val outOfBoundsMarginPx = with(density) { 2000.dp.toPx() }
-    val blockedTargetUuids = remember(dragState?.draggedUuids) {
-        val uuids = dragState?.draggedUuids ?: emptySet()
-        uuids + uuids.flatMap { getDescendantUuids(it) }
-    }
 
     // Cross-block drag text selection (desktop pointer, feature-flagged). The state lives and dies
     // with this composable; block text registers its layout via LocalCrossBlockSelectionState.
@@ -310,7 +320,8 @@ fun BlockList(
             pointerY = state.pointerOffsetY,
             blockBounds = blockBounds,
             draggedUuids = state.draggedUuids,
-            blockedTargetUuids = blockedTargetUuids,
+            // From [state], not composition: the gesture may run before the drag has recomposed.
+            blockedTargetUuids = state.draggedUuids + state.draggedUuids.flatMap { getDescendantUuids(it) },
             minChildZonePx = minChildZonePx,
             outOfBoundsMarginPx = outOfBoundsMarginPx,
         )
@@ -383,20 +394,26 @@ fun BlockList(
                             if (!dragSelectState.hitsText(startRoot)) return@awaitEachGesture
                             val anchor = dragSelectState.positionAt(startRoot) ?: return@awaitEachGesture
                             var dragging = false
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Initial)
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (!change.pressed) break
-                                if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                    dragging = true
-                                }
-                                if (dragging) {
-                                    val focus = dragSelectState.positionAt(box.localToRoot(change.position))
-                                    if (focus != null && (focus.blockUuid != anchor.blockUuid || focus.offset != anchor.offset)) {
-                                        dragSelectState.selection = CrossBlockSelection(anchor, focus)
+                            // finally: a cancelled pointerInput must not leave the density hold taken.
+                            try {
+                                while (true) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                    if (!change.pressed) break
+                                    if (!dragging && (change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        dragging = true
+                                        isTextDragging = true
                                     }
-                                    change.consume()
+                                    if (dragging) {
+                                        val focus = dragSelectState.positionAt(box.localToRoot(change.position))
+                                        if (focus != null && (focus.blockUuid != anchor.blockUuid || focus.offset != anchor.offset)) {
+                                            dragSelectState.selection = CrossBlockSelection(anchor, focus)
+                                        }
+                                        change.consume()
+                                    }
                                 }
+                            } finally {
+                                isTextDragging = false
                             }
                             if (dragging && dragSelectState.selection != null) dragSelectFocus.requestFocus()
                         }
@@ -410,8 +427,10 @@ fun BlockList(
         // coordinates and resolve each block's position relative to it via localPositionOf,
         // which is robust to any intermediate wrapper nodes.
         var columnCoords by remember { mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null) }
+        // Gestures report root coordinates; blockBounds and the ghost are relative to the Column.
+        fun toListY(rootY: Float): Float = rootY - (columnCoords?.positionInRoot()?.y ?: 0f)
         Column(modifier = Modifier.onGloballyPositioned { columnCoords = it }) {
-        blocks.forEach { block ->
+        blocks.forEach { block -> key(block.uuid.value) {
             // Only show if not hidden by a collapsed ancestor
             if (block.uuid.value !in hiddenBlocks) {
                 val hasChildren = block.uuid.value in blocksWithChildren
@@ -419,6 +438,12 @@ fun BlockList(
 
                 val isDropTarget = dragState != null && dropTargetUuid == block.uuid.value
                 val isCutBlock = cutBlockUuids.isNotEmpty() && block.uuid.value in cutBlockUuids
+                DisposableEffect(anchor) {
+                    onDispose {
+                        blockBounds.remove(block.uuid.value)
+                        anchor?.removeRow(block.uuid.value)
+                    }
+                }
                 Box(modifier = if (isCutBlock) Modifier.graphicsLayer { alpha = 0.4f } else Modifier) {
                 CompositionLocalProvider(
                     LocalCrossBlockSelectionState provides dragSelectState,
@@ -468,28 +493,29 @@ fun BlockList(
                                 .flatMap { b ->
                                     extractSuggestions(b.content, suggestionMatcher)
                                         .map { span ->
-                                            SuggestionItem(b.uuid.value, span.canonicalName, span.start, span.end)
+                                            SuggestionItem(
+                                                b.uuid.value, span.canonicalName, span.start, span.end,
+                                                matchedText = b.content.substring(span.start, span.end),
+                                            )
                                         }
                                 }
                             onNavigateAllSuggestions(allSuggestions)
                         }
                     } else null,
                     onOpenAnnotationEditor = onOpenAnnotationEditor,
-                    onDragStart = { uuid, startY ->
+                    onDragStart = { uuid, rootY ->
                         val toHighlight = if (uuid in selectedBlockUuids) selectedBlockUuids else setOf(uuid)
                         if (uuid !in selectedBlockUuids) {
                             onAutoSelectForDrag(uuid)
                         }
                         dragState = BlockDragState(
                             draggedUuids = toHighlight,
-                            pointerOffsetY = startY,
+                            pointerOffsetY = toListY(rootY),
                             isDragging = true
                         )
                     },
-                    onDrag = { deltaY ->
-                        val newState = dragState?.copy(
-                            pointerOffsetY = (dragState?.pointerOffsetY ?: 0f) + deltaY
-                        )
+                    onDrag = { rootY ->
+                        val newState = dragState?.copy(pointerOffsetY = toListY(rootY))
                         dragState = newState
                         if (newState != null) {
                             refreshDropTarget(newState)
@@ -572,14 +598,21 @@ fun BlockList(
                         val parent = columnCoords
                         if (parent != null) {
                             val top = parent.localPositionOf(coords, androidx.compose.ui.geometry.Offset.Zero).y
-                            blockBounds = blockBounds + (block.uuid.value to Pair(top, top + coords.size.height))
+                            blockBounds[block.uuid.value] = Pair(top, top + coords.size.height)
                         }
+                        anchor?.onRowPositioned(
+                            block.uuid.value,
+                            coords,
+                            with(density) {
+                                (metrics.rowVerticalPadding + editorPadding(block.blockType, metrics).calculateTopPadding()).toPx()
+                            },
+                        )
                     },
                 )
                 } // end CompositionLocalProvider
                 } // end Box (cut block alpha wrapper)
             }
-        }
+        } } // end key, forEach
         } // end Column
 
         // Ghost overlay shown during drag
@@ -591,7 +624,7 @@ fun BlockList(
                 modifier = Modifier
                     .offset(
                         x = 16.dp,
-                        y = with(density) { currentDragState.pointerOffsetY.toDp() } - 24.dp
+                        y = with(density) { currentDragState.pointerOffsetY.toDp() } - metrics.dragGhostOffset
                     )
                     .align(Alignment.TopStart)
                     .zIndex(10f)

@@ -1,7 +1,23 @@
 name: Setup bazel-cache-proxy
 description: >
-  Cache, install, and start bazel-cache-proxy with the GHA backend.
-  Starts the proxy on port 9090 — used by --config=remote-cache in all Bazel jobs.
+  Installs tstapler/bazel-cache-proxy and starts it on port 9090, backed by this repository's GitHub Actions
+  cache. Bazel uses it through --config=remote-cache. Pair with ./.github/actions/bcp-flush (`if: always()`):
+  that step publishes what the job built and prints the hit rate. A proxy that does not start leaves a warning and
+  Bazel builds without it.
+
+inputs:
+  prefix:
+    description: >
+      Which cache to read, [A-Za-z0-9._-]. One job writes each prefix (the last writer would hide the others' packs);
+      any number of jobs read it. In use: linux-jvm (bazel-jvm writes), linux-android (bazel-android-emulator),
+      linux-web (bazel-web).
+    required: true
+  upload:
+    description: "'true' lets bcp-flush publish. Only the prefix's one writer, and never on pull requests: they read main's cache."
+    default: 'false'
+  max-size:
+    description: Uncompressed size to keep. The repository's whole Actions cache is 10 GB, shared with everything else.
+    default: 3 GiB
 
 runs:
   using: composite
@@ -11,20 +27,79 @@ runs:
       uses: actions/cache@v6
       with:
         path: ~/.cargo/bin/bazel-cache-proxy
-        key: bcp-${{ runner.os }}-7806c5f
+        key: bcp-${{ runner.os }}-acff4ea1acd8f458411d82decd55bce86123a0a7
 
     - name: Install bazel-cache-proxy
       if: steps.bcp-cache.outputs.cache-hit != 'true'
       shell: bash
       run: |
         sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends protobuf-compiler
-        # A cold build takes 2-3 min; an unbounded one hung a job for the whole 75-min job timeout.
-        timeout 600 cargo install --git https://github.com/tstapler/bazel-cache-proxy --rev 7806c5f bazel-cache-proxy --locked
+        # A cold build takes about 3 min; an unbounded one hung a job for the whole 75-min job timeout.
+        timeout 600 cargo install --git https://github.com/tstapler/bazel-cache-proxy \
+          --rev acff4ea1acd8f458411d82decd55bce86123a0a7 bazel-cache-proxy --locked
 
-    - name: Start bazel-cache-proxy (GHA backend)
+    - name: Configure bazel-cache-proxy
       shell: bash
+      env:
+        PREFIX: ${{ inputs.prefix }}
+        UPLOAD: ${{ inputs.upload }}
+        MAX_SIZE: ${{ inputs.max-size }}
       run: |
-        printf '[backend]\ntype = "gha"\n' > /tmp/bcp.toml
-        ~/.cargo/bin/bazel-cache-proxy serve --config /tmp/bcp.toml &
-        sleep 2
-        curl -sf http://127.0.0.1:9090/healthz
+        [[ $PREFIX =~ ^[A-Za-z0-9._-]{1,128}$ ]] || { echo "::error::prefix must match [A-Za-z0-9._-]{1,128}"; exit 1; }
+        [[ $UPLOAD == true || $UPLOAD == false ]] || { echo "::error::upload must be true or false, got '$UPLOAD'"; exit 1; }
+        [[ $MAX_SIZE =~ ^[0-9]+\ GiB$ ]] || { echo "::error::max-size must look like '3 GiB', got '$MAX_SIZE'"; exit 1; }
+        dir="$RUNNER_TEMP/bcp"; mkdir -p "$dir"
+        # Level 3 and 256 MiB packs are the settings stapler-squad runs with: the default level 9 compresses 3x slower for 10% less.
+        cat > "$dir/config.toml" <<TOML
+        shutdown_flush_timeout_secs = 330
+
+        [backend]
+        type = "gha"
+        prefix = "$PREFIX"
+        root = "$dir/store"
+        upload = $UPLOAD
+        max_local_bytes = "$MAX_SIZE"
+        max_pack_bytes = "256 MiB"
+        max_packs = 40  # must exceed max-size / max_pack_bytes, or every run republishes the whole cache
+        compression_level = 3
+        flush_deadline_secs = 300
+        TOML
+
+    # A JavaScript action because the runner gives the cache credentials (ACTIONS_RESULTS_URL, ACTIONS_RUNTIME_TOKEN)
+    # to those only, not to `run:` steps, where the proxy silently falls back to a cache that dies with the job.
+    # Starting it from here hands them to the proxy alone instead of exporting them to every later step.
+    - name: Start bazel-cache-proxy
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9
+      with:
+        script: |
+          const { spawn } = require('child_process');
+          const fs = require('fs');
+          const os = require('os');
+          const dir = `${process.env.RUNNER_TEMP}/bcp`;
+          const url = 'http://127.0.0.1:9090/healthz';
+          for (const name of ['ACTIONS_RESULTS_URL', 'ACTIONS_RUNTIME_TOKEN']) {
+            if (!process.env[name]) core.warning(`${name} is not set: bazel-cache-proxy cannot reach the Actions cache`);
+          }
+          const log = fs.openSync(`${dir}/proxy.log`, 'a');
+          const proxy = spawn(`${os.homedir()}/.cargo/bin/bazel-cache-proxy`, ['serve', '--config', `${dir}/config.toml`],
+            { detached: true, stdio: ['ignore', log, log] });
+          let ended = null;
+          proxy.on('error', (e) => { ended = e.message; });
+          proxy.on('exit', (code, signal) => { ended = `exited with ${code ?? signal}`; });
+          // It restores main's cache before it listens, which takes longer as the cache grows.
+          const started = Date.now();
+          let healthy = false;
+          while (!healthy && !ended && Date.now() - started < 180_000) {
+            healthy = await fetch(url).then((r) => r.ok, () => false);
+            if (!healthy) await new Promise((r) => setTimeout(r, 500));
+          }
+          const seconds = Math.round((Date.now() - started) / 1000);
+          if (healthy) {
+            fs.writeFileSync(`${dir}/pid`, String(proxy.pid));
+            core.info(`bazel-cache-proxy is ready after ${seconds} s`);
+          } else {
+            if (!ended) proxy.kill('SIGKILL');
+            core.warning(`bazel-cache-proxy is not running (${ended ?? `not ready after ${seconds} s`}); Bazel builds without it`);
+          }
+          core.info(fs.readFileSync(`${dir}/proxy.log`, 'utf8'));
+          proxy.unref();

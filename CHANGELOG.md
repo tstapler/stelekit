@@ -1,5 +1,26 @@
 # Changelog
 
+## [0.128.1](https://github.com/tstapler/stelekit/compare/v0.128.0...v0.128.1) (2026-12-31)
+
+
+### Bug Fixes
+
+* **ci:** make the Linux Bazel cache work ([#858](https://github.com/tstapler/stelekit/issues/858)) ([fccc7c1](https://github.com/tstapler/stelekit/commit/fccc7c1545aa4a728e40e8d969fad6ac85b8f1f6))
+* **ci:** stop six emulator tests from waiting 45 seconds each ([#859](https://github.com/tstapler/stelekit/issues/859)) ([87a6b29](https://github.com/tstapler/stelekit/commit/87a6b29e98b3d3beadd4eb6bbfc4784d3dfd80fa))
+* **editor:** keep saved links and typed text when a line is edited ([#868](https://github.com/tstapler/stelekit/issues/868)) ([ee82bb6](https://github.com/tstapler/stelekit/commit/ee82bb6378703a35f198280f8c229983e17e4eda))
+
+## [0.128.0](https://github.com/tstapler/stelekit/compare/v0.127.14...v0.128.0) (2026-12-31)
+
+
+### Features
+
+* configurable page density with four formats ([#856](https://github.com/tstapler/stelekit/issues/856)) ([9d65edc](https://github.com/tstapler/stelekit/commit/9d65edcf2b5d2a610a15d3028afb6f3dbac1c573))
+
+
+### Bug Fixes
+
+* **ci:** restart the emulator framework before tests so apps get the full heap ([#853](https://github.com/tstapler/stelekit/issues/853)) ([8166433](https://github.com/tstapler/stelekit/commit/8166433386ac61e8e44d06bdaf2fd4a3c01d9b63))
+
 ## [0.127.14](https://github.com/tstapler/stelekit/compare/v0.127.13...v0.127.14) (2026-12-13)
 
 

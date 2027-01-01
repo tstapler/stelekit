@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SteleKit page density mockups</title>
+<style>
+/* Page chrome follows the OS theme; the app frames use SteleKit colours (ui/theme/Color.kt, Theme.kt). */
+:root{
+  --bg:#F5F0E8; --panel:#EDE8DC; --text:#3C3836; --muted:#665D53; --primary:#3B7174; --on-primary:#FFFFFF;
+  --bullet:#B8AFA0; --guide:rgba(184,175,160,.10); --line:#CAC4D0; --nav:#F3EDF7; --nav-sel:#E8DEF8;
+  --container:rgba(214,234,232,.55); --page:#E4DED2;
+}
+:root[data-theme="dark"]{
+  --bg:#282828; --panel:#3C3836; --text:#EBDBB2; --muted:#B8A994; --primary:#89A99D; --on-primary:#003737;
+  --bullet:rgba(184,169,148,.6); --guide:rgba(184,169,148,.10); --line:#49454F; --nav:#211F26; --nav-sel:#4A4458;
+  --container:rgba(0,79,79,.45); --page:#1A1A1A;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{overflow-x:hidden}
+body{background:var(--page);color:var(--text);font:14px/20px Roboto,"Noto Sans",system-ui,sans-serif;padding:12px}
+h1{font-size:20px;line-height:28px;margin-bottom:4px}
+.sub{color:var(--muted);max-width:80ch;margin-bottom:12px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+fieldset{border:1px solid var(--line);border-radius:8px;padding:4px 8px 8px;min-width:0;background:var(--bg);max-width:100%}
+legend{font-size:12px;color:var(--muted);padding:0 4px}
+.seg{display:flex;flex-wrap:wrap;gap:4px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.seg button{border:1px solid var(--line);border-radius:6px;padding:4px 10px;min-height:32px}
+.seg button[aria-pressed="true"]{background:var(--primary);color:var(--on-primary);border-color:var(--primary)}
+button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.note{font-size:13px;color:var(--muted);margin:4px 0 12px;max-width:100ch}
+#stage{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+.cell{max-width:100%;overflow-x:auto}
+.cap{margin-bottom:4px;max-width:360px}
+.cap b{display:block}
+.count{font-size:13px}
+.count strong{font-size:22px;color:var(--primary)}
+.drift{font-size:12px;color:var(--muted);min-height:36px;line-height:18px}
+.fit{position:relative;overflow:hidden}
+.device{position:absolute;left:0;top:0;transform-origin:0 0;background:var(--bg);border:1px solid var(--muted);
+  display:flex;flex-direction:column;overflow:hidden}
+.phone{width:362px;height:802px;border-radius:20px}
+.desktop{width:1202px;height:762px;border-radius:6px}
+.statusbar{height:24px;flex:none;display:flex;justify-content:space-between;padding:2px 16px;font-size:12px}
+.topbar{flex:none;display:flex;align-items:center;padding:0 8px}
+.phone .topbar{height:48px}
+.desktop .topbar{height:40px;font-size:12px}
+.ib{width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--muted);border-radius:24px}
+.desktop .topbar .ib{width:36px;height:36px}
+.sp{flex:1}
+.menu{padding:0 8px}
+.modebtn[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.desktop .modebtn{width:auto!important;padding:0 10px;gap:6px;height:32px!important;border:1px solid var(--line)}
+.modeline{height:2px;flex:none;background:transparent}
+.editing .modeline{background:var(--primary)}
+.body{flex:1;display:flex;min-height:0}
+.sidebar{width:250px;background:var(--panel);flex:none;padding:12px;color:var(--muted)}
+.main{flex:1;position:relative;min-width:0}
+.scroller{position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:16px 24px 0;scrollbar-width:thin;overflow-anchor:none}
+.title{display:flex;align-items:center;height:48px}
+.title h2{flex:1;font-size:28px;line-height:36px;font-weight:400;white-space:nowrap;overflow:hidden}
+.title .ib{width:40px}
+.hr{height:1px;background:var(--line);margin:16px 0}
+.row{position:relative;display:flex;align-items:flex-start}
+.guide{position:absolute;top:0;bottom:0;width:1px;background:var(--guide)}
+.handle{flex:none;display:flex;align-items:center;justify-content:center;margin-right:4px;cursor:grab;color:var(--muted)}
+.handle.gone{visibility:hidden}
+.targets .handle:not(.gone),.targets .caret.has,.targets .dot::after{outline:1px dashed #D3649B;outline-offset:-1px}
+.caret{flex:none;width:18px;height:18px;display:flex;align-items:center;justify-content:center;color:var(--muted)}
+.caret.leaf{margin-right:4px}
+.dot{flex:none;width:6px;height:6px;border-radius:3px;background:var(--bullet);margin:10px 12px 0 0;position:relative}
+.text{flex:1;min-width:0;font-size:14px;line-height:20px;letter-spacing:.25px;padding:4px 0;overflow-wrap:anywhere;cursor:text}
+.text.h1{font-size:22px;line-height:28px;font-weight:600;letter-spacing:0}
+.text.h2{font-size:20px;line-height:26px;font-weight:600;letter-spacing:0}
+.text.h3{font-size:18px;line-height:24px;font-weight:600;letter-spacing:0}
+.desktop .text.h1{font-size:28px;line-height:34px}
+.desktop .text.h2{font-size:21px;line-height:28px}
+.desktop .text.h3{font-size:17px}
+.text a{color:var(--primary);text-decoration:none}
+.code{background:var(--panel);border-radius:4px;padding:12px;font:12px/16px ui-monospace,monospace}
+.code small{display:block;font:12px/16px inherit;color:var(--muted);margin-bottom:4px}
+.row.focus{background:var(--container)}
+.cursor{display:inline-block;width:1.5px;height:16px;background:var(--primary);vertical-align:-3px;animation:bl 1s step-end infinite}
+@keyframes bl{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.cursor{animation:none}}
+.tail{height:48px}
+.overlay{position:absolute;left:0;right:0;bottom:0}
+.toolbar{background:var(--panel);box-shadow:0 -2px 8px rgba(0,0,0,.25)}
+.tbrow{display:flex;justify-content:space-between;align-items:center;height:48px;padding:0 4px}
+.tbrow.second{height:56px;padding:4px}
+.tbrow>span{display:flex;align-items:center}
+.tbrow .ib{width:44px}
+.done{color:var(--primary);font-weight:600;padding:0 12px;height:48px}
+.kbd{height:290px;background:var(--nav);display:grid;grid-template-columns:repeat(10,1fr);grid-auto-rows:56px;gap:6px;padding:12px 4px;align-content:start}
+.kbd i{background:var(--bg);border-radius:5px;font-style:normal;display:flex;align-items:center;justify-content:center}
+.bottomnav{height:80px;flex:none;background:var(--nav);display:flex;position:relative;font-size:12px}
+.bottomnav span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.bottomnav em{font-style:normal;width:64px;height:32px;border-radius:16px;display:flex;align-items:center;justify-content:center}
+.bottomnav .sel em{background:var(--nav-sel)}
+.mic{position:absolute;left:153px;top:-28px;width:56px;height:56px;border-radius:16px;background:var(--nav-sel);display:flex;align-items:center;justify-content:center}
+.fab{position:absolute;right:16px;width:56px;height:56px;border-radius:16px;background:var(--panel);box-shadow:0 3px 8px rgba(0,0,0,.35);display:flex;align-items:center;justify-content:center;color:var(--primary)}
+.fab[aria-pressed="true"]{background:var(--primary);color:var(--on-primary)}
+.toast{position:absolute;left:16px;right:16px;margin:auto;max-width:320px;background:var(--text);color:var(--bg);padding:10px 14px;border-radius:6px;text-align:center}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.handle svg{width:18px;height:18px}
+.caret svg{width:14px;height:14px}
+.scroll-x{overflow-x:auto;max-width:100%}
+table{border-collapse:collapse;margin-top:16px;font-size:13px}
+th,td{border:1px solid var(--line);padding:4px 10px;text-align:left}
+</style>
+</head>
+<body>
+<h1>Page density: compare the options</h1>
+<p class="sub">Frames use today's dp metrics and colours from the code, at 1 dp = 1 px (a frame wider than your window is scaled down to fit). Tap a line to edit it, scroll inside a frame, try the Reading/Editing button. The tapped line should stay where it is.</p>
+
+<div class="controls" id="controls"></div>
+<p class="note" id="note"></p>
+<div id="stage"></div>
+
+<div class="scroll-x"><table id="table"></table></div>
+<p class="note">Approximations: browser fonts stand in for the platform font, so wrapping differs slightly from the app. Icons, keyboard, status bar, sidebar and bottom bar are schematic. Drag to reorder, selection mode, lasso, autocomplete and tables are not simulated. Row heights are computed from code, not measured on a running app. The table counts one-line rows in an empty viewport; the number above each frame counts real blocks, with the title, wrapping and headings, so it is lower.</p>
+
+<script>
+"use strict";
+const FORMATS = {
+  today:  {label:"Comfortable", short:"Comfortable",desc:"48dp handle, 2dp row padding. Row 52dp.", m:()=>({hw:48,hh:48,rp:2,handle:true})},
+  tight:  {label:"Compact", short:"Compact",desc:"32dp handle everywhere, no row padding. Row 32dp.", m:()=>({hw:32,hh:32,rp:0,handle:true})},
+  pointer:{label:"Compact with mouse", short:"Compact with mouse",desc:"24dp handle, row 28dp with a mouse. Touch keeps today's layout.", m:d=>d==="desktop"?{hw:24,hh:24,rp:0,handle:true}:{hw:48,hh:48,rp:2,handle:true}},
+  hidden: {label:"Compact, no handle", short:"Compact, no handle",desc:"Handle not shown while reading. Row 28dp. Reorder with the toolbar arrows.", m:()=>({hw:48,hh:28,rp:0,handle:false})}
+};
+const S = {view:"phone", format:"tight", scope:"block", mode:"reading", tap:true, gutter:"narrow", place:"top",
+  kbd:true, content:"note", targets:false, theme:matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"};
+
+const CONTROLS = [
+  ["view","Show",[["phone","Phone"],["desktop","Desktop"],["compare","All four formats"]]],
+  ["format","Format",Object.entries(FORMATS).map(([k,f])=>[k,f.short])],
+  ["scope","While editing, relax",[["off","Nothing"],["block","Focused block"],["near","Block + neighbours"],["page","Whole page"]]],
+  ["mode","Mode (also the button in the frame)",[["reading","Reading"],["editing","Editing"]]],
+  ["tap","Tap text in Reading",[[true,"Still edits"],[false,"Does not edit"]]],
+  ["gutter","Gutter width",[["narrow","Narrow (more text width)"],["stable","Keep today's width"]]],
+  ["place","Phone button",[["top","Top bar"],["fab","Floating"]]],
+  ["kbd","Phone keyboard when editing",[[true,"Shown"],[false,"Hidden"]]],
+  ["content","Content",[["note","Long note"],["hundred","100 one-line blocks"]]],
+  ["targets","Outline targets",[[false,"Off"],[true,"On"]]],
+  ["theme","Theme",[["light","Light"],["dark","Dark"]]]
+];
+
+const ICON = {
+  menu:"M4 7h16M4 12h16M4 17h16", back:"M19 12H5m6-6-6 6 6 6", fwd:"M5 12h14m-6-6 6 6-6 6", plus:"M12 5v14M5 12h14",
+  gear:"M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6M12 3v3m0 12v3M3 12h3m12 0h3M6 6l2 2m8 8 2 2M18 6l-2 2m-8 8-2 2",
+  more:"M12 5v.01M12 12v.01M12 19v.01", pencil:"M4 20l4-1 11-11-3-3L5 16zM14 7l3 3", drag:"M5 9h14M5 15h14",
+  down:"M6 9l6 6 6-6", right:"M9 6l6 6-6 6", star:"M12 4l2.4 5 5.6.7-4 3.9 1 5.4-5-2.7-5 2.7 1-5.4-4-3.9 5.6-.7z",
+  share:"M12 15V4m-4 4 4-4 4 4M5 13v7h14v-7", undo:"M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6", redo:"M15 7l5 5-5 5M20 12H10a6 6 0 0 0-6 6",
+  up:"M12 19V5m-6 6 6-6 6 6", dn:"M12 5v14m-6-6 6 6 6-6", out:"M4 5h16M12 10h8M12 14h8M4 19h16M8 9l-4 3 4 3",
+  ind:"M4 5h16M12 10h8M12 14h8M4 19h16M4 9l4 3-4 3", dots:"M5 12v.01M12 12v.01M19 12v.01", mic:"M12 4a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V7a3 3 0 0 0-3-3M6 11a6 6 0 0 0 12 0M12 17v3",
+  search:"M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14M16 16l4 4", list:"M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01", book:"M4 5h6l2 2 2-2h6v13h-6l-2 2-2-2H4z"
+};
+const svg = n => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[n]}"/></svg>`;
+
+const NOTE = [
+ [0,"Planning the spring garden",1],[1,"The raised beds need new soil before anything goes in"],[1,"Order seeds by the end of the month"],
+ [2,"Tomatoes, two varieties"],[2,"Basil"],[2,"Sugar snap peas, which did well against the south fence last year and can go in first"],
+ [0,"Soil",2],[1,"Test pH in three spots"],[1,"Last reading was slightly acidic near the [[Compost]] bin"],
+ [2,"Add lime if it is under 6.0"],[2,"Retest after two weeks"],[1,"Turn the compost pile"],
+ [0,"Watering",2],[1,"Drip line for the two long beds"],[2,"Check for cracked fittings"],[2,"Replace the filter"],
+ [1,"Rain barrel overflow should drain away from the shed"],[1,"Timer: early morning only"],
+ [0,"Layout",2],[1,"North bed",3],[2,"Kale"],[2,"Chard"],[2,"Spinach, sown every three weeks until it gets too warm"],
+ [1,"South bed",3],[2,"Tomatoes"],[2,"Peppers"],[2,"Basil between the tomatoes"],
+ [1,"Containers",3],[2,"Mint, kept on its own so it cannot spread"],[2,"Chives"],[2,"Parsley"],
+ [0,"Notes from last year",2],[1,"Zucchini took over; plant one, not four"],[1,"Netting went on too late"],
+ [2,"Birds found the strawberries in the first week"],[1,"Keep a short log in the [[Journal]] each weekend"],
+ [0,"Shopping",2],[1,"Soil, six bags"],[1,"Netting"],[1,"Plant labels"],[1,"Drip fittings"],[1,"Twine"],
+ [0,"Open questions",2],[1,"Is the old fence post safe to reuse?"],[1,"Who waters during the trip in July?"],[1,"Try a cover crop in autumn"]
+];
+function makeData(){
+  const src = S.content==="hundred" ? Array.from({length:100},(_,i)=>[0,"Block "+(i+1)]) : NOTE;
+  return src.map((b,i)=>({id:i,level:b[0],text:b[1],h:b[2]||0,collapsed:false}));
+}
+const esc = s => s.replace(/\[\[(.+?)\]\]/g,'<a>$1</a>');
+
+class Frame{
+  constructor(device, format){
+    this.device=device; this.format=format; this.focus=null; this.held=new Set(); this.data=makeData(); this.msg="";
+    const cell=document.createElement("section"); cell.className="cell";
+    cell.innerHTML=`<div class="cap"><b></b><div class="count"><strong></strong> <span></span></div><div class="drift" aria-live="polite"></div></div>
+      <div class="fit"><div class="device ${device}"></div></div>`;
+    this.cell=cell; this.el=cell.querySelector(".device");
+    stage.appendChild(cell);
+    this.build();
+  }
+  fmt(){ return this.format||S.format; }
+  build(){
+    const phone=this.device==="phone";
+    const nav=["menu","back","fwd"].map(i=>`<span class="ib">${svg(i)}</span>`).join("");
+    const acts=["plus","gear"].map(i=>`<span class="ib">${svg(i)}</span>`).join("");
+    const mode=`<button class="ib modebtn" data-mode aria-label="Editing mode" aria-pressed="false">${svg("pencil")}${phone?"":"<span>Editing mode</span>"}</button>`;
+    const top=phone
+      ? `${nav}<span class="sp"></span><span class="topslot">${mode}</span>${acts}<span class="ib">${svg("more")}</span>`
+      : `<span class="ib">${svg("menu")}</span><span class="menu">File</span><span class="menu">Edit</span><span class="menu">View</span><span class="menu">Help</span>${nav.replace(/<span class="ib">.*?<\/span>/,"")}<span class="sp"></span>${mode}${acts}`;
+    this.el.innerHTML=`${phone?'<div class="statusbar"><span>9:41</span><span>5G</span></div>':""}
+      <div class="topbar">${top}</div><div class="modeline"></div>
+      <div class="body">${phone?"":'<aside class="sidebar">Journals<br>All pages<br><br>Favorites<br>Garden</aside>'}
+        <div class="main"><div class="scroller">
+          <div class="title"><h2>${S.content==="hundred"?"Test page":"Garden"}</h2><span class="ib">${svg("pencil")}</span><span class="ib">${svg("star")}</span><span class="ib">${svg("share")}</span></div>
+          <div class="hr"></div><div class="blocks"></div><div class="tail"></div><div class="pad"></div>
+        </div><div class="overlay"></div></div></div>`;
+    this.scroller=this.el.querySelector(".scroller");
+    this.blocks=this.el.querySelector(".blocks");
+    this.overlay=this.el.querySelector(".overlay");
+    this.el.querySelector("[data-mode]").onclick=()=>this.toggleMode();
+    this.scroller.addEventListener("scroll",()=>this.count(),{passive:true});
+    this.rows();
+    if(phone){
+      const n=document.createElement("div"); n.className="bottomnav";
+      n.innerHTML=[["book","Journals"],["list","Pages"],null,["search","Search"],["menu","More"]].map((x,i)=>x?`<span class="${i===1?"sel":""}"><em>${svg(x[0])}</em>${x[1]}</span>`:"<span></span>").join("")+`<div class="mic">${svg("mic")}</div>`;
+      this.el.appendChild(n); this.bottomnav=n;
+    }
+  }
+  rows(){
+    this.blocks.innerHTML="";
+    this.rowEls=[];
+    let hideBelow=null;
+    this.data.forEach((b,i)=>{
+      if(hideBelow!==null){ if(b.level>hideBelow) return; hideBelow=null; }
+      const kids=this.data[i+1] && this.data[i+1].level>b.level;
+      if(b.collapsed) hideBelow=b.level;
+      const r=document.createElement("div"); r.className="row"; r.dataset.id=b.id;
+      let guides="";
+      for(let l=0;l<b.level;l++) guides+=`<i class="guide" style="left:${l*24+30}px"></i>`;
+      r.innerHTML=`${guides}<span class="handle" title="Drag to move">${svg("drag")}</span>
+        <span class="caret ${kids?"has":"leaf"}" ${kids?`role="button" tabindex="0" aria-label="${b.collapsed?"Expand":"Collapse"}"`:""}>${kids?svg(b.collapsed?"right":"down"):""}</span>
+        <span class="dot"></span><div class="text ${b.h?"h"+b.h:""}" tabindex="0">${esc(b.text)}</div>`;
+      r.style.paddingLeft=(b.level*24)+"px";
+      const t=r.querySelector(".text");
+      t.onclick=()=>this.tapText(b.id);
+      t.onkeydown=e=>{ if(e.key==="Enter"){e.preventDefault();this.tapText(b.id);} if(e.key==="Escape"){ if(this.focus!==null) this.blur(); else this.done(); } };
+      if(kids) r.querySelector(".caret").onclick=()=>this.change(b.id,()=>{b.collapsed=!b.collapsed;this.rows();});
+      this.blocks.appendChild(r); this.rowEls.push(r);
+    });
+  }
+  relaxed(idx){
+    if(S.mode==="editing") return true;
+    if(this.focus===null || S.scope==="off") return false;
+    if(S.scope==="page") return true;
+    const f=this.rowEls.findIndex(r=>+r.dataset.id===this.focus);
+    return this.held.has(+this.rowEls[idx].dataset.id) || (S.scope==="near" ? Math.abs(idx-f)<=1 : idx===f);
+  }
+  apply(){
+    const base=FORMATS[this.fmt()].m(this.device), phone=this.device==="phone";
+    this.rowEls.forEach((r,i)=>{
+      const rel=this.relaxed(i);
+      const h=r.querySelector(".handle");
+      const stable=S.gutter==="stable";
+      const w=base.handle ? (stable?48:base.hw) : (stable?48:0);
+      /* Focus grows a row downward only; the explicit Editing mode uses full Comfortable padding. */
+      const hh=rel?48:base.hh, rp=S.mode==="editing"?2:base.rp;
+      h.style.display = w? "flex":"none";
+      h.style.width=w+"px"; h.style.height=(w?hh:0)+"px";
+      /* A handle that is not drawn in this state still has to hold the row at its relaxed height. */
+      r.style.minHeight=(S.mode==="editing"?52:rel?48:0)+"px";
+      h.classList.toggle("gone", !base.handle && !rel);
+      r.style.paddingTop=r.style.paddingBottom=rp+"px";
+      const focused=+r.dataset.id===this.focus;
+      r.classList.toggle("focus",focused);
+      const t=r.querySelector(".text"), c=t.querySelector(".cursor");
+      if(focused && !c) t.insertAdjacentHTML("beforeend",'<span class="cursor"></span>');
+      if(!focused && c) c.remove();
+    });
+    this.chrome(phone);
+  }
+  chrome(phone){
+    const editingText=this.focus!==null, editing=S.mode==="editing";
+    this.el.classList.toggle("editing",editing);
+    this.el.classList.toggle("targets",S.targets);
+    const ib=i=>`<span class="ib">${svg(i)}</span>`;
+    let tb="";
+    if(editingText) tb+=`<div class="tbrow"><span class="ib">${svg("dots")}</span><span>${ib("out")}${ib("ind")}<span class="ib">[[]]</span></span></div>`;
+    tb+=`<div class="tbrow second"><span>${ib("undo")}${ib("redo")}</span><span>${editingText?`<button class="ib" data-move="-1" aria-label="Move Up">${svg("up")}</button><button class="ib" data-move="1" aria-label="Move Down">${svg("dn")}</button>`:""}${editingText||editing?`<button class="done" data-done>Done</button>`:""}</span></div>`;
+    const kbd=phone && editingText && S.kbd;
+    this.overlay.innerHTML=`<div class="toolbar">${tb}</div>${kbd?`<div class="kbd" aria-hidden="true">${[..."qwertyuiopasdfghjkl;zxcvbnm,.?"].map(c=>`<i>${c}</i>`).join("")}</div>`:""}`;
+    if(this.bottomnav) this.bottomnav.style.display=kbd?"none":"flex";
+    this.overlay.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>this.move(+b.dataset.move));
+    const d=this.overlay.querySelector("[data-done]"); if(d) d.onclick=()=>this.done();
+    const btn=this.el.querySelector("[data-mode]:not(.fab)");
+    let fab=this.el.querySelector(".fab");
+    const useFab=phone && S.place==="fab";
+    btn.style.display=useFab?"none":"";
+    if(fab) fab.remove();
+    if(useFab && !kbd){
+      fab=document.createElement("button"); fab.className="fab"; fab.dataset.mode="1"; fab.innerHTML=svg("pencil");
+      fab.setAttribute("aria-label","Editing mode"); fab.onclick=()=>this.toggleMode();
+      fab.style.bottom=(this.overlay.offsetHeight+16)+"px";
+      this.el.querySelector(".main").appendChild(fab);
+    }
+    this.el.querySelectorAll("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",editing));
+    this.el.querySelector(".pad").style.height=(this.overlay.offsetHeight+8)+"px";
+  }
+  anchorRow(id){
+    if(id!=null){ const r=this.rowEls.find(r=>+r.dataset.id===id); if(r) return r; }
+    const top=this.scroller.scrollTop;
+    return this.rowEls.find(r=>r.offsetTop>=top) || this.rowEls[0];
+  }
+  textY(r){ return r.offsetTop + r.querySelector(".text").offsetTop - this.scroller.scrollTop; }
+  /* Block-anchored scroll: remember the anchor's text position, apply the change, scroll by the difference. */
+  change(anchorId, fn){
+    const a=this.anchorRow(anchorId), id=+a.dataset.id, before=this.textY(a);
+    fn();
+    this.apply();
+    const b=this.anchorRow(id);
+    this.scroller.scrollTop += this.textY(b)-before;
+    let drift=Math.round(this.textY(b)-before);
+    this.drift=drift;
+    let msg = drift===0 ? "Anchored line moved 0px." : `Anchored line moved ${drift}px (scroll limit reached).`;
+    if(this.focus!==null && this.focus===id){
+      /* the app brings the caret above the toolbar and keyboard, which overrides the anchor */
+      const bottom=this.scroller.clientHeight-this.overlay.offsetHeight-8;
+      const over=this.textY(b)+b.querySelector(".text").offsetHeight-bottom;
+      if(over>0){ this.scroller.scrollTop+=over; msg=`Line moved up ${Math.round(over)}px to stay above the keyboard or toolbar.`; }
+    }
+    this.msg=msg; this.count();
+  }
+  tapText(id){
+    if(S.mode==="reading" && !S.tap){ this.toast("Turn on Editing mode to make changes"); return; }
+    const prev=this.focus, held=new Set(this.held);
+    this.change(id,()=>{this.focus=id; this.held.clear();});
+    /* If shrinking pulled the tapped line up (not enough scroll to absorb it), keep the old rows roomy. */
+    const row=()=>this.rowEls.find(r=>+r.dataset.id===id);
+    if(prev!==null && prev!==id && this.drift<0){
+      const before=this.textY(row())-this.drift;
+      /* Only rows above the tapped one can move it; rows below are released. */
+      const at=h=>this.rowEls.findIndex(r=>+r.dataset.id===h);
+      this.held=new Set([...held,prev].filter(h=>at(h)<at(id))); this.apply();
+      this.scroller.scrollTop+=this.textY(row())-before;
+      this.msg="Anchored line moved 0px (previous row kept roomy: no scroll room)."; this.count();
+    }
+  }
+  blur(){ this.change(this.focus,()=>{this.focus=null; this.held.clear();}); }
+  done(){
+    if(S.mode==="editing") setState("mode","reading");
+    else this.blur();
+  }
+  toggleMode(){
+    const next=S.mode==="editing"?"reading":"editing";
+    setState("mode",next);
+  }
+  move(dir){
+    const d=this.data, i=d.findIndex(b=>b.id===this.focus);
+    const end=s=>{let e=s+1;while(e<d.length&&d[e].level>d[s].level)e++;return e;};
+    const iEnd=end(i);
+    let j=null;
+    if(dir>0){ if(iEnd<d.length && d[iEnd].level===d[i].level) j=iEnd; }
+    else for(let k=i-1;k>=0;k--){ if(d[k].level<d[i].level) break; if(d[k].level===d[i].level){j=k;break;} }
+    if(j===null){ this.toast("No sibling to move past"); return; }
+    const lo=Math.min(i,j), mid=Math.max(i,j), hi=end(mid);
+    d.splice(lo,hi-lo,...d.slice(mid,hi),...d.slice(lo,mid));
+    this.rows(); this.apply(); this.count();
+  }
+  toast(text){
+    this.el.querySelectorAll(".toast").forEach(t=>t.remove());
+    const t=document.createElement("div"); t.className="toast"; t.setAttribute("role","status"); t.textContent=text;
+    t.style.bottom=(this.overlay.offsetHeight+88)+"px";
+    this.el.querySelector(".main").appendChild(t);
+    setTimeout(()=>t.remove(),2000);
+  }
+  visible(){
+    const top=this.scroller.scrollTop, bottom=top+this.scroller.clientHeight-this.overlay.offsetHeight;
+    return this.rowEls.filter(r=>r.offsetTop>=top-1 && r.offsetTop+r.offsetHeight<=bottom+1).length;
+  }
+  count(){
+    const f=FORMATS[this.fmt()];
+    this.cell.querySelector(".cap b").textContent=(this.device==="phone"?"Phone 360 x 800: ":"Desktop 1200 x 760: ")+f.label;
+    this.cell.querySelector(".count strong").textContent=this.visible();
+    this.cell.querySelector(".count span").textContent="blocks fully visible now";
+    this.cell.querySelector(".drift").textContent=this.msg;
+  }
+  fit(){
+    /* Below 70% the text is unreadable, so a narrow window scrolls the frame inside its own box instead. */
+    const avail=document.documentElement.clientWidth-24;
+    const w=this.el.offsetWidth, h=this.el.offsetHeight, k=Math.min(1,Math.max(avail/w, this.device==="desktop"?0.7:0));
+    this.el.style.transform=`scale(${k})`;
+    const fit=this.cell.querySelector(".fit"); fit.style.width=w*k+"px"; fit.style.height=h*k+"px";
+    this.cell.querySelector(".cap").style.maxWidth=Math.min(w*k,avail)+"px";
+    this.cell.style.width=Math.min(w*k,avail)+"px";
+    if(k<1) this.cell.querySelector(".cap b").textContent+=` (shown at ${Math.round(k*100)}%${w*k>avail?", scroll the frame sideways":""})`;
+  }
+}
+
+const stage=document.getElementById("stage");
+let frames=[];
+function mount(){
+  stage.innerHTML="";
+  frames = S.view==="compare" ? Object.keys(FORMATS).map(k=>new Frame("phone",k)) : [new Frame(S.view,null)];
+  frames.forEach(f=>{f.apply(); f.count(); f.fit();});
+}
+/* Rows-only viewport count on the 100-block page, independent of what is scrolled or focused. */
+function theory(){
+  const rows=(key,device)=>{
+    const m=FORMATS[key].m(device);
+    return Math.max(m.handle?m.hh:0, 28)+2*m.rp;
+  };
+  const view={phone:802-2-24-48-2-80-56, desktop:762-2-40-2-56};
+  document.getElementById("table").innerHTML="<tr><th>Format</th><th>Phone row</th><th>Phone rows per screen</th><th>Desktop row</th><th>Desktop rows per screen</th></tr>"+
+    Object.entries(FORMATS).map(([k,f])=>{
+      const cell=d=>{const h=rows(k,d),n=Math.floor(view[d]/h);return `<td>${h}dp</td><td>${n} (${(rows("today",d)/h).toFixed(2)}x)</td>`;};
+      return `<tr><th>${f.label}</th>${cell("phone")}${cell("desktop")}</tr>`;
+    }).join("");
+}
+function note(){
+  const f=FORMATS[S.format];
+  let t=(S.view==="compare"?"Each frame is one format. ":f.desc+" ");
+  if(S.mode==="editing") t+="Editing mode relaxes the whole page, whatever the 'relax' setting says. ";
+  else if(!S.tap) t+="Taps do not edit in Reading, so the 'relax' setting has no effect until you turn on Editing mode.";
+  if(S.gutter==="narrow") t+="Narrow gutter: text never shifts sideways, so a relaxed handle is 48dp tall but keeps its narrow width, and the no-handle format shows no handle even when relaxed.";
+  else t+="Today's width kept: the handle can grow to 48 x 48dp while editing, at the cost of text width.";
+  document.getElementById("note").textContent=t;
+}
+function syncControls(){
+  document.querySelectorAll("[data-key]").forEach(b=>b.setAttribute("aria-pressed",String(S[b.dataset.key])===b.dataset.val));
+  note();
+}
+function setState(key,val){
+  /* Picking a format leaves Editing mode, so the pick is visible. */
+  if(key==="format") S.mode="reading";
+  S[key]=val; syncControls();
+  if(key==="theme"){ document.documentElement.dataset.theme=val; return; }
+  if(key==="view"||key==="content"){ mount(); if(S.mode==="editing") frames.forEach(f=>{f.apply();f.count();}); return; }
+  frames.forEach(f=>{
+    const anchor=f.focus;
+    /* S already holds the new value, so measure the old layout first: nothing in the DOM has changed yet. */
+    f.change(anchor,()=>{ f.held.clear(); if((key==="mode"&&val==="reading")||(!S.tap&&S.mode==="reading")) f.focus=null; });
+  });
+  if(key==="format") frames.forEach(f=>f.count());
+}
+const controls=document.getElementById("controls");
+CONTROLS.forEach(([key,title,opts])=>{
+  const fs=document.createElement("fieldset");
+  fs.innerHTML=`<legend>${title}</legend><div class="seg">${opts.map(([v,l])=>`<button data-key="${key}" data-val="${v}">${l}</button>`).join("")}</div>`;
+  fs.querySelectorAll("button").forEach((b,i)=>b.onclick=()=>setState(key,opts[i][0]));
+  controls.appendChild(fs);
+});
+document.documentElement.dataset.theme=S.theme;
+syncControls(); theory(); mount();
+addEventListener("resize",()=>frames.forEach(f=>{f.count();f.fit();}));
+window.mock={S,setState,get frames(){return frames;}};
+</script>
+</body>
+</html>

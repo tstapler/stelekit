@@ -74,7 +74,7 @@
     <ID>ModifierMissing:VoiceCaptureButton.kt$VoiceCaptureButton</ID>
     <ID>ModifierMissing:VoiceCaptureSettings.kt$VoiceCaptureSettings</ID>
     <ID>ModifierMissing:Whiteboard.kt$Whiteboard</ID>
-    <ID>ModifierNotUsedAtRoot:BlockItem.kt$modifier = modifier .fillMaxWidth() .padding(start = (block.level * 24).dp, top = 2.dp, bottom = 2.dp)</ID>
+    <ID>ModifierNotUsedAtRoot:BlockItem.kt$modifier = modifier .fillMaxWidth() .padding( start = metrics.indentStep * block.level, top = metrics.rowVerticalPadding, bottom = metrics.rowVerticalPadding, )</ID>
     <ID>MultipleEmitters:BlockGutter.kt$BlockGutter</ID>
     <ID>MultipleEmitters:ImportScreen.kt$PasteTabContent</ID>
     <ID>MultipleEmitters:ImportScreen.kt$TopicSuggestionTray</ID>

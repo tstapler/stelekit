@@ -1,5 +1,10 @@
 package dev.stapler.stelekit.ui.screens
 
+import dev.stapler.stelekit.ui.density.LocalDensityAnchor
+import dev.stapler.stelekit.ui.density.currentBlockMetrics
+import dev.stapler.stelekit.ui.density.rememberDensityAnchor
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.text.BasicText
@@ -51,6 +56,7 @@ import dev.stapler.stelekit.ui.components.parseMarkdownWithStyling
 import dev.stapler.stelekit.ui.components.pageDropTarget
 import dev.stapler.stelekit.ui.components.ReferencesPanel
 import dev.stapler.stelekit.ui.components.SuggestionItem
+import dev.stapler.stelekit.ui.components.linkAt
 import dev.stapler.stelekit.ui.components.SuggestionNavigatorPanel
 import dev.stapler.stelekit.ui.i18n.t
 import dev.stapler.stelekit.llm.PendingLlmSuggestion
@@ -281,12 +287,18 @@ fun PageView(
             else -> false
         }
     }) {
+        val metrics = currentBlockMetrics()
+        val listState = rememberLazyListState()
+        val densityAnchor = rememberDensityAnchor(listState)
+        CompositionLocalProvider(LocalDensityAnchor provides densityAnchor) {
         LazyColumn(
+            state = listState,
             // GAP-010: suspend scroll for the duration of any active block drag.
             userScrollEnabled = !isBlockDragging,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(horizontal = 24.dp)
+                .onGloballyPositioned { densityAnchor?.viewport = it }
+                .padding(horizontal = metrics.pageHorizontalPadding)
                 .let { m -> if (capabilities.onFileDrop != null) m.pageDropTarget(capabilities.onFileDrop) else m }
                 .pointerInput(Unit) {
                     detectTapGestures(onTap = {
@@ -297,7 +309,7 @@ fun PageView(
                         blockStateManager.clearSelection()
                     })
                 },
-            contentPadding = PaddingValues(top = 16.dp, bottom = toolbarHeightDp + 8.dp)
+            contentPadding = PaddingValues(top = metrics.chrome.pageTopPadding, bottom = toolbarHeightDp + 8.dp)
         ) {
             // Page header
             item {
@@ -471,9 +483,9 @@ fun PageView(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.headerGap))
                 HorizontalDivider()
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.headerGap))
             }
 
             if (tagSuggestionViewModel != null && tagSuggestionViewModel.hasLlmProvider) {
@@ -503,6 +515,7 @@ fun PageView(
                     localPageNames = localPageNames,
                     hasSectionFilter = hasSectionFilter,
                     formatEvents = blockStateManager.formatEvents,
+                    todoToggleEvents = blockStateManager.todoToggleEvents,
                     onAddBlockToPage = { blockStateManager.addBlockToPage(page.uuid) },
                     onStartEditing = { uuid -> blockStateManager.requestEditBlock(BlockUuid(uuid)) },
                     onStopEditing = { uuid -> blockStateManager.stopEditingBlock(BlockUuid(uuid)) },
@@ -548,9 +561,9 @@ fun PageView(
 
             // References section
             item {
-                Spacer(modifier = Modifier.height(24.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.referencesGap))
                 HorizontalDivider()
-                Spacer(modifier = Modifier.height(8.dp))
+                Spacer(modifier = Modifier.height(metrics.chrome.referencesDividerGap))
                 ReferencesPanel(
                     page = page,
                     blockRepository = blockRepository,
@@ -561,6 +574,7 @@ fun PageView(
                 )
             }
         }
+        } // CompositionLocalProvider(LocalDensityAnchor)
 
         // Suggestion navigator panel — shown above toolbar when active
         if (navigatorSuggestions.isNotEmpty()) {
@@ -568,17 +582,11 @@ fun PageView(
                 suggestions = navigatorSuggestions,
                 currentIndex = navigatorIndex,
                 onLink = {
-                    val item = navigatorSuggestions[navigatorIndex]
-                    val block = blocks.find { it.uuid.value == item.blockUuid }
-                    if (block != null) {
-                        val safeEnd = item.contentEnd.coerceAtMost(block.content.length)
-                        val safeStart = item.contentStart.coerceIn(0, safeEnd)
-                        val newContent = block.content.substring(0, safeStart) +
-                            "[[${item.canonicalName}]]" +
-                            block.content.substring(safeEnd)
-                        blockStateManager.updateBlockContent(BlockUuid(item.blockUuid), newContent, block.version)
-                    }
-                    val updated = navigatorSuggestions.toMutableList().also { it.removeAt(navigatorIndex) }
+                    val updated = navigatorSuggestions.linkAt(
+                        navigatorIndex,
+                        content = { uuid -> blockStateManager.contentOf(BlockUuid(uuid)) },
+                        write = { uuid, text -> blockStateManager.linkInBlock(BlockUuid(uuid), text) },
+                    )
                     navigatorSuggestions = updated
                     if (updated.isNotEmpty()) navigatorIndex = navigatorIndex.coerceAtMost(updated.size - 1)
                 },
