@@ -290,6 +290,7 @@ class ScheduledSyncPresentationTest {
             "conflict-pending" to StatusSkip.ConflictPending,
             "editing-in-progress" to StatusSkip.Editing,
             "busy" to StatusSkip.AnotherSyncRunning,
+            "lock-unsure" to StatusSkip.LockUnsure,
         )
         for ((code, expected) in cases) {
             assertEquals(ScheduledSyncLine.SkippedBecause(expected), line(lateness = lateOf(5 * hour, LateCause.DeliberateSkip(code))), code)
@@ -307,6 +308,8 @@ class ScheduledSyncPresentationTest {
         assertEquals(ScheduledSyncLine.SkippedBecause(StatusSkip.Editing), line(skip(ScheduledSkipReason.EditingInProgress)))
         assertEquals(ScheduledSyncLine.SkippedBecause(StatusSkip.ConflictPending), line(skip(ScheduledSkipReason.ConflictPending)))
         assertEquals(ScheduledSyncLine.SkippedBecause(StatusSkip.VaultLocked), line(skip(ScheduledSkipReason.VaultLocked)))
+        val lockUnsure = ScheduledSyncStatus(lastSuccessAtMs = statusNow - 5 * 60_000L, lastSkip = SkipReason.LockUnsure)
+        assertEquals(ScheduledSyncLine.SkippedBecause(StatusSkip.LockUnsure), line(lockUnsure), "never blamed on another sync")
         // Falls back to Checked once the cause clears (lastSkip is reset by the next tick).
         assertTrue(line(ScheduledSyncStatus(lastSuccessAtMs = statusNow - 60_000L)) is ScheduledSyncLine.Checked)
     }
@@ -317,6 +320,7 @@ class ScheduledSyncPresentationTest {
         assertEquals("Another sync is running.", skipText(StatusSkip.AnotherSyncRunning))
         assertEquals("Locked. Sync resumes after you unlock.", skipText(StatusSkip.VaultLocked))
         assertEquals("Resolve the conflict to resume.", skipText(StatusSkip.ConflictPending))
+        assertEquals("Sync paused. Retrying automatically.", skipText(StatusSkip.LockUnsure))
         assertEquals("Can't read settings. Background sync may be paused.", SETTINGS_UNREADABLE_TEXT)
     }
 

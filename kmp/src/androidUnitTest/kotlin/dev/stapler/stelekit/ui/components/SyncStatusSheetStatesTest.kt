@@ -122,7 +122,7 @@ class SyncStatusSheetStatesTest {
 
         composeTestRule.onNodeWithText("Details").performClick()
 
-        composeTestRule.onNodeWithText("Lock owner unknown, try 1 of 2").assertExists()
+        composeTestRule.onNodeWithText("Lock owner unknown, try 1").assertExists()
     }
 
     @Test

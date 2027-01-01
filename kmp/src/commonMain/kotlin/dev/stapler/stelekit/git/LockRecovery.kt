@@ -22,6 +22,18 @@ object LockAllowList {
     }
 }
 
+// A record from another boot proves its writer is gone; tick counts are only comparable within one boot.
+private fun bootIdsDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
+    record.bootId != null && self.bootId != null && record.bootId != self.bootId
+
+private fun machinesDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
+    record.machineId != null && self.machineId != null && record.machineId != self.machineId
+
+// Without two readable pid namespaces "this pid is gone" only holds on the machine that wrote it; a shared hostname
+// proves nothing.
+private fun sameProvenMachine(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
+    (record.pidNs != null && self.pidNs != null) || (record.machineId != null && record.machineId == self.machineId)
+
 object LockRecovery {
     /**
      * Pure over the **existing** record (ours does not exist yet): reads, never writes or deletes.
@@ -49,20 +61,9 @@ object LockRecovery {
         }
     }
 
-    /** The lock files a verdict allows deleting: none unless it [LockVerdict.deletes], and never a non-allow-listed path. */
-    fun deletableLocks(verdict: LockVerdict, lockFiles: LockFiles): List<LockFileEntry> =
-        if (verdict.deletes) lockFiles.listAllowListedLocks().filter { LockAllowList.isAllowListed(it.path) } else emptyList()
-
-    // A record from another boot proves its writer is gone; tick counts are only comparable within one boot.
-    private fun bootIdsDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
-        record.bootId != null && self.bootId != null && record.bootId != self.bootId
-
-    private fun machinesDiffer(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
-        record.machineId != null && self.machineId != null && record.machineId != self.machineId
-
-    // Without pid namespaces "this pid is gone" only holds on the machine that wrote it; a shared hostname proves nothing.
-    private fun sameProvenMachine(record: LockOwnerRecord, self: LockOwnerRecord): Boolean =
-        record.pidNs != null || self.pidNs != null || (record.machineId != null && record.machineId == self.machineId)
+    /** The ones of [locks] a verdict allows deleting: none unless it [LockVerdict.deletes], and never a non-allow-listed path. */
+    fun deletableLocks(verdict: LockVerdict, locks: List<LockFileEntry>): List<LockFileEntry> =
+        if (verdict.deletes) locks.filter { LockAllowList.isAllowListed(it.path) } else emptyList()
 
     private fun probe(record: LockOwnerRecord, liveness: ProcessLiveness, self: LockOwnerRecord): LockVerdict =
         when (liveness.probe(record.pid, record.processStartTicks, record.pidNs, record.host)) {
@@ -94,7 +95,8 @@ object LockRecovery {
         val verdict = decide(existing, lockFiles, liveness, self)
         return when {
             verdict == LockVerdict.NoLock -> publish(key, lockFiles, self, registry, verdict)
-            verdict.deletes -> recoverThenPublish(key, lockFiles, liveness, self, registry, existing, nowMs)
+            verdict.deletes || isAbandoned(verdict, existing, allowListed(lockFiles), lockFiles, nowMs()) ->
+                recoverThenPublish(key, lockFiles, liveness, self, registry, existing, nowMs)
             else -> refusal(key, verdict).left()
         }
     }
@@ -144,7 +146,7 @@ object LockRecovery {
         }
     }
 
-    // Step 4 onwards: only a record byte-identical to the one decided on, re-probed dead under the lock, proceeds.
+    // Step 4 onwards: only a record byte-identical to the one decided on, re-judged dead or abandoned under the lock, proceeds.
     private fun recoverUnderLock(
         key: String,
         lockFiles: LockFiles,
@@ -157,21 +159,42 @@ object LockRecovery {
         val reread = lockFiles.readRecord()
         val verdict = decide(reread, lockFiles, liveness, self)
         if (verdict == LockVerdict.NoLock) return publish(key, lockFiles, self, registry, verdict)
-        if (!verdict.deletes) return refusal(key, verdict).left()
+        val locks = allowListed(lockFiles)
+        val abandoned = isAbandoned(verdict, reread, locks, lockFiles, nowMs())
+        if (!verdict.deletes && !abandoned) return refusal(key, verdict).left()
         // A sibling claimer registers before it publishes, so a registered run means this record is live, not a corpse.
         if (registry.isActive(key)) return DomainError.GitError.SyncInProgress(registry.originOf(key)).left()
         // Another claimer replaced the record we decided on; it is theirs to act on, not ours.
         if (reread?.content != decidedOn?.content) return DomainError.GitError.SyncInProgress(null).left()
-        val locks = deletableLocks(verdict, lockFiles)
-        if (!withinForeignLockWindow(reread, locks, nowMs())) {
+        val cleared = when {
+            verdict.deletes && withinForeignLockWindow(reread, locks, nowMs()) -> verdict
+            abandoned -> LockVerdict.ClearedAbandoned
+            else -> return refusal(key, LockVerdict.OwnerUnknown(UnknownReason.ForeignLockSuspected)).left()
+        }
+        if (!deleteUnchanged(lockFiles, deletableLocks(cleared, locks))) {
             return refusal(key, LockVerdict.OwnerUnknown(UnknownReason.ForeignLockSuspected)).left()
         }
-        if (!deleteUnchanged(lockFiles, locks)) {
-            return refusal(key, LockVerdict.OwnerUnknown(UnknownReason.ForeignLockSuspected)).left()
-        }
-        lockFiles.deleteRecord()
-        return publish(key, lockFiles, self, registry, verdict)
+        if (reread != null) lockFiles.deleteRecord()
+        return publish(key, lockFiles, self, registry, cleared)
     }
+
+    private fun allowListed(lockFiles: LockFiles): List<LockFileEntry> =
+        lockFiles.listAllowListedLocks().filter { LockAllowList.isAllowListed(it.path) }
+
+    // Every writer of an app-private repository is an operation of this process, which takes the gate the claimer already
+    // holds (the closed-app fetch and the clone usually take only the gate), or a write that lasts moments (JGit's background
+    // upkeep, a config save). So an owner that cannot be judged there is a killed process once nothing has moved for
+    // [PRIVATE_STALE_MS]. A folder that others can write to never qualifies: an idle `index.lock` there may be a terminal
+    // `git commit` waiting on its editor (ADR-008).
+    private fun isAbandoned(verdict: LockVerdict, record: RecordRead?, locks: List<LockFileEntry>, lockFiles: LockFiles, nowMs: Long): Boolean {
+        if (lockFiles.externalGitPossible || verdict == LockVerdict.OwnerAlive) return false
+        val idleMs = idleMs(record, locks, nowMs) ?: return false
+        return idleMs >= PRIVATE_STALE_MS
+    }
+
+    /** Time since the record or any lock last changed; null when there is neither. */
+    private fun idleMs(record: RecordRead?, locks: List<LockFileEntry>, nowMs: Long): Long? =
+        (locks.map { nowMs - it.mtimeMs } + listOfNotNull(record?.let { nowMs - it.mtimeMs })).minOrNull()
 
     // Step 5 (ADR-001 decision 12): a lock is the dead owner's only if it falls between its start and its last
     // heartbeat (plus slack) and has been quiet for 5 s; anything else may be a terminal or IDE `git` (fail closed).
@@ -185,17 +208,21 @@ object LockRecovery {
     }
 
     // Null when removal may proceed, else how long to wait (0: waiting alone will not help). A visible git process always
-    // blocks. A dead or own owner's lock must sit inside that owner's window. An unsure owner's lock inside its window is
-    // most likely live, so it needs idle record and locks: 5 min where no external git can exist, else 30 min because
+    // blocks. A dead or own owner's lock inside that owner's window goes at once. Anything else needs an idle record and
+    // locks: [PRIVATE_STALE_MS] in an app-private repository, 5 min if a scan could prove there is no git, else 30 min because
     // git holds index.lock unchanged for a whole editor session and "cannot tell" is not "none".
     private fun removalWaitMs(verdict: LockVerdict, record: RecordRead?, locks: List<LockFileEntry>, lockFiles: LockFiles, nowMs: Long): Long? {
         val scan = lockFiles.gitProcessMayBeRunning()
         if (scan == true) return 0L
-        if (verdict.deletes) return if (withinForeignLockWindow(record, locks, nowMs)) null else 0L
+        if (verdict.deletes && withinForeignLockWindow(record, locks, nowMs)) return null
         // A local scan says nothing about another machine's git, so a foreign owner always takes the long threshold.
         val foreign = verdict == LockVerdict.OwnerUnknown(UnknownReason.DifferentHost)
-        val threshold = if (scan == false && !foreign) UNSURE_STALE_MS else UNSURE_BLIND_STALE_MS
-        val youngestAge = (locks.map { nowMs - it.mtimeMs } + listOfNotNull(record?.let { nowMs - it.mtimeMs })).minOrNull() ?: return null
+        val threshold = when {
+            !lockFiles.externalGitPossible -> PRIVATE_STALE_MS
+            scan == false && !foreign -> UNSURE_STALE_MS
+            else -> UNSURE_BLIND_STALE_MS
+        }
+        val youngestAge = idleMs(record, locks, nowMs) ?: return null
         return if (youngestAge >= threshold) null else threshold - youngestAge
     }
 
@@ -212,6 +239,12 @@ object LockRecovery {
     /** A record or lock idle this long (60 heartbeats; also covers sync lag of a shared folder) is treated as abandoned. */
     private const val UNSURE_STALE_MS = 300_000L
     private const val UNSURE_BLIND_STALE_MS = 1_800_000L
+
+    /**
+     * Idle time after which an app-private repository counts as abandoned: 24 missed heartbeats, and shorter than the
+     * first two automatic waits together, so a paused sync clears itself by the second try (`PausedRetryPolicyTest`).
+     */
+    const val PRIVATE_STALE_MS = 120_000L
 
     private const val LOCK_START_SLACK_MS = 2_000L
     private const val HEARTBEAT_SLACK_MS = 10_000L
@@ -243,7 +276,7 @@ object LockRecovery {
                 val verdict = decide(record, lockFiles, liveness, self)
                 if (verdict == LockVerdict.OwnerAlive) return DomainError.GitError.SyncInProgress(null).left()
                 if (registry.isActive(key)) return DomainError.GitError.SyncInProgress(registry.originOf(key)).left()
-                val locks = lockFiles.listAllowListedLocks().filter { LockAllowList.isAllowListed(it.path) }
+                val locks = allowListed(lockFiles)
                 removalWaitMs(verdict, record, locks, lockFiles, nowMs())?.let { wait ->
                     return DomainError.GitError.StaleLockFile(key, LockVerdict.OwnerUnknown(UnknownReason.ForeignLockSuspected), wait).left()
                 }

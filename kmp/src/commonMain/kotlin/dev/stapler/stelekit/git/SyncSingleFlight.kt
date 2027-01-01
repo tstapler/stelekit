@@ -194,14 +194,16 @@ internal class SyncSingleFlight(
             logger.info("sync origin=${lease.origin} decision=started key=${lease.key}")
             return withContext(hold) { body() }
         } finally {
-            val linger = hold.unit?.takeIf { it.isActive }
+            // Not `isActive`: a unit cancelled by a graph switch is inactive, yet its blocking git call is still running.
+            val linger = hold.unit?.takeIf { !it.isCompleted }
             if (linger == null) {
                 finish(lease, spec, config, claimed, counted, heartbeat)
             } else {
                 // An abandoned unit may still touch the repository, so the lease and record outlive this call.
                 scope.launch(start = CoroutineStart.ATOMIC) {
                     try {
-                        linger.join()
+                        // The service scope may be cancelled (graph switch, app closing) while git still holds its lock.
+                        withContext(NonCancellable) { linger.join() }
                     } finally {
                         finish(lease, spec, config, claimed, counted, heartbeat)
                     }
@@ -229,7 +231,7 @@ internal class SyncSingleFlight(
         gate.releaseOrHandOff(lease)?.let { launchFollowUp(graphId, it) }
     }
 
-    /** The owner record's mtime is its last proof of life; a failed touch only makes a later claimer fail closed. */
+    /** The owner record's mtime is its last proof of life; a failed touch never stops the run it belongs to. */
     private fun startHeartbeat(config: GitConfig): Job = scope.launch {
         while (isActive) {
             delay(heartbeatIntervalMs)
@@ -248,7 +250,7 @@ internal class SyncSingleFlight(
         when (val r = repository.beginOwnedOperation(config, info)) {
             is Either.Left -> r.value.also { if (it !is DomainError.GitError.SyncInProgress) publishError(it) }
             is Either.Right -> when (val verdict = r.value.also { logger.info("lock verdict=$it") }) {
-                LockVerdict.NoLock, LockVerdict.ClearedOwn, LockVerdict.ClearedDeadOwner -> null
+                LockVerdict.NoLock, LockVerdict.ClearedOwn, LockVerdict.ClearedDeadOwner, LockVerdict.ClearedAbandoned -> null
                 LockVerdict.OwnerAlive -> DomainError.GitError.SyncInProgress(null)
                 is LockVerdict.OwnerUnknown, LockVerdict.NoRecord ->
                     DomainError.GitError.StaleLockFile("${config.repoRoot.value.trimEnd('/')}/.git/index.lock", verdict)

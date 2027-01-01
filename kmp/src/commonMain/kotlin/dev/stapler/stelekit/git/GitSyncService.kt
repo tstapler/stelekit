@@ -261,7 +261,7 @@ class GitSyncService(
                         fail = { it.left() },
                         unreadable = { reason -> refuse(DomainError.GitError.FetchFailed(reason)) },
                     ) { syncLocked(graphId, SyncTrigger.Manual, liftMassChangeGuard = false) }
-                    trackPausedRetry(graphId, SyncOrigin.FollowUp, result)
+                    trackPausedRetry(graphId, SyncOrigin.FollowUp, PausedWork.Sync, result)
                 }
             }
         },
@@ -311,31 +311,36 @@ class GitSyncService(
     private val pausedRetries = PausedRetryController(
         scope, wallClockMs, pausedRetryPolicy,
         awaitFree = { g -> (singleFlight.resolveGateKey(g) as? GateKeyResolution.Resolved)?.let { gate.awaitFree(it.key) } },
-        attempt = { g -> sync(g, SyncTrigger.Automatic, origin = SyncOrigin.RateLimitRetry).toPausedAttemptResult() },
+        attempt = { g, work ->
+            when (work) {
+                PausedWork.Sync -> sync(g, SyncTrigger.Automatic, origin = SyncOrigin.RateLimitRetry)
+                PausedWork.Fetch -> fetchOnly(g, origin = SyncOrigin.RateLimitRetry)
+            }.toPausedAttemptResult()
+        },
     )
 
-    /** The automatic retry waiting after an unknown lock owner; null when none is, and Failed once both tries are spent. */
+    /** The automatic retry waiting after an unknown lock owner; null when nothing is paused. */
     val pausedRetry: StateFlow<PausedRetryInfo?> = pausedRetries.observed
 
     /**
-     * "Retry now": one extra attempt through the gate that leaves the try number and budget alone. A press while
+     * "Retry now": one extra attempt through the gate that leaves the try number alone. A press while
      * a run holds the gate coalesces and calls [onCoalesced].
      */
     fun retryNow(onCoalesced: () -> Unit = {}) = pausedRetries.retryNow(onCoalesced)
 
-    private suspend fun trackPausedRetry(graphId: String, origin: SyncOrigin, result: Either<DomainError.GitError, SyncState.Success>) {
+    private suspend fun trackPausedRetry(graphId: String, origin: SyncOrigin, work: PausedWork, result: Either<DomainError.GitError, *>) {
         if (origin == SyncOrigin.RateLimitRetry) return
         when (result.toPausedAttemptResult()) {
-            PausedAttemptResult.StillUnsure -> pausedRetries.onUnsure(
-                graphId,
-                if (origin == SyncOrigin.UiPress || origin == SyncOrigin.FollowUp) PausedSource.User else PausedSource.Background,
-            )
-            PausedAttemptResult.Settled -> if (result.leftOrNull() !is DomainError.GitError.FirstSyncReviewPending) pausedRetries.onSettled()
+            PausedAttemptResult.StillUnsure -> pausedRetries.onUnsure(graphId, work)
+            PausedAttemptResult.Settled -> when {
+                work == PausedWork.Fetch -> pausedRetries.onFetchClaimed()
+                result.leftOrNull() !is DomainError.GitError.FirstSyncReviewPending -> pausedRetries.onSettled()
+            }
             PausedAttemptResult.Coalesced -> Unit
         }
     }
 
-    private fun Either<DomainError.GitError, SyncState.Success>.toPausedAttemptResult(): PausedAttemptResult {
+    private fun Either<DomainError.GitError, *>.toPausedAttemptResult(): PausedAttemptResult {
         val error = leftOrNull() ?: return PausedAttemptResult.Settled
         return when {
             error is DomainError.GitError.SyncInProgress -> PausedAttemptResult.Coalesced
@@ -451,7 +456,7 @@ class GitSyncService(
             fail = { it.left() },
             unreadable = { reason -> refuse(DomainError.GitError.FetchFailed(reason)) },
         ) { syncLocked(graphId, trigger, liftMassChangeGuard) }
-        trackPausedRetry(graphId, origin, result)
+        trackPausedRetry(graphId, origin, PausedWork.Sync, result)
         return result
     }
 
@@ -794,7 +799,7 @@ class GitSyncService(
                     runGuard.crashed("fetch", e)
                 }
             }
-        }
+        }.also { trackPausedRetry(graphId, origin, PausedWork.Fetch, it) }
 
 
     /**

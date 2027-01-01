@@ -46,6 +46,13 @@ object LinkProtectedSpans {
 
     fun find(text: String): List<IntRange> = analyze(text).all
 
+    /** Fenced and inline code only. Inline code is looked for outside the fences, whose backticks would pair with it. */
+    internal fun codeSpans(text: String): List<IntRange> {
+        if (text.indexOf('`') < 0) return emptyList()
+        val fences = FENCE.findAll(text).map { it.range }.toList()
+        return fences + INLINE_CODE.findAll(blank(text, fences)).map { it.range }
+    }
+
     internal fun urlSpans(text: String): List<IntRange> {
         val out = ArrayList<IntRange>()
         URL.findAll(text).forEach { m ->
@@ -102,7 +109,10 @@ object LinkProtectedSpans {
     /** [text] with every protected character replaced by a space; offsets are preserved. */
     fun mask(text: String): String {
         val spans = find(text)
-        if (spans.isEmpty()) return text
+        return if (spans.isEmpty()) text else blank(text, spans)
+    }
+
+    private fun blank(text: String, spans: List<IntRange>): String {
         val chars = text.toCharArray()
         for (s in spans) for (i in s) if (chars[i] != '\n') chars[i] = ' '
         return chars.concatToString()

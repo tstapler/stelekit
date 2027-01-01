@@ -11,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.stapler.stelekit.git.GitSyncService
 import dev.stapler.stelekit.git.PausedRetryInfo
 import dev.stapler.stelekit.git.SyncRunInfo
@@ -45,7 +46,7 @@ internal fun SyncStatusSheetHost(
     } ?: DEFAULT_SHEET_INTERVAL_MINUTES
     val service = gitSync.gitSyncService
     val inFlight by service.inFlight.collectAsState()
-    val pausedRetry by service.pausedRetry.collectAsState()
+    val pausedRetry by service.pausedRetry.collectAsStateWithLifecycle()
     val current = staleness ?: return
     val model = remember(current, syncState, reviewPending, nowMs, interval, inFlight, pausedRetry) {
         syncStatusSheetModel(
@@ -82,7 +83,8 @@ private val NO_RETRY = MutableStateFlow<PausedRetryInfo?>(null)
 @Composable
 internal fun rememberSyncSheetState(service: GitSyncService?, syncState: SyncState): SyncSheetState? {
     val inFlight by (service?.inFlight ?: NO_RUN).collectAsState()
-    val pausedRetry by (service?.pausedRetry ?: NO_RETRY).collectAsState()
+    // Lifecycle-aware on purpose: coming back to the app collects again, which runs a retry that fell due meanwhile.
+    val pausedRetry by (service?.pausedRetry ?: NO_RETRY).collectAsStateWithLifecycle()
     val nowMs = rememberMinuteClockMs()
     if (service == null) return null
     return syncSheetState(syncState, inFlight, lastVerdict = null, pausedRetry = pausedRetry, nowMs = nowMs)

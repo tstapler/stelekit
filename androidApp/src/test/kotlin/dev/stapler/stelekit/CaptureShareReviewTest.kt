@@ -38,6 +38,7 @@ import dev.stapler.stelekit.model.GraphId
 import dev.stapler.stelekit.platform.AppPrivateFileSystem
 import dev.stapler.stelekit.platform.FileSystem
 import dev.stapler.stelekit.platform.PlatformFileSystem
+import dev.stapler.stelekit.platform.STRIP_LINK_TRACKING_KEY
 import dev.stapler.stelekit.platform.Settings
 import dev.stapler.stelekit.repository.GraphBackend
 import dev.stapler.stelekit.util.UuidGenerator
@@ -213,6 +214,21 @@ class CaptureShareReviewTest {
         private val registry = LifecycleRegistry(this).apply { currentState = Lifecycle.State.RESUMED }
         override val lifecycle: Lifecycle get() = registry
         override val onBackPressedDispatcher = OnBackPressedDispatcher()
+    }
+
+    @Test
+    @Config(sdk = [29], application = SteleKitApplication::class)
+    fun sharedLinks_followTheAppsLinkTrackingSetting() {
+        val h = harness()
+        val vm = captureViewModel(h.app)
+        assertTrue("on until turned off", vm.stripsLinkTracking())
+
+        val settings = MapSettings().apply { putBoolean(STRIP_LINK_TRACKING_KEY, false) }
+        h.app.captureTargetSettingsOverride = CaptureTargetSettings(settings)
+        assertFalse(vm.stripsLinkTracking())
+
+        settings.putBoolean(STRIP_LINK_TRACKING_KEY, true)
+        assertTrue("a change applies to the next share", vm.stripsLinkTracking())
     }
 
     // ---- (3) Back after a failed save must queue, not lose the text ---------------------------

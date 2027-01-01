@@ -225,6 +225,7 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/platform/HostWritePayload.kt",
    "commonMain/kotlin/dev/stapler/stelekit/platform/ImageBitmapDecoder.kt",
    "commonMain/kotlin/dev/stapler/stelekit/platform/LibraryStatsProvider.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/platform/LinkTrackingPreference.kt",
    "commonMain/kotlin/dev/stapler/stelekit/platform/MeasurementUnitPreference.kt",
    "commonMain/kotlin/dev/stapler/stelekit/platform/NetworkMonitor.kt",
    "commonMain/kotlin/dev/stapler/stelekit/platform/OpenAllFilesAccessSettings.kt",
@@ -1174,7 +1175,6 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/export/MarkdownExporter.kt",
    "commonMain/kotlin/dev/stapler/stelekit/export/PageExporter.kt",
    "commonMain/kotlin/dev/stapler/stelekit/export/PlainTextExporter.kt",
-   "commonMain/kotlin/dev/stapler/stelekit/export/ShareExportSettings.kt",
    "commonMain/kotlin/dev/stapler/stelekit/export/ShareProvider.kt",
    "commonMain/kotlin/dev/stapler/stelekit/export/TrackingParamStripper.kt"
   ]
@@ -1422,6 +1422,7 @@ KMP_MODULES = {
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PDFViewer.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PageContent.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PageDropTargetModifier.kt",
+   "commonMain/kotlin/dev/stapler/stelekit/ui/components/PastedLinks.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PerformanceDashboard.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PlainGraphAppOwnedWarningDialog.kt",
    "commonMain/kotlin/dev/stapler/stelekit/ui/components/PlatformFrameTimeOverlay.kt",

@@ -35,6 +35,10 @@ private const val FORMAT_HTML = "html"
 private const val FORMAT_JSON = "json"
 private const val FORMAT_BULLET_LIST = "bullet-list"
 
+/** The same words in Settings and here, because it is the same behavior: Settings holds it, the dialog changes one share. */
+const val STRIP_LINK_TRACKING_LABEL = "Remove tracking from links"
+const val SHARE_STRIP_LINK_TRACKING_HELPER = "For this share only. Change the default in Settings > Editor."
+
 /**
  * Inner content of the share dialog — scope selector, format picker, and destination tiles.
  *
@@ -209,10 +213,14 @@ fun ShareContent(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Switch(checked = appState.shareStripTrackingParams, onCheckedChange = null)
-            Text(
-                text = "Strip tracking parameters from URLs",
-                style = MaterialTheme.typography.bodyMedium,
-            )
+            Column {
+                Text(text = STRIP_LINK_TRACKING_LABEL, style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = SHARE_STRIP_LINK_TRACKING_HELPER,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         }
 
         HorizontalDivider()

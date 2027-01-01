@@ -862,7 +862,8 @@ jobs:
         with:
           prefix: linux-android
           max-size: 6 GiB  # the emulator job alone writes 5.2 GB; a smaller store drops cached actions
-          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
+          # This prefix's one writer is the Android 10 run. Android 16 builds the same APKs, so it only reads.
+          upload: ${{ github.event_name != 'pull_request' && !matrix.report-only }}
 
       - name: Enable KVM for hardware acceleration
         run: |
@@ -876,7 +877,7 @@ jobs:
           bazelisk-version: ""
           repository-cache: true
           external-cache: true
-          cache-save: ${{ github.event_name != 'pull_request' }}
+          cache-save: ${{ github.event_name != 'pull_request' && !matrix.report-only }}
 
       - name: Build the app and test APKs
         run: |

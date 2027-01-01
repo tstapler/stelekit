@@ -175,10 +175,16 @@ internal fun BlockEditor(
 ) {
     var textLayoutResult by remember { mutableStateOf<TextLayoutResult?>(null) }
     val openSearchWithText = LocalOpenSearchWithText.current
+    val stripsLinkTracking = LocalStripsLinkTracking.current
+    // Undo and redo reach onValueChange like a paste does, but must give back exactly what the block held.
+    val undoKeyDown = remember { booleanArrayOf(false) }
 
     BasicTextField(
         value = textFieldValue,
-        onValueChange = { newValue ->
+        onValueChange = { rawValue ->
+            // Compared with the drawn text, not currentValue(): until the next frame the keyboard still holds the link as
+            // it was pasted, so an edit right behind a paste brings the whole link in again.
+            val newValue = if (undoKeyDown[0]) rawValue else withCleanPastedLinks(textFieldValue, rawValue, stripsLinkTracking)
             val oldText = currentValue().text
             val oldSelection = currentValue().selection
 
@@ -237,6 +243,7 @@ internal fun BlockEditor(
         modifier = modifier
             .focusRequester(focusRequester)
             .onPreviewKeyEvent { event ->
+                undoKeyDown[0] = isUndoOrRedoKeyDown(event)
                 handleKeyEvent(
                     event = event,
                     textFieldValue = currentValue(),
@@ -285,6 +292,10 @@ internal fun BlockEditor(
         }
     )
 }
+
+private fun isUndoOrRedoKeyDown(event: KeyEvent): Boolean =
+    event.type == KeyEventType.KeyDown && (event.isCtrlPressed || event.isMetaPressed) &&
+        (event.key == Key.Z || event.key == Key.Y)
 
 /**
  * Handles all keyboard events for the block editor, including autocomplete

@@ -54,6 +54,7 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.rememberWindowState
 import androidx.compose.ui.focus.FocusManager
 import androidx.compose.ui.input.key.KeyEvent
+import dev.stapler.stelekit.ui.components.rememberPasteCleaningField
 import kotlinx.coroutines.delay
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
@@ -260,9 +261,10 @@ private fun EditableCaptureContent(controller: CaptureController, shown: Capture
 
     Column {
         GraphChooserRow(controller, shown)
+        val field = rememberPasteCleaningField(shown.text, controller::stripsLinkTracking, controller::updateText)
         OutlinedTextField(
-            value = shown.text,
-            onValueChange = controller::updateText,
+            value = field.value,
+            onValueChange = field.onValueChange,
             enabled = shown.saveState != SaveState.Saving,
             placeholder = { Text("Type a thought… (Enter for a new line, Ctrl+Enter to save)") },
             modifier = Modifier

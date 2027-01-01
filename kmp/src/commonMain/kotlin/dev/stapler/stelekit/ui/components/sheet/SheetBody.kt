@@ -42,6 +42,7 @@ import dev.stapler.stelekit.coroutines.PlatformDispatcher
 import dev.stapler.stelekit.table.NoticeType
 import dev.stapler.stelekit.table.TableClipboard
 import dev.stapler.stelekit.table.GridMode
+import dev.stapler.stelekit.ui.components.LocalStripsLinkTracking
 import dev.stapler.stelekit.ui.components.LocalTableClipboard
 import dev.stapler.stelekit.ui.components.TableMessages
 import kotlinx.coroutines.delay
@@ -82,7 +83,10 @@ internal fun SheetBodyContent(
         }
         return
     }
-    val state = rememberSaveable(parsed, session, saver = SheetState.saver(parsed, session, sink)) { SheetState(parsed, session, sink) }
+    val stripsLinkTracking = LocalStripsLinkTracking.current
+    val state = rememberSaveable(parsed, session, saver = SheetState.saver(parsed, session, sink, stripsLinkTracking)) {
+        SheetState(parsed, session, sink, stripsLinkTracking = stripsLinkTracking)
+    }
     val port = clipboardPort ?: LocalTableClipboard.current ?: defaultTableClipboard()
     val clipboard = remember(state, session, port) {
         if (nowMs == null) SheetClipboard(state, session, port, session.context) else SheetClipboard(state, session, port, session.context, nowMs = nowMs)

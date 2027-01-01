@@ -85,6 +85,27 @@ class SyncInProgressConsumersTest {
     }
 
     @Test
+    fun anUnjudgedLock_should_BeASkip_AndNeverStartBackoff_OnEveryScheduledPath() = runTest {
+        val unsure = DomainError.GitError.StaleLockFile("p", LockVerdict.OwnerUnknown(UnknownReason.LivenessUnknown))
+        fullSyncResult = unsure.left()
+        fetchResult = unsure.left()
+        val runner = runner(confirmed = true)
+
+        repeat(5) { assertEquals(TickOutcome.Skip(SkipReason.LockUnsure), runner.run(sampleConfig.graphId)) }
+        assertEquals(5, fullSyncCalls, "a paused lock must not slow or stop the scheduled checks")
+        assertEquals(TickOutcome.Skip(SkipReason.LockUnsure), runner(confirmed = false).run(sampleConfig.graphId))
+
+        fullSyncResult = success.right()
+        assertEquals(TickOutcome.Success, runner.run(sampleConfig.graphId))
+    }
+
+    @Test
+    fun aLockErrorWithNoVerdict_should_StillBeAFailure() {
+        val failed: Either<DomainError.GitError, FetchResult> = DomainError.GitError.StaleLockFile("p").left()
+        assertIs<TickOutcome.Failure>(failed.toTickOutcome())
+    }
+
+    @Test
     fun otherFetchFailures_should_StillBeFailures() {
         val failed: Either<DomainError.GitError, FetchResult> = DomainError.GitError.FetchFailed("boom").left()
         assertIs<TickOutcome.Failure>(failed.toTickOutcome())

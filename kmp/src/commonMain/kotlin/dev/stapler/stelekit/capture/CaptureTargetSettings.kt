@@ -6,6 +6,7 @@ package dev.stapler.stelekit.capture
 
 import dev.stapler.stelekit.model.GraphId
 import dev.stapler.stelekit.platform.Settings
+import dev.stapler.stelekit.platform.stripsLinkTracking
 
 /** Where a capture or share lands. [NamedGraph] is resolved without activating that graph. */
 sealed interface CaptureTarget {
@@ -32,6 +33,10 @@ class CaptureTargetSettings(private val platformSettings: Settings) {
     var rememberLast: Boolean
         get() = platformSettings.getString(KEY_REMEMBER_LAST, "false") == "true"
         set(value) = platformSettings.putString(KEY_REMEMBER_LAST, value.toString())
+
+    /** The app-wide link setting, read here because a capture can start without the app's main screen. */
+    val stripsLinkTracking: Boolean
+        get() = platformSettings.stripsLinkTracking()
 
     /** Records an explicit per-capture choice; the default is deliberately left alone. */
     fun recordLastUsed(graphId: GraphId) {

@@ -129,13 +129,13 @@ class OwnedOperationSupport(
 
     /**
      * Retry-loop hook: inside an owned run it does nothing (a lock there is this run's own); outside one it claims
-     * and immediately ends, so only a provably dead owner's locks are ever cleared. Never throws.
+     * and immediately ends, so only locks the claim rules call dead or abandoned are ever cleared. Never throws.
      */
     fun recoverBeforeRetry(gitDir: File) {
         if (registry.isActive(keyFor(gitDir))) return
         try {
             val verdict = begin(gitDir, OwnedOperationInfo("retry-recover", SyncOrigin.Repair)).getOrNull()
-            if (verdict == LockVerdict.NoLock || verdict == LockVerdict.ClearedOwn || verdict == LockVerdict.ClearedDeadOwner) end(gitDir)
+            if (verdict == LockVerdict.NoLock || verdict?.deletes == true) end(gitDir)
         } catch (e: Exception) {
             logger.warn("retry lock recovery failed", e)
         }

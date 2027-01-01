@@ -56,6 +56,16 @@ class SheetStateTest {
 
     private fun SheetState.typeWithCaret(text: String, caret: Int) = onFieldChange(TextFieldValue(text, TextRange(caret)))
 
+    @Test
+    fun linkPastedIntoACell_should_FollowTheLinkTrackingSetting() {
+        for ((strip, expected) in listOf(true to "https://a.com/?id=7", false to "https://a.com/?id=7&utm_source=n")) {
+            val s = SheetState(parseSheet(table), host, sink, stripsLinkTracking = { strip })
+            s.startEdit(CellAddress(2, 1))
+            s.type("https://a.com/?id=7&utm_source=n")
+            assertEquals(expected, s.fieldValue.text)
+        }
+    }
+
     // ---- navigate and edit transitions (5.3) -----------------------------------------------------
 
     @Test

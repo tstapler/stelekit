@@ -73,7 +73,7 @@ class SyncStatusSheetModelPresentationTest {
                 "We'll retry automatically (next try in ~2 min). Your notes are saved on this device.",
             s.body,
         )
-        assertEquals("Lock owner unknown, try 1 of 2", s.details)
+        assertEquals("Lock owner unknown, try 1", s.details)
         assertTrue(s.canRemoveLock, "an unknown owner is recoverable through the confirmed removal")
         val retry = assertNotNull(m.retryNow)
         retry()
@@ -93,9 +93,9 @@ class SyncStatusSheetModelPresentationTest {
     @Test
     fun paused_should_OfferLockRemovalForNoRecord() {
         val noRecord = DomainError.GitError.StaleLockFile("/r/.git/index.lock", LockVerdict.NoRecord)
-        val s = assertIs<SyncSheetState.Paused>(model(SyncState.Error(noRecord), paused = PausedRetryInfo(now + 30_000, 2)).state)
-        assertTrue(s.canRemoveLock)
-        assertEquals("Leftover lock file, try 2 of 2", s.details)
+        val s = assertIs<SyncSheetState.Paused>(model(SyncState.Error(noRecord), paused = PausedRetryInfo(now + 30_000, 7)).state)
+        assertTrue(s.canRemoveLock, "still offered however long the retries have gone on")
+        assertEquals("Leftover lock file, try 7", s.details)
     }
 
     @Test
@@ -114,7 +114,7 @@ class SyncStatusSheetModelPresentationTest {
     }
 
     @Test
-    fun failed_should_ShowFinalCopyWithSyncNowAndLockRemoval_After_TwoRetries() {
+    fun failed_should_ShowFinalCopyWithSyncNowAndLockRemoval_When_NoRetryIsPending() {
         val m = model(SyncState.Error(lockError), paused = null)
 
         val s = assertIs<SyncSheetState.Failed>(m.state)
@@ -154,7 +154,7 @@ class SyncStatusSheetModelPresentationTest {
 
         assertEquals("Sync paused. Retrying automatically.", syncAnnouncement(SyncSheetState.Idle, paused))
         assertNull(syncAnnouncement(paused, paused), "a retry tick is not a new entry")
-        assertNull(syncAnnouncement(paused, paused.copy(details = "Lock owner unknown, try 2 of 2")))
+        assertNull(syncAnnouncement(paused, paused.copy(details = "Lock owner unknown, try 2")))
         assertEquals("Couldn't sync. Your notes are saved on this device.", syncAnnouncement(paused, failed))
         assertNull(syncAnnouncement(failed, failed))
         assertNull(syncAnnouncement(SyncSheetState.Idle, running))

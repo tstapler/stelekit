@@ -25,6 +25,7 @@ fun TickOutcome.toTaskRunResult(): TaskRunResult = when (this) {
 internal fun SkipReason.code(): String = when (this) {
     SkipReason.Busy -> "busy"
     SkipReason.Offline -> "offline"
+    SkipReason.LockUnsure -> "lock-unsure"
     is SkipReason.Policy -> reason.code()
 }
 

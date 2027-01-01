@@ -19,7 +19,7 @@ import java.util.UUID
  * [LockFiles] over one resolved git directory, shared by JVM and Android. Blocking I/O: call off the main thread.
  * Pass the directory returned by [resolveGitDir]; a non-directory makes the recovery lock unsupported (fail closed).
  */
-class JavaIoLockFiles(private val gitDir: File, private val externalGitPossible: Boolean = true) : LockFiles {
+class JavaIoLockFiles(private val gitDir: File, override val externalGitPossible: Boolean = true) : LockFiles {
     private val recordFile = File(gitDir, RECORD_NAME)
     private val recoverFile = File(gitDir, RECOVER_NAME)
 

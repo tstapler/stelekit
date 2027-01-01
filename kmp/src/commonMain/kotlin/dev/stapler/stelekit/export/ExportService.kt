@@ -48,11 +48,12 @@ class ExportService(
         stripTrackingParams: Boolean = false,
     ): Either<DomainError, Unit> = withContext(PlatformDispatcher.DB) {
         try {
+            val exportPage = preparePage(page, stripTrackingParams)
             val exportBlocks = prepareBlocks(blocks, stripTrackingParams)
             val exporter = exporterMap[formatId]
                 ?: return@withContext ExportError.SerializationFailed("Unknown export format: $formatId").left()
-            val resolvedRefs = resolveBlockRefs(collectBlockRefUuids(exportBlocks))
-            val output = runCatching { exporter.export(page, exportBlocks, resolvedRefs) }
+            val resolvedRefs = resolveRefsIn(exportBlocks, stripTrackingParams)
+            val output = runCatching { exporter.export(exportPage, exportBlocks, resolvedRefs) }
                 .getOrElse { e ->
                     if (e is CancellationException) throw e
                     return@withContext ExportError.SerializationFailed(e.message ?: "unknown").left()
@@ -60,7 +61,7 @@ class ExportService(
             runCatching {
                 if (formatId == "html") {
                     val plainText = exporterMap["plain-text"]
-                        ?.export(page, exportBlocks, resolvedRefs)
+                        ?.export(exportPage, exportBlocks, resolvedRefs)
                         ?: output
                     clipboard.writeHtml(output, plainText)
                 } else {
@@ -89,11 +90,12 @@ class ExportService(
         stripTrackingParams: Boolean = false,
     ): Either<DomainError, String> = withContext(PlatformDispatcher.DB) {
         try {
+            val exportPage = preparePage(page, stripTrackingParams)
             val exportBlocks = prepareBlocks(blocks, stripTrackingParams)
             val exporter = exporterMap[formatId]
                 ?: return@withContext ExportError.SerializationFailed("Unknown export format: $formatId").left()
-            val resolvedRefs = resolveBlockRefs(collectBlockRefUuids(exportBlocks))
-            exporter.export(page, exportBlocks, resolvedRefs).right()
+            val resolvedRefs = resolveRefsIn(exportBlocks, stripTrackingParams)
+            exporter.export(exportPage, exportBlocks, resolvedRefs).right()
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -103,6 +105,15 @@ class ExportService(
 
     private fun prepareBlocks(blocks: List<Block>, stripTrackingParams: Boolean): List<Block> =
         if (stripTrackingParams) TrackingParamStripper.stripInBlocks(blocks) else blocks
+
+    private fun preparePage(page: Page, stripTrackingParams: Boolean): Page =
+        if (stripTrackingParams) page.copy(properties = TrackingParamStripper.stripInValues(page.properties)) else page
+
+    /** The text behind the `((uuid))` references in [blocks]; it lands in the export like the blocks' own content. */
+    private suspend fun resolveRefsIn(blocks: List<Block>, stripTrackingParams: Boolean): Map<String, String> {
+        val refs = resolveBlockRefs(collectBlockRefUuids(blocks))
+        return if (stripTrackingParams) TrackingParamStripper.stripInValues(refs) else refs
+    }
 
     /**
      * Scans [blocks] for `((uuid))` references and returns the set of referenced UUIDs.
@@ -186,6 +197,7 @@ class ExportService(
         stripTrackingParams: Boolean = false,
     ): Either<DomainError, String> = withContext(PlatformDispatcher.DB) {
         try {
+            val exportPage = preparePage(page, stripTrackingParams)
             val exportBlocks = prepareBlocks(blocks, stripTrackingParams)
             val exporter = exporterMap[formatId]
                 ?: return@withContext ExportError.SerializationFailed("Unknown export format: $formatId").left()
@@ -194,8 +206,8 @@ class ExportService(
             val parts = mutableListOf<String>()
 
             // Export the root page
-            val rootRefs = resolveBlockRefs(collectBlockRefUuids(exportBlocks))
-            parts.add(exporter.export(page, exportBlocks, rootRefs))
+            val rootRefs = resolveRefsIn(exportBlocks, stripTrackingParams)
+            parts.add(exporter.export(exportPage, exportBlocks, rootRefs))
 
             // Collect wiki-link targets from root blocks
             val linkedPageNames = mutableSetOf<String>()
@@ -223,9 +235,9 @@ class ExportService(
 
                 if (linkedBlocks.isEmpty()) continue
 
-                val linkedRefs = resolveBlockRefs(collectBlockRefUuids(linkedBlocks))
+                val linkedRefs = resolveRefsIn(linkedBlocks, stripTrackingParams)
                 // Use a format-appropriate separator; the exporter already adds the page title.
-                parts.add("${pageSeparator(formatId)}${exporter.export(linkedPage, linkedBlocks, linkedRefs)}")
+                parts.add("${pageSeparator(formatId)}${exporter.export(preparePage(linkedPage, stripTrackingParams), linkedBlocks, linkedRefs)}")
             }
 
             joinWithFormat(parts, formatId).right()
@@ -296,9 +308,9 @@ class ExportService(
 
                 if (pageBlocks.isEmpty()) continue
 
-                val resolvedRefs = resolveBlockRefs(collectBlockRefUuids(pageBlocks))
+                val resolvedRefs = resolveRefsIn(pageBlocks, stripTrackingParams)
                 // The exporter already includes the page title — add no extra heading here.
-                parts.add(exporter.export(journalPage, pageBlocks, resolvedRefs))
+                parts.add(exporter.export(preparePage(journalPage, stripTrackingParams), pageBlocks, resolvedRefs))
             }
 
             if (parts.isEmpty()) {
