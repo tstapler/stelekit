@@ -241,10 +241,10 @@ object LockRecovery {
     private const val UNSURE_BLIND_STALE_MS = 1_800_000L
 
     /**
-     * Idle time after which an app-private repository counts as abandoned: 24 missed heartbeats, and inside the automatic
-     * retry budget, so a paused sync clears itself instead of ending in "Couldn't sync" (`PausedRetryPolicyTest`).
+     * Idle time after which an app-private repository counts as abandoned: 24 missed heartbeats, and shorter than the
+     * first two automatic waits together, so a paused sync clears itself by the second try (`PausedRetryPolicyTest`).
      */
-    internal const val PRIVATE_STALE_MS = 120_000L
+    const val PRIVATE_STALE_MS = 120_000L
 
     private const val LOCK_START_SLACK_MS = 2_000L
     private const val HEARTBEAT_SLACK_MS = 10_000L
