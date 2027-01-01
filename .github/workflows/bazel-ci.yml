@@ -756,8 +756,9 @@ jobs:
 
       - uses: ./.github/actions/setup-bcp
         with:
-          prefix: linux-android
-          max-size: 6 GiB  # the emulator job alone writes 5.2 GB; a smaller store drops cached actions
+          prefix: linux-android-units  # compiled without the Android platform, so linux-android has few of its actions
+          max-size: 4 GiB
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
@@ -1047,7 +1048,8 @@ jobs:
 
       - uses: ./.github/actions/setup-bcp
         with:
-          prefix: linux-jvm
+          prefix: linux-detekt
+          upload: ${{ github.event_name != 'pull_request' }}  # this prefix's one writer
 
       - name: Set up Bazel
         uses: bazel-contrib/setup-bazel@0.19.2
