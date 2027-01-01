@@ -1,50 +1,118 @@
-# Requirements: save to SteleKit from Chrome
+# Requirements: web-clipper
 
-**Source**: issue #230 (web clipper browser extension), and the owner's ask of 2027-01-01: right-click a page in Chrome
-and send it to SteleKit.
+**Date**: 2027-01-01
+**Type**: feature addition
+**Complexity**: 3 — system design (an external integration, untrusted input, three programs that start each other)
+**Issue**: part of #230 — https://github.com/tstapler/stelekit/issues/230
 
-## Problem
+A first version was built before the full plan existed (#876). The research, reviews and validation in this folder judge
+that version, and change it where they find something; they don't assume it is right because it is there.
 
-There is no way to send something from the browser to SteleKit. `desktop-quick-capture` built the receiving end (a
-capture socket, a pending-captures folder and `stelekit --capture-text`) and left every right-click entry to a later
-phase (its ADR-002). Chrome has no general "send to" hook that an installed program can use: items in a page's
-right-click menu come only from extensions, so this needs one.
+## Problem Statement
 
-## What the first version does
+Someone reading in Chrome can't send what they are reading to SteleKit. The owner expected a right-click entry to exist
+("right click on pages in my Chrome browser to send stuff"). `desktop-quick-capture` built the receiving end (a capture
+socket, a pending-captures folder, `stelekit --capture-text`) and left the right-click entries to a later phase (its
+ADR-002). Items in a page's right-click menu come only from extensions, so this needs one.
 
-| Right-click on | Menu item | What lands in the journal |
-|---|---|---|
-| the page (or an image on it), or the toolbar button | Save page to SteleKit | `[title](address)` |
-| a link | Save link to SteleKit | `[link text](address)` |
-| selected text | Save selection to SteleKit | the page's link, then the text as `> ` lines, line breaks kept |
+## Baseline
 
-- **Where it lands**: a new bullet at the end of today's journal, in the graph chosen under Settings for captures, or
-  else the open graph. This is what the hotkey popup and Android sharing do.
-- **Tracking parameters** are removed from the address when that setting is on (#855).
-- **SteleKit closed**: the save is kept on disk and added at the next start. The notice says which of the two happened.
-- **Browsers**: Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS. Tested on Linux only.
-- **Install**: `stelekit browser-extension install`, then "Load unpacked" once per browser.
+Copy the address, switch to SteleKit (or press `Ctrl+Shift+Space`, which works only while it is open), paste, and type the
+title by hand: two copies and a window switch for a titled link, and nothing at all while SteleKit is closed.
 
-## Security
+## Users / Consumers
 
-Page titles, link texts and selections are written by strangers, and the notes must not be writable from the web.
+People who use SteleKit on a desktop and read in a Chromium-family browser, the owner first (Linux). Downstream, the
+capture path that the hotkey popup, `--capture-text` and the pending-captures folder share.
 
-1. No web page, other extension or other user's program can start a save. Nothing listens on a port. See ADR-001.
-2. The extension can read a page only when its menu item or button is clicked on it (`activeTab`; no site access).
-3. Saved text can't shape the notes: one save is one bullet with a working link, whatever the page sends. Queries,
-   embeds, properties, planned dates and nested bullets stay plain text (`WebClipFormatter`, property-tested).
-4. Only `http` and `https` addresses are accepted, and sizes are bounded.
+## Success Metrics
 
-Out of scope, because it can't be prevented: a program already running as the same user can edit the notes directly.
+- A titled link, a link target or a selection is saved in two clicks without leaving the page (baseline: two copies, a
+  window switch, a paste and typing).
+- No save that the notice calls successful is ever missing from the journal or in it twice, whether SteleKit is open, closed
+  or starting.
+- No web page, other extension or other user's program can add anything to the notes.
 
-## Later, not in this version
+## Size
 
-- **Article text** ("readability" extraction) and **screenshots or image files**, both asked for in #230. Images need the
-  asset path that Android sharing uses.
-- **Chrome Web Store**: needs the owner's developer account. The store assigns its own extension id, which is then added
-  to `allowed_origins` beside the unpacked one.
-- **Windows**: hosts are found through the registry, and the packaged launcher is a GUI program without stdin or stdout.
-- **Firefox**: same protocol, different manifest and host folder.
-- A Settings row instead of the terminal command, and tags or a destination chosen per save.
-- Quotes drawn as quotes: today the `> ` shows in the app. A quote that starts a bullet can't be used instead, because the
-  parser loses the text of a multi-line one when the page is read again (a bug of its own, found here, not fixed here).
+Medium (0.5–3M CU), informational.
+
+**Wall-clock blockers**: CI runs (macOS runners queue); the owner's yes to merge; the owner trying it in an everyday
+Chrome, which only happens after a release.
+
+## Constraints
+
+- Nothing may be published in the Chrome Web Store from here: that needs the owner's developer account and its terms. The
+  first version is loaded unpacked.
+- Bazel only; no new runtime dependency for the app, no build step or package for the extension.
+- Reuse the existing capture write path rather than adding a second one.
+
+## Non-functional Requirements
+
+- **Performance SLO**: a notice within 1 s of the click from an installed package; an AppImage that unpacks itself may take
+  about 3 s.
+- **Scalability**: one user, one save at a time; a selection up to 100,000 characters.
+- **Security classification**: confidential. The notes are private, and everything a page sends is written by a stranger.
+- **Data residency**: nothing leaves the computer.
+
+## Scope
+
+### In Scope
+
+1. Right-click entries: "Save page to SteleKit" (also on an image, a video or sound), "Save link to SteleKit", "Save
+   selection to SteleKit"; the toolbar button saves the page.
+2. What lands: `[title](address)` for a page or link; for a selection, the page's link and the text as quoted lines under it,
+   line breaks kept.
+3. Where it lands: a new bullet at the end of today's journal, in the graph chosen for captures in Settings, or else the
+   open graph, like the hotkey popup and Android sharing.
+4. SteleKit closed: the save is kept on disk and added at the next start. The notice says which of the two happened.
+5. Tracking parameters are removed from addresses when that setting is on (#855).
+6. Install: one command that connects the browsers and unpacks the extension, a status command and a remove command.
+   Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS.
+7. Security: no listening port; only this extension may call SteleKit; the extension can read a page only when it is asked
+   to on that page; text from a page can't add queries, embeds, properties, planned dates or extra bullets.
+8. A failed save says so, and says what to do.
+
+### Out of Scope
+
+- Article text ("readability" extraction), screenshots and image files. #230 asks for the first two; they come next.
+- Chrome Web Store, Firefox, Safari, Windows.
+- A Settings row for installing, tags or a destination chosen per save.
+- A general local API (#232).
+- Protection from a program that already runs as the same user: it can edit the notes directly.
+
+## Rabbit Holes
+
+- Markdown has no escapes in this app's parser, so "make any title safe as a link label" has unknown depth.
+- How the program is installed (deb, rpm, Homebrew, AppImage with and without FUSE, dev build) decides which path the
+  browser can start.
+- Delivery exactly once across two routes (socket, folder) when a reply is lost.
+- Frames from other sites: the extension may not read them.
+
+## Alternatives Considered
+
+A local HTTP server with a token (#232), a custom link scheme, a download folder that the app watches, a third-party
+clipper. See `research/build-vs-buy.md` and ADR-001.
+
+## Feasibility Risks
+
+- Browsers in a sandbox (Flatpak, Snap) may not be able to start a program outside it.
+- Chrome or an administrator can forbid unpacked extensions or native messaging.
+- The host is a JVM start per save; slow machines may exceed the performance target.
+
+## Observability Requirements
+
+The host logs each save that fails, with its reason and without the page's text or address, to SteleKit's own log folder.
+The notice in the browser is what the user sees. No metrics or alerts: this is a desktop app without telemetry.
+
+## Risk Control
+
+Opt-in: nothing is registered until the install command is run, and `browser-extension remove` undoes it. The changes to
+the shared capture path ship to everyone and are covered by the existing and new capture tests. Rollback: revert the pull
+request; pending captures are in the same format as before.
+
+## Open Questions
+
+- Is the end of today's journal the right place, or a page of its own? Built on the journal; the owner has been asked.
+- Should a selection be stored as `> ` lines, which the app shows with the marks?
+- Should there be one entry per thing, or one "Save to SteleKit" entry?
