@@ -195,7 +195,7 @@ class CaptureShareReviewTest {
             appender = JournalInboxAppender(appender),
             registeredGraphs = gm.graphRegistry.map { registry -> registry.graphs.map { it.id } },
         )
-        val services = ShareCaptureServices(inbox, appender, drain, router, caps)
+        val services = ShareCaptureServices(inbox, appender, drain, router, caps, route)
         app.shareServicesOverride = services
         app.captureTargetSettingsOverride = CaptureTargetSettings(MapSettings())
         app.offGraphReasonOverride = { null }

@@ -4,9 +4,7 @@
 
 package dev.stapler.stelekit.capture
 
-import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.logging.Logger
-import dev.stapler.stelekit.platform.PlatformFileSystem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -17,27 +15,27 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.SerializationException
-import kotlinx.serialization.json.Json
 import java.nio.file.Files
+import java.nio.file.NoSuchFileException
 import java.nio.file.Path
 import kotlin.io.path.name
 
 /**
- * Drains [PendingCaptureFile]s left on disk by [PendingCaptureWriter] — the headless CLI
- * capture path and any capture taken before a graph finished loading — by replaying each one
- * through the same [CaptureWriter.writeCaptureDirect] chain the live hotkey popup uses.
+ * Adds the [PendingCaptureFile]s that wait on disk to the notes: captures made while SteleKit was closed, or that had to
+ * wait for something. Each file stays until its capture is in the journal's file, and goes through the same
+ * [ExternalCaptureWriter] as the socket's captures.
  *
  * Runs on its own 5s poll loop (matching [dev.stapler.stelekit.db.GraphFileWatcher]'s
  * convention) plus once on [start] so cold-start replay isn't gated on the first tick.
+ *
+ * [onScanned] hears after each scan what keeps captures waiting; nothing when none is.
  */
 class PendingCapturePoller(
-    private val fileSystem: PlatformFileSystem,
+    private val captures: ExternalCaptureWriter,
     private val directory: String = PendingCapturesDirectory.path(),
     private val pollIntervalMs: Long = 5_000L,
+    private val onScanned: (Set<CaptureDelivery>) -> Unit = {},
 ) {
-
-    @Volatile
-    private var graphManager: GraphManager? = null
 
     private val logger = Logger("PendingCapturePoller")
 
@@ -47,9 +45,8 @@ class PendingCapturePoller(
         },
     )
 
-    fun attachGraphManager(gm: GraphManager) {
-        graphManager = gm
-    }
+    /** Why each waiting file was held back last time, so the log has a line per change and not one per scan. */
+    private val held = mutableMapOf<String, CaptureDelivery>()
 
     /** Starts the poll loop: an immediate [scanOnce] followed by one every [pollIntervalMs]. */
     fun start() {
@@ -72,7 +69,7 @@ class PendingCapturePoller(
      * its own try/catch so one malformed or failing file never blocks the rest of the batch.
      */
     suspend fun scanOnce() {
-        val gm = graphManager ?: return
+        if (!captures.isReady) return
 
         val dir = Path.of(directory)
         if (!Files.isDirectory(dir)) return
@@ -80,28 +77,38 @@ class PendingCapturePoller(
         val files = Files.list(dir).use { stream ->
             stream.filter { it.name.endsWith(".json") }.sorted().toList()
         }
+        held.keys.retainAll(files.map { it.name }.toSet())
 
+        val reasons = mutableSetOf<CaptureDelivery>()
         for (file in files) {
-            replayOne(gm, file)
+            val delivery = replayOne(file) ?: continue
+            if (delivery is CaptureDelivery.Written) continue
+            if (held.put(file.name, delivery) != delivery) logger.info("Capture ${file.name} waits: $delivery")
+            reasons += delivery
+            // The others would only wait for the same thing again, each for a few seconds.
+            if (delivery is CaptureDelivery.Waiting && delivery.reason in PASSES_FOR_ALL) break
         }
+        onScanned(reasons)
     }
 
-    private suspend fun replayOne(gm: GraphManager, file: Path) {
-        try {
-            val pending = Json.decodeFromString<PendingCaptureFile>(Files.readString(file))
-
-            when (val result = CaptureWriter.writeCaptureDirect(gm, fileSystem, pending.text, pending.captureId)) {
-                is CaptureResult.Saved -> Files.deleteIfExists(file)
-                else -> logger.warn("Replay failed for ${file.name}, will retry next scan: $result")
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: SerializationException) {
-            logger.warn("Malformed pending capture file ${file.name}, renaming to .failed", e)
-            renameToFailed(file)
-        } catch (e: Exception) {
-            logger.warn("Failed to replay pending capture ${file.name}, will retry next scan", e)
+    /** Null when there is nothing to report: the file is gone, no capture at all, or another copy of the app is at it. */
+    private suspend fun replayOne(file: Path): CaptureDelivery? = try {
+        captures.exclusively {
+            val pending = PendingCaptureFile.decode(Files.readString(file))
+            captures.deliver(pending).also { if (it is CaptureDelivery.Written) Files.deleteIfExists(file) }
         }
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: NoSuchFileException) {
+        null // Another running copy of the app was quicker.
+    } catch (_: SerializationException) {
+        logger.warn("Malformed pending capture file ${file.name}, renaming to .failed")
+        renameToFailed(file)
+        null
+    } catch (e: Exception) {
+        // Only the kind: a message can quote what was captured.
+        logger.warn("Failed to replay pending capture ${file.name}, will retry next scan: ${e::class.simpleName}")
+        CaptureDelivery.Waiting(WaitReason.WRITE_FAILED)
     }
 
     private fun renameToFailed(file: Path) {
@@ -110,5 +117,9 @@ class PendingCapturePoller(
         } catch (e: Exception) {
             logger.warn("Failed to rename malformed capture file ${file.name} to .failed", e)
         }
+    }
+
+    private companion object {
+        val PASSES_FOR_ALL = setOf(WaitReason.NOT_READY, WaitReason.PAGE_BUSY)
     }
 }

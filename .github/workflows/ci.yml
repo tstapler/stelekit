@@ -114,9 +114,9 @@ jobs:
           if [ -s .cache/wiring-allowlist.prev ]; then ARGS+=(--allowlist-prev .cache/wiring-allowlist.prev); fi
           python3 scripts/ci/reachability-scan.py "${ARGS[@]}"
 
-      - name: Bun tests (budget checker, calibration, benchdiff export, privacy gate)
+      - name: Bun tests (budget checker, calibration, benchdiff export, privacy gate, Chrome extension)
         if: ${{ !cancelled() }}
-        run: bun test scripts/bench-budget-check.test.js scripts/bench-budget-calibrate.test.js scripts/benchdiff-export.test.js scripts/check-artifact-privacy.test.js
+        run: bun test scripts/bench-budget-check.test.js scripts/bench-budget-calibrate.test.js scripts/benchdiff-export.test.js scripts/check-artifact-privacy.test.js browser-extension/tests
 
       - name: Python summarizer tests
         if: ${{ !cancelled() }}

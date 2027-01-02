@@ -1017,7 +1017,8 @@ KMP_MODULE_BUSINESS_TESTS = {
    "dev.stapler.stelekit.editor.commands.EssentialCommandsTest",
    "dev.stapler.stelekit.flashcard.FlashcardPropertiesTest",
    "dev.stapler.stelekit.flashcard.FlashcardReviewTest",
-   "dev.stapler.stelekit.model.BlockTypeTest"
+   "dev.stapler.stelekit.model.BlockTypeTest",
+   "dev.stapler.stelekit.parsing.InlineParserHostileInputTest"
   ],
   "srcs": [
    "businessTest/kotlin/dev/stapler/stelekit/clipboard/BlockClipboardTest.kt",
@@ -1026,7 +1027,8 @@ KMP_MODULE_BUSINESS_TESTS = {
    "businessTest/kotlin/dev/stapler/stelekit/editor/commands/EssentialCommandsTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/flashcard/FlashcardPropertiesTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/flashcard/FlashcardReviewTest.kt",
-   "businessTest/kotlin/dev/stapler/stelekit/model/BlockTypeTest.kt"
+   "businessTest/kotlin/dev/stapler/stelekit/model/BlockTypeTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/parsing/InlineParserHostileInputTest.kt"
   ],
   "suite": "AllModelModuleBusinessTests",
   "tests": [
@@ -1036,7 +1038,8 @@ KMP_MODULE_BUSINESS_TESTS = {
    "businessTest/kotlin/dev/stapler/stelekit/editor/commands/EssentialCommandsTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/flashcard/FlashcardPropertiesTest.kt",
    "businessTest/kotlin/dev/stapler/stelekit/flashcard/FlashcardReviewTest.kt",
-   "businessTest/kotlin/dev/stapler/stelekit/model/BlockTypeTest.kt"
+   "businessTest/kotlin/dev/stapler/stelekit/model/BlockTypeTest.kt",
+   "businessTest/kotlin/dev/stapler/stelekit/parsing/InlineParserHostileInputTest.kt"
   ]
  },
  "persist": {

@@ -2,6 +2,7 @@ package dev.stapler.stelekit.capture
 
 import arrow.core.Either
 import arrow.core.left
+import dev.stapler.stelekit.db.GraphLoader
 import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.db.GraphWriter
 import dev.stapler.stelekit.db.ReadyGraph
@@ -13,6 +14,7 @@ import dev.stapler.stelekit.merge.TargetWriter
 import dev.stapler.stelekit.model.GraphId
 import dev.stapler.stelekit.model.PageUuid
 import dev.stapler.stelekit.platform.FileSystem
+import dev.stapler.stelekit.repository.RepositorySet
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -24,6 +26,8 @@ class ActiveWriteBinding(
     val graphWriter: GraphWriter,
     val fileSystem: FileSystem,
     val graphPath: EffectiveNotesPath,
+    val graphLoader: GraphLoader,
+    val repoSet: RepositorySet,
     /** True when the editor has unsaved or debounced edits for the page. */
     val isPageDirty: suspend (PageUuid) -> Boolean,
 )

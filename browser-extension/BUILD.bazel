@@ -1,0 +1,22 @@
+load("@rules_java//java:defs.bzl", "java_library")
+
+# Bundled in the desktop app at /browser-extension/..., where `stelekit browser-extension install` unpacks it from.
+# The same list is BrowserExtensionFiles.NAMES; BrowserExtensionCliTest compares it with this folder's manifest.
+java_library(
+    name = "browser_extension_resources",
+    resources = [
+        "background.js",
+        "command.json",
+        "help.css",
+        "help.html",
+        "help.js",
+        "icons/128.png",
+        "icons/16.png",
+        "icons/32.png",
+        "icons/48.png",
+        "lib/clip.js",
+        "lib/messages.js",
+        "manifest.json",
+    ],
+    visibility = ["//kmp:__subpackages__"],
+)

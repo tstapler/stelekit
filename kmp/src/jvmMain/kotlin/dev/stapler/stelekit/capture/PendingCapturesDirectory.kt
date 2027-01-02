@@ -6,5 +6,5 @@ package dev.stapler.stelekit.capture
 
 /** Resolves the on-disk directory where [PendingCaptureFile] JSON files are written. */
 object PendingCapturesDirectory {
-    fun path(): String = "${System.getProperty("user.home")}/.stelekit/pending-captures"
+    fun path(): String = "${captureHome()}/pending-captures"
 }

@@ -4,16 +4,23 @@
 
 package dev.stapler.stelekit.desktop
 
+import dev.stapler.stelekit.capture.OpenGraphs
 import dev.stapler.stelekit.createShortTempDirectory
 import com.tulskiy.keymaster.common.HotKey
 import com.tulskiy.keymaster.common.HotKeyListener
 import com.tulskiy.keymaster.common.MediaKey
 import com.tulskiy.keymaster.common.Provider
+import dev.stapler.stelekit.capture.shareInboxConfigFor
+import dev.stapler.stelekit.capture.createShareCaptureServices
+import dev.stapler.stelekit.capture.PendingCaptureFile
+import dev.stapler.stelekit.capture.CaptureTargetSettings
+import dev.stapler.stelekit.capture.CaptureDelivery
+import dev.stapler.stelekit.capture.ActiveWriteHooks
 import dev.stapler.stelekit.capture.CaptureController
 import dev.stapler.stelekit.capture.CapturePopupState
 import dev.stapler.stelekit.capture.CaptureResult
-import dev.stapler.stelekit.capture.CaptureSocketClient
 import dev.stapler.stelekit.capture.CaptureSocketListener
+import dev.stapler.stelekit.capture.ExternalCaptureWriter
 import dev.stapler.stelekit.capture.JKeymasterHotkeyListener
 import dev.stapler.stelekit.capture.PendingCapturePoller
 import dev.stapler.stelekit.capture.PendingCaptureWriter
@@ -22,6 +29,7 @@ import dev.stapler.stelekit.db.DriverFactory
 import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.platform.PlatformFileSystem
 import dev.stapler.stelekit.repository.GraphBackend
+import dev.stapler.stelekit.ui.NotificationManager
 import dev.stapler.stelekit.ui.fixtures.FakeFileSystem
 import dev.stapler.stelekit.ui.fixtures.InMemorySettings
 import kotlinx.coroutines.delay
@@ -29,10 +37,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import javax.swing.KeyStroke
+import org.junit.Rule
 import org.junit.Test
 import java.nio.file.Files
 import kotlin.io.path.exists
 import kotlin.io.path.listDirectoryEntries
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertTrue
@@ -48,6 +58,9 @@ import kotlin.test.assertTrue
  * side of the popup.
  */
 class MainCaptureFlowTest {
+
+    @get:Rule
+    val graphs = OpenGraphs()
 
     /**
      * Fires the registered hotkey synchronously inside `register()`, standing in for a real
@@ -124,17 +137,18 @@ class MainCaptureFlowTest {
         controller.start(hotkeyListener) // registers with fakeProvider; also fires show() once
 
         val socketPath = createShortTempDirectory("main-shutdown-socket").resolve("stelekit.sock").toString()
-        val socketListener = CaptureSocketListener(fileSystem, socketPath = socketPath)
-        socketListener.attachGraphManager(graphManager)
+        val hooks = ActiveWriteHooks()
+        val externalCaptures = ExternalCaptureWriter(fileSystem, hooks, createShortTempDirectory("main-lock").toString())
+        externalCaptures.attachGraphManager(graphManager)
+        val socketListener = CaptureSocketListener(externalCaptures, socketPath)
         socketListener.start()
         assertTrue(java.nio.file.Path.of(socketPath).exists(), "expected the socket listener to have bound")
 
         val pendingDir = createShortTempDirectory("main-shutdown-pending")
-        val poller = PendingCapturePoller(fileSystem, directory = pendingDir.toString(), pollIntervalMs = 100L)
-        poller.attachGraphManager(graphManager)
+        val poller = PendingCapturePoller(externalCaptures, pendingDir.toString(), pollIntervalMs = 100L)
         poller.start()
 
-        val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener)
+        val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener, externalCaptures, hooks, LateNotifications())
 
         // main()'s real onCloseRequest calls exactly this before exitApplication() — proving
         // all three real shutdowns happen is the closest headless equivalent to asserting
@@ -149,7 +163,7 @@ class MainCaptureFlowTest {
         // Prove the poller's loop actually terminated, not just that stop() didn't throw: write
         // a new file after stopping and confirm it survives past what would have been the next
         // poll tick.
-        PendingCaptureWriter.write("late capture", directory = pendingDir.toString())
+        PendingCaptureWriter.write(PendingCaptureFile.of("late capture"), pendingDir.toString())
         delay(300)
         assertTrue(
             pendingDir.listDirectoryEntries().any { it.toString().endsWith(".json") },
@@ -157,60 +171,43 @@ class MainCaptureFlowTest {
         )
     }
 
+    /** Each hand-over in `main()` is one line that compiles away unnoticed, and without it captures only ever wait. */
     @Test
-    fun onGraphManagerReady_should_AttachGraphManagerToControllerPollerAndSocketListener_When_GraphBecomesActive() =
-        runBlocking {
-            val (graphManager, fileSystem) = newActiveSqlDelightGraphManager()
-            val controller = CaptureController(fileSystem)
-            val hotkeyListener = JKeymasterHotkeyListener(providerFactory = { AutoFiringFakeProvider() })
-            val pendingDir = createShortTempDirectory("main-attach-pending")
-            val poller = PendingCapturePoller(fileSystem, directory = pendingDir.toString())
-            val socketPath = createShortTempDirectory("main-attach-socket").resolve("stelekit.sock").toString()
-            val socketListener = CaptureSocketListener(fileSystem, socketPath = socketPath)
+    fun captureSurfaces_should_PassOnEveryPartOfTheApp_When_TheAppHandsThemOver() = runBlocking {
+        val graph = graphs.open()
+        val controller = CaptureController(graph.fileSystem)
+        val hooks = ActiveWriteHooks()
+        val folder = createShortTempDirectory("main-attach").toString()
+        val externalCaptures = ExternalCaptureWriter(graph.fileSystem, hooks, folder)
+        val notifications = LateNotifications()
+        val surfaces = CaptureSurfaces(
+            controller,
+            JKeymasterHotkeyListener(providerFactory = { AutoFiringFakeProvider() }),
+            PendingCapturePoller(externalCaptures, folder),
+            CaptureSocketListener(externalCaptures, "$folder/stelekit.sock"),
+            externalCaptures, hooks, notifications,
+        )
 
-            val surfaces = CaptureSurfaces(controller, hotkeyListener, poller, socketListener)
-
-            // The one call under test: a single GraphManager reference fans out to all three.
-            surfaces.attachGraphManager(graphManager)
-
-            assertControllerSeesAttachedGraph(controller)
-            assertPollerDrainsUsingAttachedGraph(poller, pendingDir)
-            assertSocketListenerWritesUsingAttachedGraph(socketListener, socketPath)
-
-            val repoSet = requireNotNull(graphManager.getActiveRepositorySet())
-            val journal = repoSet.journalService.ensureTodayJournal()
-            val blocks = repoSet.blockRepository.getBlocksForPage(journal.uuid).first().getOrNull().orEmpty()
-            assertTrue(blocks.any { it.content == "Buy milk" })
-            assertTrue(blocks.any { it.content == "Ship the feature" })
-
-            socketListener.stop()
-            poller.stop()
-        }
-
-    /** Controller: show() resolves real availability instead of NoActiveGraph. */
-    private fun assertControllerSeesAttachedGraph(controller: CaptureController) {
+        surfaces.attachGraphManager(graph.graphManager)
         controller.show()
-        val shown = assertIs<CapturePopupState.Shown>(controller.state.value)
-        assertTrue(
-            shown.captureResult !is CaptureResult.NoActiveGraph,
-            "expected the controller to see the attached GraphManager as active",
-        )
-    }
+        assertTrue(assertIs<CapturePopupState.Shown>(controller.state.value).captureResult !is CaptureResult.NoActiveGraph)
 
-    /** Poller: a pending file actually drains via the attached GraphManager. */
-    private suspend fun assertPollerDrainsUsingAttachedGraph(poller: PendingCapturePoller, pendingDir: java.nio.file.Path) {
-        PendingCaptureWriter.write("Buy milk", directory = pendingDir.toString())
-        poller.scanOnce()
-        assertTrue(
-            pendingDir.listDirectoryEntries().none { it.toString().endsWith(".json") },
-            "expected the poller to have drained the file using the attached GraphManager",
-        )
-    }
+        surfaces.activeWriteHooks.register(requireNotNull(graph.hooks.binding.value))
+        assertEquals(CaptureDelivery.Written(), externalCaptures.write(PendingCaptureFile.of("for the open graph")))
 
-    /** Socket listener: a real client round-trip is accepted and written. */
-    private fun assertSocketListenerWritesUsingAttachedGraph(socketListener: CaptureSocketListener, socketPath: String) {
-        socketListener.start()
-        val sendResult = CaptureSocketClient.trySend("Ship the feature", socketPath)
-        assertTrue(sendResult.delivered, "expected the socket listener to accept the payload using the attached GraphManager")
+        val other = createShortTempDirectory("other-graph").toRealPath().toString()
+        graph.fileSystem.registerGraphRoot(other)
+        val otherId = graph.graphManager.addGraph(other)
+        surfaces.attachTargetSettings(CaptureTargetSettings(InMemorySettings()).apply { defaultGraphId = otherId })
+        surfaces.attachShareServices(
+            createShareCaptureServices(graph.graphManager, graph.fileSystem, shareInboxConfigFor(folder), hooks),
+        )
+        assertIs<CaptureDelivery.Written>(externalCaptures.write(PendingCaptureFile.of("for the chosen graph")))
+        assertEquals(listOf("for the open graph"), graph.journalLines())
+
+        val manager = NotificationManager()
+        surfaces.attachNotificationManager(manager)
+        notifications.show("A capture is waiting.")
+        assertEquals("A capture is waiting.", manager.activeNotifications.first { it.isNotEmpty() }.single().content)
     }
 }

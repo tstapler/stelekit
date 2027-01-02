@@ -4,13 +4,13 @@
 
 package dev.stapler.stelekit.capture
 
-import dev.stapler.stelekit.util.UuidGenerator
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
-import kotlin.time.Clock
-import kotlinx.serialization.encodeToString
-import kotlinx.serialization.json.Json
+import java.nio.file.StandardOpenOption
+import java.nio.file.attribute.PosixFilePermissions
 
 /**
  * Writes a [PendingCaptureFile] atomically: the JSON body lands in a `.tmp` file first,
@@ -19,25 +19,30 @@ import kotlinx.serialization.json.Json
  */
 object PendingCaptureWriter {
 
-    fun write(
-        text: String,
-        captureId: String = UuidGenerator.generateV7(),
-        directory: String = PendingCapturesDirectory.path()
-    ): Path {
+    fun write(pending: PendingCaptureFile, directory: String = PendingCapturesDirectory.path()): Path {
         val dir = Path.of(directory)
         Files.createDirectories(dir)
+        keepPrivate(dir)
 
-        val file = PendingCaptureFile(
-            captureId = captureId,
-            text = text,
-            capturedAt = Clock.System.now().toString()
-        )
-        val json = Json.encodeToString(file)
-
-        val target = dir.resolve("$captureId.json")
-        val tmp = dir.resolve("$captureId.json.tmp")
-        Files.writeString(tmp, json)
-        Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE)
+        val target = dir.resolve("${pending.captureId}.json")
+        val tmp = dir.resolve("${pending.captureId}.json.tmp")
+        try {
+            FileChannel.open(tmp, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE).use {
+                val body = ByteBuffer.wrap(pending.encode().toByteArray())
+                while (body.hasRemaining()) it.write(body)
+                it.force(true) // Or a power cut could leave an empty file under the final name.
+            }
+            Files.move(tmp, target, StandardCopyOption.ATOMIC_MOVE)
+        } finally {
+            Files.deleteIfExists(tmp)
+        }
         return target
+    }
+
+    /** Captured pages and quotes are as private as the notes; the default umask would let other accounts read them. */
+    private fun keepPrivate(dir: Path) {
+        // Windows has no mode bits; the per-user home directory is the boundary there.
+        if ("posix" !in dir.fileSystem.supportedFileAttributeViews()) return
+        Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"))
     }
 }

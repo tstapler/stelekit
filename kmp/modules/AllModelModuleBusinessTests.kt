@@ -7,6 +7,7 @@ import dev.stapler.stelekit.editor.commands.EssentialCommandsTest
 import dev.stapler.stelekit.flashcard.FlashcardPropertiesTest
 import dev.stapler.stelekit.flashcard.FlashcardReviewTest
 import dev.stapler.stelekit.model.BlockTypeTest
+import dev.stapler.stelekit.parsing.InlineParserHostileInputTest
 import org.junit.runner.RunWith
 import org.junit.runners.Suite
 
@@ -20,5 +21,6 @@ import org.junit.runners.Suite
     FlashcardPropertiesTest::class,
     FlashcardReviewTest::class,
     BlockTypeTest::class,
+    InlineParserHostileInputTest::class,
 )
 class AllModelModuleBusinessTests

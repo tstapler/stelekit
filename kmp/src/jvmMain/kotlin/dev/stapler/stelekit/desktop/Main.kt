@@ -17,16 +17,28 @@ import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
+import dev.stapler.stelekit.browser.browserExtensionArgs
+import dev.stapler.stelekit.browser.browserHostOrigin
+import dev.stapler.stelekit.browser.repairBrowserConnections
+import dev.stapler.stelekit.browser.runBrowserExtensionCli
+import dev.stapler.stelekit.browser.runBrowserHost
 import dev.stapler.stelekit.capture.CaptureController
 import dev.stapler.stelekit.cli.runSketchCli
 import dev.stapler.stelekit.cli.sketchSubcommandArgs
 import dev.stapler.stelekit.capture.CapturePopupWindow
+import dev.stapler.stelekit.capture.ActiveWriteHooks
 import dev.stapler.stelekit.capture.CaptureSocketListener
+import dev.stapler.stelekit.capture.CaptureTargetSettings
+import dev.stapler.stelekit.capture.ExternalCaptureWriter
 import dev.stapler.stelekit.capture.GlobalHotkeyListener
 import dev.stapler.stelekit.capture.JKeymasterHotkeyListener
+import dev.stapler.stelekit.capture.HeldCaptureNotices
 import dev.stapler.stelekit.capture.PendingCapturePoller
+import dev.stapler.stelekit.capture.ShareCaptureServices
 import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.merge.sweepMergeArtifactsOnDisk
+import dev.stapler.stelekit.model.NotificationType
+import dev.stapler.stelekit.ui.NotificationManager
 import dev.stapler.stelekit.platform.measurement.MeasurementDeviceFactory
 import dev.stapler.stelekit.platform.measurement.MeasurementDeviceRegistry
 import dev.stapler.stelekit.platform.measurement.ble.NoOpBleScanner
@@ -48,6 +60,7 @@ import dev.stapler.stelekit.ui.StelekitAppPlatformIntegrations
 import dev.stapler.stelekit.ui.components.warmMermaidEngine
 import dev.stapler.stelekit.ui.theme.setSystemDarkTheme
 import dev.stapler.stelekit.platform.PlatformFileSystem
+import dev.stapler.stelekit.platform.PlatformSettings
 import dev.stapler.stelekit.logging.Logger
 import dev.stapler.stelekit.error.JvmErrorTracker
 import dev.stapler.stelekit.performance.BuildInfo
@@ -59,6 +72,7 @@ import dev.stapler.stelekit.performance.OtelSpanRecorder
 import io.opentelemetry.api.trace.Tracer
 import java.awt.KeyboardFocusManager
 import javax.swing.UIManager
+import kotlin.concurrent.thread
 import kotlin.system.exitProcess
 
 /** Measurement transports on Desktop: typed/keyboard-wedge entry; BLE and USB have no desktop implementation. */
@@ -74,15 +88,18 @@ fun main(args: Array<String>) {
         exitProcess(runSketchCli(it))
     }
 
+    // Chrome starts this same binary as the extension's native messaging host. Headless, and stdout is the
+    // protocol channel, so it must also return before anything can print.
+    browserHostOrigin(args)?.let { exitProcess(runBrowserHost(it)) }
+    browserExtensionArgs(args)?.let { exitProcess(runBrowserExtensionCli(it)) }
+
     // Headless CLI capture mode: try the socket fast path first (delivers immediately if
     // SteleKit is already running), falling back to the pending-capture queue — reusing the
-    // same captureId so a lost ack can't double-record — and exit before any Compose/OTel/
+    // same captureId so a lost answer can't double-record — and exit before any Compose/OTel/
     // logging setup runs, so `stelekit --capture-text "..."` stays fast and side-effect-free
     // (no window, no log file, no OpenTelemetry SDK spun up).
     parseCaptureArgs(args)?.let { text ->
-        runHeadlessCapture(text)
-        println("Captured.")
-        return
+        exitProcess(runCaptureTextCli(text))
     }
 
     defaultMeasurementDeviceFactories().forEach(MeasurementDeviceRegistry::register)
@@ -117,6 +134,7 @@ fun main(args: Array<String>) {
 
     val logger = Logger("DesktopMain")
     logger.info("Log file: ${dev.stapler.stelekit.logging.FileLogSink.currentLogPath()}")
+    thread(isDaemon = true, name = "browser-connections") { repairBrowserConnections() }
     
     // AWT's default KeyboardFocusManager treats Tab/Shift+Tab as forward/backward focus
     // traversal keys and consumes them before they ever reach a component's key listeners.
@@ -276,7 +294,7 @@ fun main(args: Array<String>) {
                         },
                         onViewModelReady = mcpLifecycle::onViewModelReady,
                         onNotificationManagerReady = { nm ->
-                            captureSurfaces.controller.attachNotificationManager(nm)
+                            captureSurfaces.attachNotificationManager(nm)
                         },
                     ),
                     captureDeps = StelekitAppCaptureDeps(
@@ -285,8 +303,9 @@ fun main(args: Array<String>) {
                         shareInbox = dev.stapler.stelekit.capture.shareInboxConfigFor(
                             dev.stapler.stelekit.db.DriverFactory().getDatabaseDirectory(),
                         ),
-                        onShareServicesReady = captureSurfaces.controller::attachShareServices,
-                        onCaptureSettingsReady = captureSurfaces.controller::attachTargetSettings,
+                        onShareServicesReady = captureSurfaces::attachShareServices,
+                        onCaptureSettingsReady = captureSurfaces::attachTargetSettings,
+                        activeWriteHooks = captureSurfaces.activeWriteHooks,
                         copyHost = copyHost,
                     ),
                 ),
@@ -313,11 +332,29 @@ internal class CaptureSurfaces(
     val hotkeyListener: JKeymasterHotkeyListener,
     val poller: PendingCapturePoller,
     val socketListener: CaptureSocketListener,
+    private val externalCaptures: ExternalCaptureWriter,
+    /** The instance [externalCaptures] reads; the app has to fill this same one, or no capture reaches the open graph. */
+    val activeWriteHooks: ActiveWriteHooks,
+    private val notifications: LateNotifications,
 ) {
     fun attachGraphManager(gm: GraphManager) {
         controller.attachGraphManager(gm)
-        poller.attachGraphManager(gm)
-        socketListener.attachGraphManager(gm)
+        externalCaptures.attachGraphManager(gm)
+    }
+
+    fun attachNotificationManager(nm: NotificationManager) {
+        controller.attachNotificationManager(nm)
+        notifications.manager = nm
+    }
+
+    fun attachShareServices(services: ShareCaptureServices) {
+        controller.attachShareServices(services)
+        externalCaptures.attachClosedGraphRoute(services.directRoute)
+    }
+
+    fun attachTargetSettings(settings: CaptureTargetSettings) {
+        controller.attachTargetSettings(settings)
+        externalCaptures.attachTargetSettings(settings)
     }
 
     fun stopAll() {
@@ -327,19 +364,38 @@ internal class CaptureSurfaces(
     }
 }
 
+/** The app's notices, which exist only some time after the first scan for waiting captures. */
+internal class LateNotifications {
+    @Volatile
+    var manager: NotificationManager? = null
+
+    fun show(text: String) {
+        manager?.show(text, NotificationType.WARNING, timeout = null)
+    }
+}
+
 @Composable
 private fun rememberCaptureSurfaces(fileSystem: PlatformFileSystem): CaptureSurfaces {
     val controller = remember(fileSystem) { CaptureController(fileSystem) }
     val hotkeyListener = remember { JKeymasterHotkeyListener() }
+    // One writer for everything that arrives from another process. The app hands over its live settings a moment
+    // after the graph; until then the saved ones apply, so the first drain already goes to the right graph.
+    val activeWriteHooks = remember(fileSystem) { ActiveWriteHooks() }
+    val notifications = remember(fileSystem) { LateNotifications() }
+    val externalCaptures = remember(fileSystem) {
+        ExternalCaptureWriter(fileSystem, activeWriteHooks).apply { attachTargetSettings(CaptureTargetSettings(PlatformSettings())) }
+    }
     // Cold-start drain of any pending-capture files left on disk (headless CLI captures, or a
-    // capture taken before the graph finished loading) — replayed through the same
-    // CaptureWriter chain the live popup uses, every 5s and once immediately on start.
-    val poller = remember(fileSystem) { PendingCapturePoller(fileSystem) }
+    // capture taken before the graph finished loading), every 5s and once immediately on start.
+    val poller = remember(fileSystem) {
+        val notices = HeldCaptureNotices(show = notifications::show)
+        PendingCapturePoller(externalCaptures, onScanned = { if (notifications.manager != null) notices.update(it) })
+    }
     // Unix-domain-socket fast path: a CLI capture delivered while SteleKit is already running
     // skips the poller's up-to-5s latency entirely (see CaptureSocketClient).
-    val socketListener = remember(fileSystem) { CaptureSocketListener(fileSystem) }
+    val socketListener = remember(fileSystem) { CaptureSocketListener(externalCaptures) }
     val surfaces = remember(controller, hotkeyListener, poller, socketListener) {
-        CaptureSurfaces(controller, hotkeyListener, poller, socketListener)
+        CaptureSurfaces(controller, hotkeyListener, poller, socketListener, externalCaptures, activeWriteHooks, notifications)
     }
     LaunchedEffect(surfaces) {
         controller.start(hotkeyListener)

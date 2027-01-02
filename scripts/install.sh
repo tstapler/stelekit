@@ -57,14 +57,14 @@ echo "Installed AppImage: ${APPIMAGE_PATH}"
 cat > "${INSTALL_PATH}" <<WRAPPER
 #!/bin/sh
 # Extract-and-run shares one directory per version and deletes it on exit, so headless
-# "sketch" calls get their own, or they would delete a running app's files.
-if [ "\$1" = "sketch" ]; then
+# calls get their own, or they would delete a running app's files.
+case "\$1" in sketch|browser-extension|--capture-text)
   dir=\$(mktemp -d) || exit 2
   trap 'rm -rf "\$dir"' EXIT
   trap 'exit 130' INT TERM HUP
   TMPDIR="\$dir" APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGE_PATH}" "\$@"
   exit \$?
-fi
+esac
 exec env APPIMAGE_EXTRACT_AND_RUN=1 "${APPIMAGE_PATH}" "\$@"
 WRAPPER
 chmod +x "${INSTALL_PATH}"

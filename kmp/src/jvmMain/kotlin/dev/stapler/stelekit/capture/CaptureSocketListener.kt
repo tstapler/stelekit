@@ -4,9 +4,7 @@
 
 package dev.stapler.stelekit.capture
 
-import dev.stapler.stelekit.db.GraphManager
 import dev.stapler.stelekit.logging.Logger
-import dev.stapler.stelekit.platform.PlatformFileSystem
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -18,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.serialization.json.Json
 import java.io.ByteArrayOutputStream
 import java.net.BindException
+import java.io.IOException
 import java.net.StandardProtocolFamily
 import java.net.UnixDomainSocketAddress
 import java.nio.ByteBuffer
@@ -30,19 +29,15 @@ import java.nio.file.Path
 import java.nio.file.attribute.PosixFilePermissions
 
 /**
- * Unix-domain-socket fast path for quick capture (JEP-380): while SteleKit is running, a CLI
- * capture (`stelekit --capture-text "..."`, via [CaptureSocketClient]) is written directly
- * through [CaptureWriter.writeCaptureDirect] instead of waiting for [PendingCapturePoller]'s
- * up-to-5s poll interval. No pending-capture file is ever written for a capture delivered this
- * way — the file path stays a fallback for when no listener is bound.
+ * Unix-domain-socket fast path for captures (JEP-380): while SteleKit is running, one from another program (via
+ * [CaptureSocketClient]) is written at once through [ExternalCaptureWriter] instead of waiting for
+ * [PendingCapturePoller]. The answer is one line, a [CaptureDelivery] as JSON; anything but `written` means that
+ * nothing was kept here, and the sender decides what to do with its copy.
  */
 class CaptureSocketListener(
-    private val fileSystem: PlatformFileSystem,
+    private val captures: ExternalCaptureWriter,
     private val socketPath: String = CaptureSocketPath.path(),
 ) {
-
-    @Volatile
-    private var graphManager: GraphManager? = null
 
     @Volatile
     private var serverChannel: ServerSocketChannel? = null
@@ -54,10 +49,6 @@ class CaptureSocketListener(
             logger.error("Capture socket listener failure", e)
         },
     )
-
-    fun attachGraphManager(gm: GraphManager) {
-        graphManager = gm
-    }
 
     /**
      * Binds the socket and launches the accept loop. Never throws: a bind failure leaves the
@@ -75,9 +66,12 @@ class CaptureSocketListener(
         val channel = try {
             openAndBind(socketFile)
         } catch (e: BindException) {
-            // A prior crash can leave a stale socket file behind, which makes bind() fail as
-            // though the address were still in use — delete it and retry once.
-            logger.warn("Capture socket bind failed (stale socket file?); deleting and retrying", e)
+            if (isAnswered(socketFile)) {
+                logger.info("Another running copy of SteleKit takes captures on the socket; this one takes none there")
+                return
+            }
+            // A crash leaves its socket file behind, which makes bind() fail as though it were in use.
+            logger.warn("Replacing a socket file that nothing listens on", e)
             try {
                 Files.deleteIfExists(socketFile)
                 openAndBind(socketFile)
@@ -108,18 +102,20 @@ class CaptureSocketListener(
                 logger.warn("Failed to accept capture socket connection", e)
                 continue
             }
-            handleConnection(connection)
+            // On its own, so a sender that connects and says nothing holds up nobody else.
+            launch { handleConnection(connection) }
         }
     }
 
-    /** Closes the server channel, cancels the accept loop, and best-effort deletes the socket file. */
+    /** Closes the server channel, cancels the accept loop, and best-effort deletes the socket file if it is this copy's. */
     fun stop() {
+        scope.cancel()
+        val channel = serverChannel ?: return
         try {
-            serverChannel?.close()
+            channel.close()
         } catch (e: Exception) {
             logger.warn("Failed to close capture socket server channel", e)
         }
-        scope.cancel()
         try {
             Files.deleteIfExists(Path.of(socketPath))
         } catch (e: Exception) {
@@ -131,6 +127,12 @@ class CaptureSocketListener(
         val channel = ServerSocketChannel.open(StandardProtocolFamily.UNIX)
         channel.bind(UnixDomainSocketAddress.of(path))
         return channel
+    }
+
+    private fun isAnswered(path: Path): Boolean = try {
+        SocketChannel.open(UnixDomainSocketAddress.of(path)).use { true }
+    } catch (_: IOException) {
+        false
     }
 
     /** Guarded for Windows, which has no POSIX file-attribute view. */
@@ -156,20 +158,16 @@ class CaptureSocketListener(
                     writeResponse(conn, ERR_RESPONSE)
                     return
                 }
+                if (payload.isEmpty()) return // Another copy of the app looking whether someone listens.
 
-                val pending = Json.decodeFromString<PendingCaptureFile>(payload)
-                val gm = graphManager
-                val response = if (gm == null) {
-                    ERR_RESPONSE
-                } else {
-                    val result = CaptureWriter.writeCaptureDirect(gm, fileSystem, pending.text, pending.captureId)
-                    if (result is CaptureResult.Saved) OK_RESPONSE else ERR_RESPONSE
-                }
-                writeResponse(conn, response)
+                val delivery = captures.write(PendingCaptureFile.decode(payload))
+                if (delivery !is CaptureDelivery.Written) logger.info("A capture was not written: $delivery")
+                writeResponse(conn, (Json.encodeToString(delivery) + "\n").toByteArray(Charsets.UTF_8))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                logger.warn("Failed to handle capture socket connection", e)
+                // Only the kind: a decoding error quotes what was captured.
+                logger.warn("Failed to handle capture socket connection: ${e::class.simpleName}")
                 try {
                     writeResponse(conn, ERR_RESPONSE)
                 } catch (writeError: CancellationException) {
@@ -191,7 +189,7 @@ class CaptureSocketListener(
         while (true) {
             buffer.clear()
             val n = channel.read(buffer)
-            if (n < 0) return null
+            if (n < 0) return if (output.size() == 0) "" else null
             buffer.flip()
             while (buffer.hasRemaining()) {
                 val byte = buffer.get()
@@ -226,11 +224,11 @@ class CaptureSocketListener(
     }
 
     private companion object {
-        const val MAX_PAYLOAD_BYTES = 64 * 1024
-        const val MAX_DRAIN_BYTES = 1024 * 1024
+        /** The longest selection the browser extension may send, with each character escaped in JSON, fits. */
+        const val MAX_PAYLOAD_BYTES = 1024 * 1024
+        const val MAX_DRAIN_BYTES = 16 * 1024 * 1024
         const val READ_CHUNK_BYTES = 8192
         const val NEWLINE: Byte = '\n'.code.toByte()
-        val OK_RESPONSE = "OK\n".toByteArray(Charsets.UTF_8)
         val ERR_RESPONSE = "ERR\n".toByteArray(Charsets.UTF_8)
     }
 }

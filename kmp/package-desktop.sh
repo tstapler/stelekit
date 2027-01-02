@@ -107,6 +107,7 @@ args=(
   --java-options "-Dapp.gitCommit=$commit"
   --java-options "--add-opens=java.base/java.lang=ALL-UNNAMED"
   --java-options "-Dfile.encoding=UTF-8"
+  --java-options "-Xlog:disable -Xlog:all=warning:stderr"  # stdout carries the browser extension's messages
   --java-options "-Dcompose.application.configure.swing.globals=true"  # as the Gradle launcher does
 )
 case "$type" in

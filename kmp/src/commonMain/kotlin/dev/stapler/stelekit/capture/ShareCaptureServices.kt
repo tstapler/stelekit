@@ -41,6 +41,8 @@ class ShareCaptureServices(
     /** The one router, exposed for undo and the destination picker's availability check. */
     val router: TargetWriterRouter,
     val capabilities: TargetWriterCapabilities,
+    /** Writes to a graph that isn't open, or says why not. It queues nothing: for callers that keep their own copy. */
+    val directRoute: OffGraphContentRoute,
 )
 
 /**
@@ -90,5 +92,5 @@ fun createShareCaptureServices(
         appender = JournalInboxAppender(drainAppender),
         registeredGraphs = graphManager.graphRegistry.map { registry -> registry.graphs.map { it.id } },
     )
-    return ShareCaptureServices(inbox, appender, drain, router, config.capabilities)
+    return ShareCaptureServices(inbox, appender, drain, router, config.capabilities, raw)
 }
