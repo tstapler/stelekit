@@ -26,8 +26,11 @@ build --define=git_commit=dev
 build --define=app_version=
 
 # ── JVM toolchain ─────────────────────────────────────────────────────────────
-build --java_runtime_version=21
-build --tool_java_runtime_version=21
+# remotejdk_21 is the JDK Bazel downloads at a pinned version. Plain "21" prefers a JDK 21 from JAVA_HOME, whose files
+# are then inputs of every Java tool's actions. On GitHub's Ubuntu machines lib/security/cacerts in that JDK is written
+# when each machine image is built, with the time in it, so images with the same JDK could not share those actions.
+build --java_runtime_version=remotejdk_21
+build --tool_java_runtime_version=remotejdk_21
 # Language level, not just the runtime JDK used to run javac: rules_android
 # 0.7.2+'s vendored DexFileSplitter.java uses `record` (Java 16+), compiled
 # as a [for tool] (exec-config) action, so --tool_java_language_version must
