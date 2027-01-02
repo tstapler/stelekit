@@ -95,8 +95,9 @@ class ViewEditParityTest {
         editing = null
         rule.waitForIdle()
         val view = rule.onNodeWithText(viewText, useUnmergedTree = true).fetchSemanticsNode()
-        // A quote's indent is inside its text, so measure from where the first line starts.
-        val left = view.positionInRoot.x + view.textLayout().getLineLeft(0)
+        // A quote's indent is inside its text, so measure from its first character. Not getLineLeft:
+        // Android's layout leaves the indent out of it.
+        val left = view.positionInRoot.x + view.textLayout().getHorizontalPosition(0, usePrimaryDirection = true)
         val viewed = Placed(left / DENSITY, view.positionInRoot.y / DENSITY, view.fontSize())
 
         editing = block.uuid.value
