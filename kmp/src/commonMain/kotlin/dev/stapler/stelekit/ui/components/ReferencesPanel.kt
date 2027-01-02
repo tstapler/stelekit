@@ -487,6 +487,7 @@ private fun ReferencePageGroup(
                         onClick = {},
                         modifier = Modifier.weight(1f),
                         suggestionMatcher = suggestionMatcher,
+                        showQuotes = true,
                     )
                 }
             }

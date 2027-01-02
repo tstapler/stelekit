@@ -10,10 +10,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.em
 import dev.stapler.stelekit.domain.AhoCorasickMatcher
 import dev.stapler.stelekit.parsing.InlineParser
 import dev.stapler.stelekit.parsing.ast.*
+import dev.stapler.stelekit.parsing.splitQuoteRuns
 import dev.stapler.stelekit.sections.WikiLinkRenderDecision
 
 /**
@@ -62,6 +64,8 @@ private class RenderContext(
     val localPageNames: Set<String> = emptySet(),
     /** When true, wikilinks absent from [localPageNames] render as unavailable. */
     val hasSectionFilter: Boolean = false,
+    /** Maps an offset in the parsed text to one in the block's content; they differ inside a quote. */
+    val sourceOffset: (Int) -> Int = { it },
 )
 
 // ── AST → AnnotatedString ──────────────────────────────────────────────────────
@@ -383,7 +387,7 @@ private fun AnnotatedString.Builder.renderGapWithSuggestions(
         ) { append(gapText.substring(match.start, match.end)) }
         addStringAnnotation(
             PAGE_SUGGESTION_TAG,
-            "${match.canonicalName}|${gapStart + match.start}|${gapStart + match.end}",
+            "${match.canonicalName}|${ctx.sourceOffset(gapStart + match.start)}|${ctx.sourceOffset(gapStart + match.end - 1) + 1}",
             start, length,
         )
         pos = match.end
@@ -412,21 +416,33 @@ fun parseMarkdownWithStyling(
     localPageNames: Set<String> = emptySet(),
     /** When true, wikilinks absent from [localPageNames] render as unavailable badges. */
     hasSectionFilter: Boolean = false,
+    /** Indent of each quote level; null leaves `>` lines as written. Draw the bars with [quoteBars]. */
+    quoteIndent: TextUnit? = null,
 ): AnnotatedString {
-    val slots = InlineParser(text).parseWithRanges()
-    val ctx = RenderContext(
+    val runs = if (quoteIndent != null) splitQuoteRuns(text) else emptyList()
+    fun context(spans: List<AhoCorasickMatcher.MatchSpan>, sourceOffset: (Int) -> Int) = RenderContext(
         resolvedRefs = resolvedRefs,
         linkColor = linkColor,
         blockRefBg = blockRefBackgroundColor,
         codeBackground = codeBackground,
-        suggestionSpans = suggestionSpans,
+        suggestionSpans = spans,
         suggestionColor = suggestionColor,
         localPageNames = localPageNames,
         hasSectionFilter = hasSectionFilter,
+        sourceOffset = sourceOffset,
     )
     return buildAnnotatedString {
         if (textColor != Color.Unspecified) pushStyle(SpanStyle(color = textColor))
-        renderTopLevel(slots, ctx)
+        if (quoteIndent == null || runs.none { it.depth > 0 }) {
+            renderTopLevel(InlineParser(text).parseWithRanges(), context(suggestionSpans) { it })
+        } else {
+            appendQuoteRuns(runs, quoteIndent, textColor) { run ->
+                val spans = suggestionSpans.mapNotNull { span ->
+                    run.displayRange(span.start, span.end)?.let { span.copy(start = it.first, end = it.last + 1) }
+                }
+                renderTopLevel(InlineParser(run.text).parseWithRanges(), context(spans, run::sourceOffset))
+            }
+        }
         if (textColor != Color.Unspecified) pop()
     }
 }

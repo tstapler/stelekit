@@ -23,6 +23,7 @@ KMP_MODULE_TESTS = {
    "dev/stapler/stelekit/parsing/InlineEmphasisSpec.kt",
    "dev/stapler/stelekit/parsing/InlineParseWithRangesSpec.kt",
    "dev/stapler/stelekit/parsing/ParsingPropertyTest.kt",
+   "dev/stapler/stelekit/parsing/QuoteRunsTest.kt",
    "dev/stapler/stelekit/table/CellDraftTest.kt",
    "dev/stapler/stelekit/table/GridNavigatorTest.kt",
    "dev/stapler/stelekit/table/GridSelectionPropertyTest.kt",

@@ -145,6 +145,7 @@ import dev.stapler.stelekit.ui.annotate.AnnotationToolbarShortcutTest
 import dev.stapler.stelekit.ui.library.LibraryScreenTest
 import dev.stapler.stelekit.ui.CommandPaletteFocusRetentionTest
 import dev.stapler.stelekit.ui.components.BlockItemGestureTest
+import dev.stapler.stelekit.ui.components.QuoteTextTest
 import dev.stapler.stelekit.ui.components.QueryBlockTest
 import dev.stapler.stelekit.ui.components.StorageMoveChoiceDialogTest
 import dev.stapler.stelekit.ui.components.StorageMoveConfirmDialogTest
@@ -382,6 +383,7 @@ import org.junit.runners.Suite
     JournalEditorKeepsTextTest::class,
     PageEditorKeepsTextTest::class,
     BlockItemGestureTest::class,
+    QuoteTextTest::class,
     QueryBlockTest::class,
     StorageMoveChoiceDialogTest::class,
     StorageMoveConfirmDialogTest::class,

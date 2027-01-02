@@ -31,6 +31,7 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.isSecondaryPressed
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -97,6 +98,7 @@ internal fun BlockViewer(
         localPageNames = localPageNames,
         hasSectionFilter = hasSectionFilter,
         onUnavailableLinkTap = onUnavailableLinkTap,
+        showQuotes = true,
     )
 }
 
@@ -135,6 +137,8 @@ fun WikiLinkText(
     hasSectionFilter: Boolean = false,
     /** Called when the user taps a cross-section unavailable link (FR-14). */
     onUnavailableLinkTap: () -> Unit = {},
+    /** Renders `> ` lines as quotes. Off where a block's markup doesn't apply, such as a table cell. */
+    showQuotes: Boolean = false,
     /** Paragraph alignment; table cells use it for GFM column alignment. */
     textAlign: TextAlign = TextAlign.Unspecified,
     /** Base weight override (table header cells); null keeps the body style's weight. */
@@ -156,7 +160,8 @@ fun WikiLinkText(
             extractSuggestions(text, suggestionMatcher)
         }
     }
-    val annotatedString = remember(text, linkColor, textColor, resolvedRefs, blockRefBg, codeBg, suggestionSpans, localPageNames, hasSectionFilter) {
+    val quoteIndent = if (showQuotes) with(LocalDensity.current) { QUOTE_INDENT.toSp() } else null
+    val annotatedString = remember(text, linkColor, textColor, resolvedRefs, blockRefBg, codeBg, suggestionSpans, localPageNames, hasSectionFilter, quoteIndent) {
         parseMarkdownWithStyling(
             text = text,
             linkColor = linkColor,
@@ -168,6 +173,7 @@ fun WikiLinkText(
             suggestionColor = linkColor,
             localPageNames = localPageNames,
             hasSectionFilter = hasSectionFilter,
+            quoteIndent = quoteIndent,
         )
     }
 
@@ -189,7 +195,7 @@ fun WikiLinkText(
         val layout = textLayoutResult
         val coords = textCoords
         DisposableEffect(dragSelect, renderedBlockUuid, layout, coords, annotatedString) {
-            val info = if (layout != null && coords != null) BlockTextInfo(annotatedString.text, layout, coords) else null
+            val info = if (layout != null && coords != null) BlockTextInfo(annotatedString.textWithQuoteBreaks(), layout, coords) else null
             if (info != null) dragSelect.register(renderedBlockUuid, info)
             onDispose { if (info != null) dragSelect.unregister(renderedBlockUuid, info) }
         }
@@ -265,6 +271,7 @@ fun WikiLinkText(
             .padding(vertical = currentBlockMetrics().textVerticalPadding)
             .then(LocalBlockRowActions.current)
             .onGloballyPositioned { textCoords = it }
+            .quoteBars(annotatedString, MaterialTheme.colorScheme.primary) { textLayoutResult }
             .then(highlightModifier)
             // isInSelectionMode is a key (not just annotatedString) so this coroutine
             // relaunches -- and picks up the current isInSelectionMode/onToggleSelect/

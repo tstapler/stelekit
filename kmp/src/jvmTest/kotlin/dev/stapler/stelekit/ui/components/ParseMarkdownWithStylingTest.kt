@@ -3,6 +3,7 @@ package dev.stapler.stelekit.ui.components
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
 import dev.stapler.stelekit.domain.AhoCorasickMatcher
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -296,5 +297,39 @@ class ParseMarkdownWithStylingTest {
     fun plainText_noBoldItalicSpans() {
         val annotated = styled("hello world")
         assertTrue(annotated.spanStyles.none { it.item.fontWeight == FontWeight.Bold || it.item.fontStyle == FontStyle.Italic })
+    }
+
+    // ── Quotes ────────────────────────────────────────────────────────────────
+
+    private fun quoted(text: String, matcher: AhoCorasickMatcher? = null) = parseMarkdownWithStyling(
+        text = text,
+        linkColor = Color.Blue,
+        textColor = Color.Black,
+        suggestionSpans = extractSuggestions(text, matcher),
+        quoteIndent = 11.sp,
+    )
+
+    @Test
+    fun quoteMarks_stayAsWritten_withoutQuoteIndent() {
+        assertEquals("a\n> b", styled("a\n> b").text)
+    }
+
+    @Test
+    fun suggestionInQuote_pointsAtTheBlockContent() {
+        val content = "See Kotlin\n> > about Meeting Notes\n> Kotlin"
+        val suggestions = quoted(content, matcher("Kotlin", "Meeting Notes")).let { it.getStringAnnotations(PAGE_SUGGESTION_TAG, 0, it.length) }
+        assertEquals(listOf("Kotlin", "Meeting Notes", "Kotlin"), suggestions.map { it.item.substringBefore("|") })
+        for (suggestion in suggestions) {
+            val (name, start, end) = suggestion.item.split("|")
+            assertEquals(name, content.substring(start.toInt(), end.toInt()))
+        }
+    }
+
+    @Test
+    fun linksAroundQuote_keepTheirTargets() {
+        val result = quoted("[a](https://a.example)\n> [b](https://b.example) and [[Page]]")
+        assertEquals(listOf("https://a.example", "https://b.example"), result.getStringAnnotations("link", 0, result.length).map { it.item })
+        val page = result.getStringAnnotations(WIKI_LINK_TAG, 0, result.length).single()
+        assertEquals("[[Page]]", result.text.substring(page.start, page.end))
     }
 }
