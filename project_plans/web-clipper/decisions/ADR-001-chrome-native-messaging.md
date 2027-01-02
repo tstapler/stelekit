@@ -37,7 +37,9 @@ Checking and markdown formatting happen in the app, not in the extension, so the
 is trusted, and a later Firefox extension or the store version sends the same raw message.
 
 The Chrome Web Store may give the published extension another id. The host lets in exactly one id today, so publishing
-means adding that one. Firefox needs its own manifest, its own host folder and `allowed_extensions` instead of
+means adding that one. Or the order is turned around: upload the release's zip to the developer dashboard without publishing it,
+and put the public key shown there into `key`; then both copies have one id, but every copy loaded before that needs a new
+`install`. Firefox needs its own manifest, its own host folder and `allowed_extensions` instead of
 `allowed_origins`: a day's work, not a new design.
 
 **Why not #232 first**: a local HTTP API would serve more than browsers, but it has to solve pairing, tokens and a port that

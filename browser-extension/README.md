@@ -18,5 +18,6 @@ After updating SteleKit, restart it, run the command again and press the extensi
 
 ## Work on it
 
-Load this folder directly; its id is the same. Chrome reads the menu again only after you press the reload arrow.
+Load this folder directly; its id is the same. Each release carries the extension as `SteleKit-<version>-chrome-extension.zip`,
+packed by `scripts/ci/package-browser-extension.py` from the files listed in `BUILD.bazel`. Chrome reads the menu again only after you press the reload arrow.
 Run the tests with `bun test browser-extension/tests`. How it works and why, and every text it shows: `project_plans/web-clipper/`.

@@ -106,7 +106,8 @@ Works with Chrome, Chromium, Brave, Edge and Vivaldi on Linux and macOS:
 1. Run `stelekit browser-extension install`
    (from a `.deb` or `.rpm`: `/opt/stelekit/bin/stelekit browser-extension install`; from an AppImage: `./SteleKit-*.AppImage browser-extension install`)
 2. Follow the steps that it prints: in `chrome://extensions`, turn on **Developer mode** and leave it on, click **Load unpacked** and paste the folder's path. The folder is a hidden one, so a file chooser may not show it.
-3. After updating SteleKit, run step 1 again and press the extension's reload arrow in `chrome://extensions`.
+   Or unpack `SteleKit-*-chrome-extension.zip` from the [latest release](https://github.com/tstapler/stelekit/releases/latest) into a folder of your own and load that one. Step 1 is needed either way.
+3. After updating SteleKit, run step 1 again (with a folder of your own, unpack the new zip into it too) and press the extension's reload arrow in `chrome://extensions`.
 
 More in [`browser-extension/README.md`](https://github.com/tstapler/stelekit/blob/main/browser-extension/README.md).
 <!-- END_INSTALL -->
