@@ -165,6 +165,25 @@ class WebClipFormatterTest {
         assertEquals(emptyList(), InlineParser(line).parse().filterIsInstance<BlockRefNode>(), line)
     }
 
+    @Test
+    fun taking_angles_apart_makes_no_link() {
+        for (text in listOf("[click]<file:///etc/passwd) <<smb://h/s>>", "**[[<smb://h/s>]<![<smb://h/s>", "]][[)]<{{SCHEDULED: <2026-01-01>|\\|~{")) {
+            val line = quoted(text)
+            assertEquals(emptyList(), InlineParser(line).parse().flatMap(::unsafeIn), line)
+        }
+    }
+
+    @Test
+    fun text_that_becomes_a_link_when_the_file_is_read_is_taken_apart() {
+        for (text in listOf("[_](file:///etc/passwd)*_#^", "~{[#tag**_](/p)_)){{{^{<", "1. [}}_](/p)]( }*_", "#[[[!))))](/p)!https://x.y/]]https://x.y/")) {
+            var shown = quoted(text)
+            repeat(3) {
+                assertEquals(emptyList(), InlineParser(shown).parse().flatMap(::unsafeIn), shown)
+                shown = MarkdownParser().parsePage("- x\n\t$shown").blocks.single().content.removePrefix("x\n")
+            }
+        }
+    }
+
     /** Built from the pieces that mean something to the parser, so most samples are hostile. */
     private val webText: Arb<String> = arbitrary { rs ->
         val piece = Arb.element(
@@ -208,6 +227,8 @@ class WebClipFormatterTest {
 
             // As the app shows it: nothing in the page's text may open or load anything but a web address.
             assertEquals(emptyList(), lines.drop(1).flatMap { InlineParser(it).parse() }.flatMap(::unsafeIn), page)
+            val again = MarkdownParser().parsePage("- ${parsed[1].content.indentContinuationLines("\t")}").blocks.single().content
+            assertEquals(emptyList(), again.lines().drop(1).flatMap { InlineParser(it).parse() }.flatMap(::unsafeIn), page)
 
             val link = assertIs<UrlLinkNode>(InlineParser(block.substringBefore('\n')).parse().single(), block)
             assertTrue(link.url.startsWith("https://e.com/"), block)
