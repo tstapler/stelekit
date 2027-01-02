@@ -10,7 +10,7 @@ inputs:
     description: >
       Which cache to read, [A-Za-z0-9._-]. One job writes each prefix (the last writer would hide the others' packs);
       any number of jobs read it. In use: linux-jvm (bazel-jvm writes), linux-android (bazel-android-emulator),
-      linux-web (bazel-web).
+      linux-android-units (bazel-android-tests), linux-detekt (bazel-detekt), linux-web (bazel-web).
     required: true
   upload:
     description: "'true' lets bcp-flush publish. Only the prefix's one writer, and never on pull requests: they read main's cache."
