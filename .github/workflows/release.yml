@@ -479,6 +479,12 @@ jobs:
           path: release-artifacts
           merge-multiple: true
 
+      # Here rather than in a job of its own: it only zips checked-in files.
+      - name: Pack the Chrome extension
+        env:
+          VERSION: ${{ needs.resolve-version.outputs.version }}
+        run: python3 scripts/ci/package-browser-extension.py "$VERSION" release-artifacts
+
       - name: List release artifacts
         run: find release-artifacts -type f | sort
 
@@ -503,6 +509,7 @@ jobs:
           | Linux RPM | \`SteleKit-${VER}-linux.rpm\` |
           | macOS | \`SteleKit-${VER}-macos.dmg\` |
           | Windows | \`SteleKit-${VER}-windows.msi\` |
+          | Chrome extension (needs the desktop app, Linux or macOS) | \`SteleKit-${VER}-chrome-extension.zip\` |
 
           ### Linux Installation
           **AppImage** (recommended — works on any distro including Arch/Manjaro):
@@ -556,6 +563,7 @@ jobs:
             | Linux RPM | `SteleKit-${{ needs.resolve-version.outputs.version }}-linux.rpm` |
             | macOS | `SteleKit-${{ needs.resolve-version.outputs.version }}-macos.dmg` |
             | Windows | `SteleKit-${{ needs.resolve-version.outputs.version }}-windows.msi` |
+            | Chrome extension (needs the desktop app, Linux or macOS) | `SteleKit-${{ needs.resolve-version.outputs.version }}-chrome-extension.zip` |
 
             ### Linux Installation
             **AppImage** (recommended — works on any distro including Arch/Manjaro):
@@ -599,7 +607,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VER: ${{ needs.resolve-version.outputs.version }}
         run: |
-          EXPECTED=6  # android apk, linux appimage/deb/rpm, macos dmg, windows msi
+          EXPECTED=7  # android apk, linux appimage/deb/rpm, macos dmg, windows msi, chrome extension
           ASSET_COUNT=$(gh release view "$VER" --repo "${{ github.repository }}" --json assets --jq '.assets | length' 2>/dev/null || echo "")
 
           if [ -z "$ASSET_COUNT" ]; then

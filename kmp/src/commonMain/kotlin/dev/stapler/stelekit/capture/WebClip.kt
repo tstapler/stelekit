@@ -7,6 +7,7 @@ package dev.stapler.stelekit.capture
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
+import dev.stapler.stelekit.parser.MarkdownParser
 import dev.stapler.stelekit.parsing.InlineParser
 import dev.stapler.stelekit.parsing.ast.BoldNode
 import dev.stapler.stelekit.parsing.ast.HighlightNode
@@ -119,13 +120,25 @@ object WebClipFormatter {
         val asText = line.replace("![", "! [").replace(UNSAFE_DESTINATION, "] (").replace(UNSAFE_ANGLES, "`$0`")
         // Odd mixes of markup can undo that, so what the parser still takes for a link loses its brackets.
         if (!isUnsafe(asText)) return asText
-        return asText.replace("](", "] (").replace('<', '(').replace('>', ')').replace(DOUBLED, "$1 ")
+        // The angles first: a `](` can come out of them.
+        return asText.replace('<', '(').replace('>', ')').replace("](", "] (").replace(DOUBLED, "$1 ")
     }
 
+    /**
+     * Reading a file rewrites some markup (`_x_` to `*x*`), and that can turn text into a link, so the line is also
+     * checked as it stands after each of two readings.
+     */
     private fun isUnsafe(line: String): Boolean {
-        val parser = InlineParser("> $line")
-        // Where the parser gives up it sees no links, but it gets further with more text around the same line.
-        return parser.parse().any(::isUnsafe) || parser.gaveUp
+        var shown = line
+        repeat(READINGS) {
+            val parser = InlineParser("> $shown")
+            // Where the parser gives up it sees no links, but it gets further with more text around the same line.
+            if (parser.parse().any(::isUnsafe) || parser.gaveUp) return true
+            val read = MarkdownParser().parsePage("- x\n\t> $shown").blocks.singleOrNull()?.content?.removePrefix("x\n> ")
+            if (read == shown) return false
+            shown = read ?: return true
+        }
+        return InlineParser("> $shown").parse().any(::isUnsafe)
     }
 
     private fun isUnsafe(node: InlineNode): Boolean = when (node) {
@@ -156,6 +169,7 @@ object WebClipFormatter {
     private val SAFE_LINKS = listOf("https://", "http://", "mailto:")
     private val UNSAFE_DESTINATION = Regex("]\\((?!https?://|mailto:)", RegexOption.IGNORE_CASE)
     private val UNSAFE_ANGLES = Regex("<(?!https?://|mailto:)[^<>`]*>", RegexOption.IGNORE_CASE)
+    private const val READINGS = 2
     private const val MAX_INDENT = 40
     private const val EMPHASIS = "*_~=^$<>!|\\#"
     private const val DESTINATION_BREAKERS = "()<>[]{}\"`\\|^"
