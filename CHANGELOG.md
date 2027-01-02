@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.130.0](https://github.com/tstapler/stelekit/compare/v0.129.0...v0.130.0) (2027-01-02)
+
+
+### Features
+
+* **desktop:** save pages, links and selected text from Chrome's right-click menu ([#876](https://github.com/tstapler/stelekit/issues/876)) ([91ed1d2](https://github.com/tstapler/stelekit/commit/91ed1d268fbbe4b953b56ed211759e6d88295699))
+
 ## [0.129.0](https://github.com/tstapler/stelekit/compare/v0.128.1...v0.129.0) (2027-01-01)
 
 
