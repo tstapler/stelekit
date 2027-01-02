@@ -528,18 +528,6 @@ internal fun BlockItem(
                             )
                         }
                     }
-                    is BlockType.Blockquote -> CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
-                        BlockquoteBlock(
-                            content = block.content,
-                            linkColor = linkColor,
-                            onStartEditing = onStartEditing,
-                            onLinkClick = onLinkClick,
-                            isInSelectionMode = isInSelectionMode,
-                            onToggleSelect = onToggleSelect,
-                            onLongPressSelect = onLongPressSelect,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
                     is BlockType.OrderedListItem -> CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
                         OrderedListItemBlock(
                             content = block.content,
@@ -614,14 +602,17 @@ internal fun BlockItem(
                             )
                         } else {
                             CompositionLocalProvider(LocalBlockRowActions provides rowActions) {
-                                BlockViewer( // BULLET, PARAGRAPH, unknown
+                                BlockViewer( // BULLET, PARAGRAPH, BLOCKQUOTE, unknown
                                     content = block.content,
                                     textColor = textColor,
                                     linkColor = linkColor,
                                     resolvedRefs = resolvedRefs,
                                     onLinkClick = onLinkClick,
                                     onStartEditing = onStartEditing,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier.weight(1f).then(
+                                        if (block.blockType is BlockType.Blockquote) Modifier.padding(vertical = metrics.quoteVerticalPadding)
+                                        else Modifier,
+                                    ),
                                     isShiftDown = isShiftDown,
                                     onShiftClick = onShiftClick,
                                     isInSelectionMode = isInSelectionMode,
@@ -756,9 +747,9 @@ private fun Modifier.dropIndicator(color: Color, indent: Dp, atTop: Boolean, atB
 /** Where the viewer of each block type puts its text; the raw-text editor starts in the same place. */
 internal fun editorPadding(type: BlockType, metrics: BlockMetrics): PaddingValues = when (type) {
     is BlockType.Heading -> PaddingValues(top = metrics.headingTopPadding, bottom = metrics.headingBottomPadding)
-    // Accent bar and gap on the left; the quote's padding plus its text's.
+    // One quote level's bar and gap on the left; the quote's padding plus its text's.
     BlockType.Blockquote -> PaddingValues(
-        start = 11.dp,
+        start = QUOTE_INDENT,
         top = metrics.quoteVerticalPadding + metrics.textVerticalPadding,
         bottom = metrics.quoteVerticalPadding + metrics.textVerticalPadding,
     )

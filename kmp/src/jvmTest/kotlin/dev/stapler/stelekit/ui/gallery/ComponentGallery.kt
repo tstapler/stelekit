@@ -9,7 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.stapler.stelekit.git.model.SyncState
 import dev.stapler.stelekit.sections.SectionDefinition
-import dev.stapler.stelekit.ui.components.BlockquoteBlock
+import dev.stapler.stelekit.ui.components.BlockViewer
 import dev.stapler.stelekit.ui.components.CodeFenceBlock
 import dev.stapler.stelekit.ui.components.DemoBanner
 import dev.stapler.stelekit.ui.components.GitSyncStatus
@@ -67,9 +67,11 @@ object ComponentGallery {
             }
         },
         GalleryStory("blockquote") {
-            BlockquoteBlock(
-                content = "> A quoted block with a [[wiki link]] and *emphasis*.",
+            BlockViewer(
+                content = "> A quoted block with a [[wiki link]] and *emphasis*.\n> > A reply.\n\nText after it.",
+                textColor = MaterialTheme.colorScheme.onBackground,
                 linkColor = MaterialTheme.colorScheme.primary,
+                resolvedRefs = emptyMap(),
                 onStartEditing = {},
                 onLinkClick = {},
             )

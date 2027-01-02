@@ -5,6 +5,7 @@ import dev.stapler.stelekit.parsing.BlockParserTest
 import dev.stapler.stelekit.parsing.InlineEmphasisSpec
 import dev.stapler.stelekit.parsing.InlineParseWithRangesSpec
 import dev.stapler.stelekit.parsing.ParsingPropertyTest
+import dev.stapler.stelekit.parsing.QuoteRunsTest
 import dev.stapler.stelekit.table.CellDraftTest
 import dev.stapler.stelekit.table.GridNavigatorTest
 import dev.stapler.stelekit.table.GridSelectionPropertyTest
@@ -51,6 +52,7 @@ import org.junit.runners.Suite
     InlineEmphasisSpec::class,
     InlineParseWithRangesSpec::class,
     ParsingPropertyTest::class,
+    QuoteRunsTest::class,
     CellDraftTest::class,
     GridNavigatorTest::class,
     GridSelectionPropertyTest::class,

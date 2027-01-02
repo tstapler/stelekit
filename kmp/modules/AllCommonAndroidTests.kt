@@ -217,6 +217,7 @@ import org.junit.runners.Suite
     dev.stapler.stelekit.parsing.OutlinerExtensionsSpec::class,
     dev.stapler.stelekit.parsing.OutlinerParserTest::class,
     dev.stapler.stelekit.parsing.ParsingPropertyTest::class,
+    dev.stapler.stelekit.parsing.QuoteRunsTest::class,
     dev.stapler.stelekit.parsing.TableBlockContentShapeTest::class,
     dev.stapler.stelekit.performance.DebounceManagerTest::class,
     dev.stapler.stelekit.platform.DirtyTrackingAlgorithmsTest::class,

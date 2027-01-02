@@ -81,11 +81,13 @@ class ViewEditParityTest {
 
     private data class Placed(val left: Float, val top: Float, val fontSize: Float)
 
-    private fun SemanticsNode.fontSize(): Float {
+    private fun SemanticsNode.textLayout(): TextLayoutResult {
         val results = mutableListOf<TextLayoutResult>()
         config[SemanticsActions.GetTextLayoutResult].action?.invoke(results)
-        return results.first().layoutInput.style.fontSize.value
+        return results.first()
     }
+
+    private fun SemanticsNode.fontSize(): Float = textLayout().layoutInput.style.fontSize.value
 
     /** Where the block's text is drawn as a viewer and then as an editor. */
     private fun viewThenEdit(block: Block, viewText: String): Pair<Placed, Placed> {
@@ -93,7 +95,9 @@ class ViewEditParityTest {
         editing = null
         rule.waitForIdle()
         val view = rule.onNodeWithText(viewText, useUnmergedTree = true).fetchSemanticsNode()
-        val viewed = Placed(view.positionInRoot.x / DENSITY, view.positionInRoot.y / DENSITY, view.fontSize())
+        // A quote's indent is inside its text, so measure from where the first line starts.
+        val left = view.positionInRoot.x + view.textLayout().getLineLeft(0)
+        val viewed = Placed(left / DENSITY, view.positionInRoot.y / DENSITY, view.fontSize())
 
         editing = block.uuid.value
         rule.waitForIdle()
@@ -133,6 +137,7 @@ class ViewEditParityTest {
         val cases = listOf(
             Triple("```\nval x = 1\n```", BlockType.CodeFence(""), "val x = 1"),
             Triple("> quoted", BlockType.Blockquote, "quoted"),
+            Triple("> quoted\n> twice", BlockType.Blockquote, "quoted\ntwice"),
         )
         cases.forEachIndexed { i, (content, type, viewText) ->
             for (context in metricSets) {
